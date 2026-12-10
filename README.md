@@ -1,5 +1,7 @@
 # TronicCAD
 
+[English](README.en.md) · **Deutsch**
+
 Elektronik-CAD für Schaltplan und Leiterplatte. Rust-Kern, Tauri-Desktop-App, React-Oberfläche.
 
 ## 🎉 TronicCAD 0.2.0 ist da
@@ -12,8 +14,6 @@ Elektronik-CAD für Schaltplan und Leiterplatte. Rust-Kern, Tauri-Desktop-App, R
 | **Dateien** | Windows-Setup (`.exe`), macOS universell für Apple Silicon und Intel (`.dmg`), Debian/Ubuntu (`.deb`) |
 | **Ankündigung** | [Blogbeitrag auf troniccad.de](https://troniccad.de/de/blog/troniccad-0-2-0) |
 | **Unterstützen** | [Ko-fi](https://ko-fi.com/H4Q12B1F4G) |
-
-*English:* TronicCAD 0.2.0 is out – the first release for Windows, macOS and Linux. Downloads, screenshots and details are on the [release page](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.2.0).
 
 **TronicCAD ist Open Source und bleibt es.** Freie Software unter der [Apache-Lizenz 2.0](LICENSE): alle Funktionen für alle, ohne Aktivierung, ohne Konto, ohne Telemetrie.
 
