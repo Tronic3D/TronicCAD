@@ -20,6 +20,8 @@
 
 > **TronicCAD is open source and will stay open source.** The complete source code is in this repository under the [Apache License 2.0](https://github.com/Tronic3D/TronicCAD/blob/{{tag}}/LICENSE). There is no paid edition, no account and no telemetry. If you like TronicCAD, you can support its development on [Ko-fi](https://ko-fi.com/H4Q12B1F4G).
 
+📖 **What TronicCAD can do, how it is built and how to build it yourself:** [README](https://github.com/Tronic3D/TronicCAD#readme) · [Deutsch](https://github.com/Tronic3D/TronicCAD/blob/main/README.de.md)
+
 ---
 
 ## What's new
@@ -85,6 +87,7 @@ All open points: [reports/KNOWN_ISSUES.md](https://github.com/Tronic3D/TronicCAD
 ## Help and feedback
 
 - Handbook inside the program: **Help → Handbook**
+- Project overview: [README](https://github.com/Tronic3D/TronicCAD#readme) (English) · [README.de.md](https://github.com/Tronic3D/TronicCAD/blob/main/README.de.md) (Deutsch)
 - Report a bug or ask for a feature: [Issues](https://github.com/Tronic3D/TronicCAD/issues). Please give the version and the steps.
 - Website: [troniccad.de](https://troniccad.de)
 
