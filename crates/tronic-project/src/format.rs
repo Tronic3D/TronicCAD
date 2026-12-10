@@ -167,6 +167,56 @@ pub fn decode(bytes: &[u8], path: &Path) -> Result<Document, ProjectError> {
     })
 }
 
+/// Why a project file is brought up to date when it is opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Upgrade {
+    /// The format version of the file.
+    pub from: u32,
+    /// The format version it is saved in.
+    pub to: u32,
+}
+
+/// Whether the file `bytes`, read as `document`, is older than this version:
+/// written in an older format, or lacking information that loading filled in
+/// with defaults. A file of the current format is only reported when saving
+/// it loses nothing of it, so a file from a newer version with additional
+/// optional fields is left alone.
+pub fn upgrade_needed(bytes: &[u8], document: &Document) -> Option<Upgrade> {
+    let header: Header = serde_json::from_slice(bytes).ok()?;
+    let envelope: EnvelopeIn<'_> = serde_json::from_slice(bytes).ok()?;
+    let upgrade = Upgrade {
+        from: header.format_version,
+        to: FORMAT_VERSION,
+    };
+    if header.format_version < FORMAT_VERSION {
+        return Some(upgrade);
+    }
+    let stored: serde_json::Value = serde_json::from_str(envelope.project.get()).ok()?;
+    let current = serde_json::to_value(BodyOut {
+        project: &document.project,
+        schematic: &document.schematic,
+        board: &document.board,
+    })
+    .ok()?;
+    (stored != current && contained(&stored, &current)).then_some(upgrade)
+}
+
+/// Whether everything in `part` is also in `whole`: objects may gain keys,
+/// all other values must be equal.
+fn contained(part: &serde_json::Value, whole: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match (part, whole) {
+        (Value::Object(part), Value::Object(whole)) => part
+            .iter()
+            .all(|(key, value)| whole.get(key).is_some_and(|other| contained(value, other))),
+        (Value::Array(part), Value::Array(whole)) => {
+            part.len() == whole.len() && part.iter().zip(whole).all(|(a, b)| contained(a, b))
+        }
+        (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
+        _ => part == whole,
+    }
+}
+
 /// Appends the `.tronic` extension unless the path already carries it.
 pub fn with_extension(path: &Path) -> PathBuf {
     let has_extension = path
@@ -202,6 +252,69 @@ mod tests {
 
     fn bytes() -> Vec<u8> {
         encode(&project(), &Schematic::default(), &Board::default(), path()).unwrap()
+    }
+
+    /// The file with its body changed by `change` and the given version, with
+    /// a valid checksum, as an older or newer release would have written it.
+    fn rewritten(version: u32, change: impl FnOnce(&mut serde_json::Value)) -> Vec<u8> {
+        let full: serde_json::Value = serde_json::from_slice(&bytes()).unwrap();
+        let mut body = full["project"].clone();
+        change(&mut body);
+        let text = serde_json::to_string(&body).unwrap();
+        format!(
+            "{{\"format\":\"{FORMAT_ID}\",\"format_version\":{version},\"checksum\":{{\"algorithm\":\"{CHECKSUM_ALGORITHM}\",\"value\":\"{}\"}},\"project\":{text}}}\n",
+            sha256_hex(text.as_bytes())
+        )
+        .into_bytes()
+    }
+
+    #[test]
+    fn a_current_file_needs_no_upgrade() {
+        let encoded = bytes();
+        let document = decode(&encoded, path()).unwrap();
+        assert_eq!(upgrade_needed(&encoded, &document), None);
+    }
+
+    #[test]
+    fn an_older_format_is_upgraded() {
+        let old = rewritten(1, |body| {
+            let body = body.as_object_mut().unwrap();
+            body.remove("schematic");
+            body.remove("board");
+        });
+        let document = decode(&old, path()).unwrap();
+        assert_eq!(
+            upgrade_needed(&old, &document),
+            Some(Upgrade {
+                from: 1,
+                to: FORMAT_VERSION
+            })
+        );
+    }
+
+    #[test]
+    fn missing_information_of_the_current_format_is_filled_in() {
+        let lacking = rewritten(FORMAT_VERSION, |body| {
+            body.as_object_mut().unwrap().remove("board");
+        });
+        let document = decode(&lacking, path()).unwrap();
+        assert_eq!(
+            upgrade_needed(&lacking, &document),
+            Some(Upgrade {
+                from: FORMAT_VERSION,
+                to: FORMAT_VERSION
+            })
+        );
+    }
+
+    #[test]
+    fn fields_of_a_newer_version_are_never_dropped_by_an_upgrade() {
+        let newer = rewritten(FORMAT_VERSION, |body| {
+            body.as_object_mut().unwrap().remove("board");
+            body["board_of_the_future"] = serde_json::json!({ "kept": true });
+        });
+        let document = decode(&newer, path()).unwrap();
+        assert_eq!(upgrade_needed(&newer, &document), None);
     }
 
     #[test]

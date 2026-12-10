@@ -25,6 +25,7 @@ function view(overrides: Partial<ProjectView> = {}): ProjectView {
     dirty: false,
     formatVersion: 1,
     recovery: null,
+    upgraded: null,
     ...overrides,
   };
 }
@@ -39,6 +40,17 @@ beforeEach(async () => {
   api.onCloseRequested.mockResolvedValue(() => undefined);
   api.onAutosave.mockResolvedValue(() => undefined);
   api.recoveryList.mockResolvedValue([]);
+  api.settings.mockResolvedValue({
+    theme: "system",
+    projectsDirectory: null,
+    defaultProjectsDirectory: null,
+    ownFolder: true,
+    saveOnSwitch: "auto",
+      toolLabels: "icons",
+    translateMessages: "ask",
+    schematic: { gridUnit: "mil", grid: 1_270_000, crosshair: "small", crosshairAlways: true }, pcb: { gridUnit: "mm", grid: 500_000, crosshair: "small", crosshairAlways: true }, disclaimerAccepted: "1",
+  });
+  api.setSetting.mockResolvedValue();
   Object.assign(api, { cloud: { sync: vi.fn().mockResolvedValue({ results: [], project: null, links: [] }) } });
   Object.assign(api, {
     update: {
@@ -58,10 +70,39 @@ async function openExisting(user: ReturnType<typeof userEvent.setup>, project = 
 }
 
 describe("project workflow", () => {
+  it("starts a project from the example on the start page", async () => {
+    const user = userEvent.setup();
+    api.pickDirectory.mockResolvedValue("C:\\p");
+    api.createProject.mockResolvedValue(view({ name: "NE555 blinker", path: "C:\\p\\NE555 blinker\\NE555 blinker.tronic" }));
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /Example: NE555 blinker/ }));
+    expect(screen.getByLabelText("Project name")).toHaveValue("NE555 blinker");
+    expect(screen.getByRole("dialog")).toHaveTextContent("finished schematic of the NE555 blinker");
+    await user.click(screen.getByRole("button", { name: "Choose…" }));
+    await screen.findByText("C:\\p");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(api.createProject).toHaveBeenCalledWith(
+      "C:\\p",
+      "NE555 blinker",
+      "Astable multivibrator with an NE555, the LED blinks at about 1.5 Hz.",
+      true,
+      [
+        { x: 0, y: 0 },
+        { x: 50_000_000, y: 0 },
+        { x: 50_000_000, y: 40_000_000 },
+        { x: 0, y: 40_000_000 },
+      ],
+      "ne555_blinker",
+    );
+  });
+
   it("creates a project through the dialog", async () => {
     const user = userEvent.setup();
-    api.pickSavePath.mockResolvedValue("C:\\p\\Neu.tronic");
-    api.createProject.mockResolvedValue(view({ name: "Neu", path: "C:\\p\\Neu.tronic" }));
+    api.pickDirectory.mockResolvedValue("C:\\p");
+    api.createProject.mockResolvedValue(view({ name: "Neu", path: "C:\\p\\Neu\\Neu.tronic" }));
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: /New project/ }));
@@ -69,11 +110,19 @@ describe("project workflow", () => {
     expect(dialog).toBeInTheDocument();
     await user.type(screen.getByLabelText("Project name"), "Neu");
     await user.click(screen.getByRole("button", { name: "Choose…" }));
-    await screen.findByText("C:\\p\\Neu.tronic");
+    await screen.findByText("C:\\p");
+    expect(screen.getByTestId("new-project-path")).toHaveTextContent("C:\\p\\Neu\\Neu.tronic");
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(api.createProject).toHaveBeenCalledWith("C:\\p\\Neu.tronic", "Neu", "");
+    // The board starts as a 100 × 80 mm rectangle, part of the new project.
+    expect(api.createProject).toHaveBeenCalledWith("C:\\p", "Neu", "", true, [
+      { x: 0, y: 0 },
+      { x: 100_000_000, y: 0 },
+      { x: 100_000_000, y: 80_000_000 },
+      { x: 0, y: 80_000_000 },
+    ], null);
+    expect(api.saveProject).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Project name")).toHaveValue("Neu");
     expect(screen.getByRole("status")).toHaveTextContent("Project created");
   });
@@ -89,16 +138,16 @@ describe("project workflow", () => {
 
   it("shows translated backend errors in the new project dialog and keeps the input", async () => {
     const user = userEvent.setup();
-    api.pickSavePath.mockResolvedValue("C:\\p\\Neu.tronic");
+    api.pickDirectory.mockResolvedValue("C:\\p");
     api.createProject.mockRejectedValue({
       code: "project.alreadyExists",
-      params: { path: "C:\\p\\Neu.tronic" },
+      params: { path: "C:\\p\\Neu" },
     });
     render(<App />);
     await user.click(screen.getByRole("button", { name: /New project/ }));
     await user.type(screen.getByLabelText("Project name"), "Neu");
     await user.click(screen.getByRole("button", { name: "Choose…" }));
-    await screen.findByText("C:\\p\\Neu.tronic");
+    await screen.findByText("C:\\p");
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("already exists");
@@ -121,6 +170,13 @@ describe("project workflow", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved"));
     expect(api.saveProject).toHaveBeenCalledWith(false);
+  });
+
+  it("says when a project of an older version was updated and saved on opening", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openExisting(user, view({ upgraded: { from: 3, to: 4, saved: true } }));
+    expect(screen.getByRole("status")).toHaveTextContent("Project from an older version: updated and saved");
   });
 
   it("shows open failures without leaving the start screen", async () => {
@@ -370,5 +426,136 @@ describe("switching between files", () => {
     api.openProject.mockResolvedValue(view({ name: "Kopie", path: "C:\p\b.tronic" }));
     await user.click(screen.getByRole("button", { name: "Open" }));
     await waitFor(() => expect(screen.getByLabelText("Project name")).toHaveValue("Kopie"));
+  });
+});
+
+describe("menu bar and settings", () => {
+  it("opens the settings from the Tools menu, only there, and applies the appearance", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("menuitem", { name: "Help" }));
+    expect(screen.queryByRole("menuitem", { name: "Settings …" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("menuitem", { name: "Tools" }));
+    await user.click(screen.getByRole("menuitem", { name: "Settings …" }));
+    expect(await screen.findByRole("heading", { name: "General" })).toBeInTheDocument();
+
+    api.settings.mockResolvedValue({
+      theme: "light",
+      projectsDirectory: null,
+      defaultProjectsDirectory: null,
+      ownFolder: true,
+      saveOnSwitch: "auto",
+      toolLabels: "icons",
+      translateMessages: "ask",
+      schematic: { gridUnit: "mil", grid: 1_270_000, crosshair: "small", crosshairAlways: true }, pcb: { gridUnit: "mm", grid: 500_000, crosshair: "small", crosshairAlways: true }, disclaimerAccepted: "1",
+    });
+    await user.click(screen.getByRole("radio", { name: "Light" }));
+    expect(api.setSetting).toHaveBeenCalledWith("theme", "light");
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("light"));
+
+    // Tools with their names.
+    expect(document.documentElement.dataset.toolLabels).toBe("icons");
+    api.settings.mockResolvedValue({
+      theme: "light",
+      projectsDirectory: null,
+      defaultProjectsDirectory: null,
+      ownFolder: true,
+      saveOnSwitch: "auto",
+      toolLabels: "text",
+      translateMessages: "ask",
+      schematic: { gridUnit: "mil", grid: 1_270_000, crosshair: "small", crosshairAlways: true }, pcb: { gridUnit: "mm", grid: 500_000, crosshair: "small", crosshairAlways: true }, disclaimerAccepted: "1",
+    });
+    await user.click(screen.getByRole("radio", { name: "Icons with names" }));
+    expect(api.setSetting).toHaveBeenCalledWith("tool_labels", "text");
+    await waitFor(() => expect(document.documentElement.dataset.toolLabels).toBe("text"));
+  });
+
+  it("has no updates entry in the module bar any more, and finds updates in the settings", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.queryByRole("button", { name: /^Updates/ })).toBeNull();
+    await user.click(screen.getByRole("menuitem", { name: "Help" }));
+    await user.click(screen.getByRole("menuitem", { name: "Check for updates …" }));
+    expect(await screen.findByRole("button", { name: "Updates", current: true })).toBeInTheDocument();
+  });
+
+  it("keeps the edit commands off without an open editor", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(screen.getByRole("menuitem", { name: /Undo/ })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("shows the license and version in About", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("menuitem", { name: "Help" }));
+    await user.click(screen.getByRole("menuitem", { name: "About TronicCAD" }));
+    expect(await screen.findByText("Apache License 2.0")).toBeInTheDocument();
+    expect(screen.getByTestId("about-version")).toHaveTextContent("0.1.0");
+  });
+
+  it("proposes the default projects folder for a new project", async () => {
+    const user = userEvent.setup();
+    api.settings.mockResolvedValue({
+      theme: "system",
+      projectsDirectory: "D:/Projekte/TronicCAD",
+      defaultProjectsDirectory: "D:/Projekte/TronicCAD",
+      ownFolder: true,
+      saveOnSwitch: "auto",
+      toolLabels: "icons",
+      translateMessages: "ask",
+      schematic: { gridUnit: "mil", grid: 1_270_000, crosshair: "small", crosshairAlways: true }, pcb: { gridUnit: "mm", grid: 500_000, crosshair: "small", crosshairAlways: true }, disclaimerAccepted: "1",
+    });
+    render(<App />);
+    await screen.findByRole("menuitem", { name: "File" });
+    await waitFor(() => expect(api.settings).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: /New project/ }));
+    expect(await screen.findByText("D:/Projekte/TronicCAD")).toBeInTheDocument();
+  });
+});
+
+describe("limitation of liability on first start", () => {
+  it("is asked before anything else, stored once confirmed, and not asked again", async () => {
+    api.settings.mockResolvedValue({
+      theme: "system",
+      projectsDirectory: null,
+      defaultProjectsDirectory: null,
+      ownFolder: true,
+      saveOnSwitch: "auto",
+      toolLabels: "icons",
+      schematic: { gridUnit: "mil", grid: 1_270_000, crosshair: "small", crosshairAlways: true }, pcb: { gridUnit: "mm", grid: 500_000, crosshair: "small", crosshairAlways: true }, disclaimerAccepted: null,
+      translateMessages: "ask",
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    const dialog = await screen.findByTestId("disclaimer");
+    expect(dialog.textContent).toContain("Apache License 2.0");
+    await user.click(screen.getByRole("checkbox", { name: /limitation of liability/ }));
+    await user.click(screen.getByRole("button", { name: "Confirm and continue" }));
+    expect(api.setSetting).toHaveBeenCalledWith("disclaimer_accepted", "1");
+    await waitFor(() => expect(screen.queryByTestId("disclaimer")).toBeNull());
+  });
+
+  it("quits when declined", async () => {
+    api.settings.mockResolvedValue({
+      theme: "system",
+      projectsDirectory: null,
+      defaultProjectsDirectory: null,
+      ownFolder: true,
+      saveOnSwitch: "auto",
+      toolLabels: "icons",
+      schematic: { gridUnit: "mil", grid: 1_270_000, crosshair: "small", crosshairAlways: true }, pcb: { gridUnit: "mm", grid: 500_000, crosshair: "small", crosshairAlways: true }, disclaimerAccepted: null,
+      translateMessages: "ask",
+    });
+    api.closeWindow.mockResolvedValue();
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByTestId("disclaimer");
+    await user.click(screen.getByRole("button", { name: "Decline and quit" }));
+    expect(api.closeWindow).toHaveBeenCalled();
   });
 });

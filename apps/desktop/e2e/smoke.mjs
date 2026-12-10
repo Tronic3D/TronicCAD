@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { cleanUp, outputFile, recordHang, useIsolatedData, waitForInterface } from "./lib.mjs";
+import { cleanUp, outputFile, recordHang, useIsolatedData, waitForInterface, projectFolder } from "./lib.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../..");
@@ -22,9 +22,11 @@ const dataDir = useIsolatedData();
 
 mkdirSync(artifacts, { recursive: true });
 const root = mkdtempSync(join(tmpdir(), "troniccad-e2e-"));
+// Its own web view data, so an installed TronicCAD that is running does not block the start.
+process.env.WEBVIEW2_USER_DATA_FOLDER = join(root, "webview");
 const folder = join(root, "Größe 电路 é");
 mkdirSync(folder);
-const projectPath = join(folder, "Netzteil 电源.tronic");
+const projectPath = join(folder, "Netzteil 电源", "Netzteil 电源.tronic");
 const secondPath = join(folder, "Kopie.tronic");
 
 const results = [];
@@ -149,13 +151,14 @@ try {
   });
 
   await step("creates a project on a path with non-ASCII characters", async () => {
-    await answerDialogsWith(page, projectPath);
+    await answerDialogsWith(page, projectFolder(projectPath));
     await page.getByRole("button", { name: /Neues Projekt/ }).click();
     await page.getByLabel("Projektname").fill("Netzteil 电源");
     await page.getByLabel("Beschreibung").fill("5 V, 2 A – Größe é");
     await page.getByRole("button", { name: "Auswählen …" }).click();
-    await page.getByText(projectPath).waitFor();
+    await page.getByText(projectFolder(projectPath), { exact: true }).waitFor();
     await shot(page, "02-new-project-dialog");
+    await page.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await page.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(page, "Projekt angelegt");
     const stored = file(projectPath);
@@ -288,6 +291,16 @@ try {
     ]);
     assert(file(projectPath).project.name === "Netzteil V3", "discarded edit reached the file");
     assert(existsSync(`${projectPath}.bak`), "backup vanished");
+    app = null;
+  });
+
+  await step("File > Quit ends the application", async () => {
+    app = await launch();
+    page = app.page;
+    const closed = new Promise((done) => app.child.once("exit", done));
+    await page.getByRole("menubar").getByRole("menuitem", { name: "Datei", exact: true }).click();
+    await page.getByRole("menu").getByRole("menuitem", { name: "Beenden", exact: true }).click();
+    await Promise.race([closed, new Promise((_, fail) => setTimeout(() => fail(new Error("the application kept running")), 8000))]);
     app = null;
   });
 

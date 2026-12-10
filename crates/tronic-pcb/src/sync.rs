@@ -78,6 +78,14 @@ impl Parking {
     }
 }
 
+/// A part of the board alone: only holes or marks without pin numbers.
+fn is_board_only(board: &Board, instance: &FootprintInstance) -> bool {
+    board
+        .footprint_defs
+        .get(&instance.footprint)
+        .is_some_and(|definition| definition.is_mechanical())
+}
+
 /// Applies the netlist to the board. Running it twice changes nothing more.
 pub fn sync_board(
     board: &mut Board,
@@ -151,6 +159,7 @@ pub fn sync_board(
                 let id = board.next_id;
                 board.next_id += 1;
                 result.push(FootprintInstance {
+                    reference_at: None,
                     id,
                     reference: component.reference.clone(),
                     value: component.value.clone(),
@@ -159,6 +168,7 @@ pub fn sync_board(
                     rotation: Rotation::R0,
                     bottom: false,
                     pad_nets,
+                    locked: false,
                 });
                 report.added.push(component.reference.clone());
             }
@@ -166,10 +176,16 @@ pub fn sync_board(
     }
 
     for instance in board.footprints.iter() {
-        if !result
+        if result
             .iter()
             .any(|kept| kept.reference == instance.reference)
         {
+            continue;
+        }
+        // Mounting holes and marks belong to the board alone and stay.
+        if is_board_only(board, instance) {
+            result.push(instance.clone());
+        } else {
             report.removed.push(instance.reference.clone());
         }
     }
@@ -181,8 +197,11 @@ pub fn sync_board(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Deviation {
+    /// A part of the schematic that is not on the board, with the footprint
+    /// it asks for: none if it has none yet.
     MissingFootprint {
         reference: String,
+        footprint: Option<String>,
     },
     ExtraFootprint {
         reference: String,
@@ -217,6 +236,7 @@ pub fn compare_with_netlist(board: &Board, netlist: &Netlist) -> Vec<Deviation> 
         let Some(instance) = by_reference.get(component.reference.as_str()) else {
             deviations.push(Deviation::MissingFootprint {
                 reference: component.reference.clone(),
+                footprint: component.footprint.clone(),
             });
             continue;
         };
@@ -248,10 +268,11 @@ pub fn compare_with_netlist(board: &Board, netlist: &Netlist) -> Vec<Deviation> 
         }
     }
     for instance in board.footprints.iter() {
-        if !netlist
-            .components
-            .iter()
-            .any(|component| component.reference == instance.reference)
+        if !is_board_only(board, instance)
+            && !netlist
+                .components
+                .iter()
+                .any(|component| component.reference == instance.reference)
         {
             deviations.push(Deviation::ExtraFootprint {
                 reference: instance.reference.clone(),

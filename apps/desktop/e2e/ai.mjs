@@ -6,7 +6,7 @@ import { createServer as createHttp } from "node:http";
 import { createServer as createTcp } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait } from "./lib.mjs";
+import { openSettings, saveProvider, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
 
 const PORT = 9340;
 const GRID = 1_270_000;
@@ -15,7 +15,7 @@ process.env.TRONICCAD_KEYRING_SERVICE = KEYRING_SERVICE;
 const dataDir = useIsolatedData();
 const root = mkdtempSync(join(tmpdir(), "troniccad-ai-"));
 mkdirSync(artifacts, { recursive: true });
-const projectPath = join(root, "GeheimerName.tronic");
+const projectPath = join(root, "GeheimerName", "GeheimerName.tronic");
 const problems = [];
 const results = [];
 // Clearly not a real credential. It exists only for this test, on this computer.
@@ -93,7 +93,7 @@ const app = await launch(PORT, problems);
 const { page } = app;
 const shot = (name) => page.screenshot({ path: join(artifacts, `ai-${name}.png`) });
 const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 60))));
-const module = (name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+const module = (name) => page.locator("nav.rail").getByRole("button", { name, exact: true }).click();
 const safeInvoke = (command, args) =>
   page.evaluate(([c, a]) => window.__TAURI_INTERNALS__.invoke(c, a).catch((error) => ({ rejected: error })), [command, args]);
 
@@ -118,22 +118,25 @@ const ask = async (text) => {
   await page.getByLabel("Ihre Anfrage").fill(text);
   await page.getByRole("button", { name: "Senden", exact: true }).click();
 };
+/** Sets a local provider in the settings and stays there. */
 const setProvider = async (url, model = "klein") => {
+  await openSettings(page, "KI-Anbieter");
   await page.getByLabel("Betriebsart").selectOption("local");
   await page.getByLabel("Adresse").fill(url);
   await page.getByLabel("Modell", { exact: true }).fill(model);
-  await page.getByRole("button", { name: "Speichern", exact: true }).nth(1).click();
+  await saveProvider(page);
 };
 
 let exitCode = 0;
 try {
   await step("sets up a project with known problems", async () => {
     await selectLanguage(page, "de-DE");
-    await answerDialogsWith(page, projectPath);
+    await answerDialogsWith(page, projectFolder(projectPath));
     await page.getByRole("button", { name: /Neues Projekt/ }).click();
     await page.getByLabel("Projektname").fill("GeheimerName");
     await page.getByRole("button", { name: "Auswählen …" }).click();
-    await page.getByText(projectPath).waitFor();
+    await page.getByText(projectFolder(projectPath), { exact: true }).waitFor();
+    await page.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await page.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(page, "Projekt angelegt");
     await place("#PWR1", "supply:vcc", "+5V", { 1: "+5V" });
@@ -171,6 +174,8 @@ try {
     await page.getByText(/klein: 2 GB geladen, davon 1 GB auf der GPU/).waitFor();
     await page.getByText(/Arbeitsspeicher:/).waitFor();
     assert(chats().length === 0, "testing sends no project data");
+    await module("KI-Assistent");
+    await page.getByTestId("ai-provider-current").filter({ hasText: "klein" }).waitFor();
   });
 
   await step("an answer streams in, marked as unchecked, and local needs no question", async () => {
@@ -210,8 +215,11 @@ try {
   await step("the conversation continues with the earlier turns", async () => {
     await ask("Erste Frage");
     await page.locator(".ai-message-assistant").first().waitFor();
+    const sent = chats().length;
     await ask("Zweite Frage");
     await page.locator(".ai-message-assistant").nth(1).waitFor();
+    // The answer's place shows before the request reaches the test server.
+    for (let i = 0; i < 80 && chats().length === sent; i++) await wait(100);
     const body = JSON.parse(chats().at(-1).body);
     assert(body.messages.length === 4, `${body.messages.length} messages`);
     assert(body.messages[2].role === "assistant", "turn order");
@@ -355,6 +363,7 @@ try {
   const keyInStore = () => execFileSync("cmdkey", ["/list"], { encoding: "utf8" }).includes(KEYRING_SERVICE);
 
   await step("the key goes into the key store of the system and nowhere else", async () => {
+    await openSettings(page, "KI-Anbieter");
     await page.getByLabel("Neuer Schlüssel").fill(TEST_KEY);
     await page.getByRole("button", { name: "Schlüssel speichern" }).click();
     await page.getByText("Ein Schlüssel liegt im Schlüsselspeicher des Betriebssystems.").waitFor();
@@ -363,6 +372,7 @@ try {
     const settings = await invoke(page, "ai_settings");
     assert(!JSON.stringify(settings).includes(TEST_KEY), "never comes back to the interface");
     assert(settings.has_key === true, "only that it exists");
+    await module("KI-Assistent");
     script.push({ lines: sse(["mit Schluessel"]) });
     await ask("Test");
     await page.locator(".ai-message-assistant").filter({ hasText: "mit Schluessel" }).waitFor();
@@ -375,9 +385,11 @@ try {
   });
 
   await step("deleting the key removes it from the store", async () => {
+    await openSettings(page, "KI-Anbieter");
     await page.getByRole("button", { name: "Schlüssel löschen" }).click();
     await page.getByText("Kein Schlüssel gespeichert.").waitFor();
     assert(!keyInStore(), "gone");
+    await module("KI-Assistent");
     const before = chats().length;
     script.push({ lines: sse(["ohne"]) });
     await ask("Test");
@@ -389,10 +401,12 @@ try {
   await step("addresses that would expose data are refused", async () => {
     const refused = await safeInvoke("ai_set_provider", { config: { kind: "open_ai_compatible", base_url: "http://example.com", model: "m", max_tokens: null } });
     assert(refused.rejected?.code === "ai.insecureUrl", JSON.stringify(refused));
+    await openSettings(page, "KI-Anbieter");
     await page.getByLabel("Adresse").fill("http://example.com");
-    await page.getByRole("button", { name: "Speichern", exact: true }).nth(1).click();
+    await saveProvider(page);
     await page.getByRole("alert").filter({ hasText: "Externe Anbieter müssen https verwenden" }).waitFor();
     await page.getByLabel("Adresse").fill(serverUrl);
+    await module("KI-Assistent");
   });
 
   if (lanAddress) {
@@ -403,10 +417,13 @@ try {
       });
 
     await step("an external provider gets nothing without consent, enforced by the backend", async () => {
+      await openSettings(page, "KI-Anbieter");
       await page.getByLabel("Betriebsart").selectOption("custom");
       await page.getByLabel("Adresse").fill(external);
       await page.getByLabel("Modell", { exact: true }).fill("fern");
-      await page.getByRole("button", { name: "Speichern", exact: true }).nth(1).click();
+      await saveProvider(page);
+      await page.getByText("Extern: Die Daten verlassen diesen Rechner, nur mit Ihrer Zustimmung.").waitFor();
+      await module("KI-Assistent");
       await page.getByText("Extern: Die Daten verlassen diesen Rechner, nur mit Ihrer Zustimmung.").waitFor();
 
       // The interface asks, shows the data, and cancelling sends nothing.
@@ -462,7 +479,7 @@ try {
       await answerDialogsWith(page, projectPath);
       await page.getByRole("button", { name: "Öffnen", exact: true }).click();
       await statusIs(page, "Projekt geöffnet");
-      await module("KI-Assistent");
+      await openSettings(page, "KI-Anbieter");
       await page.getByLabel("Betriebsart").selectOption("rules");
       await page.getByText("Die Regelanalyse arbeitet ohne Modell").waitFor();
     });

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use tronic_project::store;
-use tronic_storage::{checked_base, http_agent};
+use tronic_storage::{checked_base, get_following, StorageError};
 use tronic_update::{
     check_artifact, decide, this_platform, Channel, Context, Decision, Offer, SignedManifest,
     UpdateError, UpdateKind, Version, MAX_MANIFEST_BYTES,
@@ -31,6 +31,10 @@ const CHECKED_KEY: &str = "update.last_check";
 const BUILD_URL: Option<&str> = option_env!("TRONICCAD_UPDATE_URL");
 /// Comma separated: the current key and the next one.
 const BUILD_KEYS: Option<&str> = option_env!("TRONICCAD_UPDATE_PUBLIC_KEYS");
+/// GitHub answers release downloads with a redirect to its file servers.
+/// Only these hosts (and the update address itself) are followed, over https;
+/// the signed manifest and the hash of the file are checked anyway.
+const TRUSTED_REDIRECTS: &[&str] = &["github.com", "githubusercontent.com"];
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(30);
 const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 3600);
@@ -279,13 +283,14 @@ fn discard_staged(state: &AppState) -> Result<(), CommandError> {
     Ok(())
 }
 
+fn unreachable(error: StorageError) -> CommandError {
+    CommandError::new("update.unreachable").with("detail", error.to_string())
+}
+
 fn fetch_manifest(base: &str, channel: Channel) -> Result<SignedManifest, CommandError> {
-    let (base, local) = checked_base(base).map_err(CommandError::from)?;
+    let (base, _) = checked_base(base).map_err(CommandError::from)?;
     let url = format!("{base}/{}.json", channel.name());
-    let mut response = http_agent(local)
-        .get(&url)
-        .call()
-        .map_err(|error| io_failure("update.unreachable", error))?;
+    let mut response = get_following(&url, TRUSTED_REDIRECTS).map_err(unreachable)?;
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {
         return Err(CommandError::new("update.unreachable").with("detail", status));
@@ -365,11 +370,8 @@ struct Progress {
 }
 
 fn download(app: &AppHandle, state: &AppState, offer: &Offer) -> Result<PathBuf, CommandError> {
-    let (_, local) = checked_base(&offer.artifact.url).map_err(CommandError::from)?;
-    let mut response = http_agent(local)
-        .get(&offer.artifact.url)
-        .call()
-        .map_err(|error| io_failure("update.unreachable", error))?;
+    let mut response =
+        get_following(&offer.artifact.url, TRUSTED_REDIRECTS).map_err(unreachable)?;
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {
         return Err(CommandError::new("update.unreachable").with("detail", status));

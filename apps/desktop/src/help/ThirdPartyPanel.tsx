@@ -11,6 +11,9 @@ export interface Component {
   author: string;
 }
 
+/** The licence of TronicCAD and its built-in library, the same in every language. */
+const OWN_LICENSE = "Apache-2.0";
+
 // Shows what TronicCAD is built from: programs, source components and their full notices.
 export function ThirdPartyPanel() {
   const { t } = useTranslation();
@@ -18,9 +21,11 @@ export function ThirdPartyPanel() {
   const [query, setQuery] = useState("");
   const [text, setText] = useState<{ title: string; body: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [sources, setSources] = useState<{ name: string; path: string; license: string }[]>([]);
 
   useEffect(() => {
     backend.thirdParty.components().then(setComponents).catch((error) => setProblem(errorMessage(t, error)));
+    backend.sources.licenses().then(setSources).catch(() => setSources([]));
   }, [t]);
 
   const shown = useMemo(() => {
@@ -62,6 +67,32 @@ export function ThirdPartyPanel() {
           </pre>
         </section>
       )}
+      <h3>{t("help.libraries")}</h3>
+      <p>{t("help.librariesAbout")}</p>
+      <table className="sim-table" data-testid="library-licenses">
+        <thead>
+          <tr>
+            <th>{t("help.name")}</th>
+            <th>{t("help.license")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{t("help.builtinLibrary")}</td>
+            <td>{OWN_LICENSE}</td>
+          </tr>
+          {sources.map((source) => (
+            <tr key={source.path}>
+              <td>
+                {source.name}
+                <small className="muted selectable"> {source.path}</small>
+              </td>
+              <td>{source.license}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {sources.some((source) => source.license.startsWith("CC-BY-SA")) && <p className="muted hint">{t("help.kicadLicense")}</p>}
       <h3>{t("help.programs")}</h3>
       <table className="sim-table" data-testid="third-party-programs">
         <thead>

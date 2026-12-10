@@ -7,7 +7,11 @@
 - Eigener Quellcode, eigene Architektur, eigene Oberfläche, eigenes Dateiformat, eigene Icons.
 - Keine Übernahme proprietären Codes oder geschützter Designs. Fremde Dateiformate und Marken werden nur nach Prüfung und nur beschreibend verwendet.
 - Funktionale Orientierung an etablierten CAD-Systemen ist zulässig, soweit keine Rechte verletzt werden. Während der Entwicklung werden keine Oberflächen fremder Systeme nachgebaut.
-- Das App-Icon und alle UI-Icons wurden für dieses Projekt neu gezeichnet (`assets/brand/icon.svg`, `apps/desktop/src/components/icons.tsx`). Schriften werden nicht mitgeliefert, es gelten die Systemschriften.
+- Das App-Icon und alle UI-Icons wurden für dieses Projekt neu gezeichnet (`assets/brand/icon.svg`, `apps/desktop/src/components/icons.tsx`). Auf dem Bildschirm gelten die Systemschriften. Für PDF-Dateien liefert das Programm Noto Sans und Noto Sans SC (Regular und Bold) unverändert mit, unter der SIL Open Font License 1.1 (`crates/tronic-pdf/fonts`, Lizenztexte daneben und in `THIRD_PARTY_NOTICES.md`). Die OFL erlaubt das Mitliefern mit Software und das Einbetten in Dokumente; die Schriften werden weder einzeln verkauft noch umbenannt.
+
+## Geteilte Bauteile
+
+Nutzer können eigene Bauteile unter **CC BY-SA 4.0** einreichen (`docs/specs/sharing.md`). Das Programm sendet nur im Designer erstellte Teile (Herkunft `Own library`), 3D-Modelle nur nach Bestätigung eigener Arbeit und Datenblätter nur als Link. Angenommene Teile sollen später in die mitgelieferte TronicCAD-Bibliothek kommen. Diese enthält dann Teile unter CC BY-SA 4.0 mit Nennung je Bauteil. Vor dem ersten solchen Update ist zu klären, wie die Share-alike-Pflicht die Bibliothek als Ganzes berührt; die Software selbst bleibt davon getrennt. Das ist Teil der juristischen Prüfung.
 
 ## Freigabetor
 
@@ -45,11 +49,14 @@ Lizenzangaben für Rust- und npm-Pakete stammen aus den Paketmetadaten. Patentbe
 | WebView2 Runtime | Microsoft, Teil von Windows | Microsoft-Softwarelizenz | Zu prüfen | Bedingungen bei Mitlieferung des Installers | Nicht mitgeliefert, Prüfung für Installer in Phase 10 |
 | WebKitGTK, GTK (Linux) | Distribution | LGPL | Dynamisch gebunden üblich | Nicht mitliefern oder LGPL-Pflichten erfüllen. AppImage bündelt sie, daher dort besonders prüfen | Phase 10 |
 | i_overlay | github.com/iShape-Rust/iOverlay | MIT oder Apache-2.0 | Ja | Lizenztexte beilegen | Im Einsatz, Rechtsprüfung offen |
+| usvg (mit tiny-skia-path, roxmltree, svgtypes u. a.) | github.com/linebender/resvg, crates.io | Apache-2.0 oder MIT (Abhängigkeiten MIT, Apache-2.0, BSD, Zlib, alle in `deny.toml` erlaubt) | Ja | Lizenztexte beilegen (über `licenses.mjs`). Grund: SVG-Grafiken auf dem Bestückungsdruck (05.12.2026); ohne Standardfunktionen, also ohne Schriften und Rasterbilder | Im Einsatz, Rechtsprüfung offen |
 | gerbonara | PyPI | Nur Entwicklungswerkzeug, Lizenz in den Metadaten nicht angegeben | Wird nicht ausgeliefert | Vor dauerhafter CI-Nutzung die Lizenz im Repository prüfen | Nur zur Prüfung, nicht im Produkt |
 | wgpu | gfx-rs | MIT oder Apache-2.0 (laut bisheriger Kenntnis) | Voraussichtlich | Bei Einführung bestätigen | Geplant |
 | ngspice | ngspice.sourceforge.io | Basis BSD-3-Clause; Teile LGPL, GPL | Wird nicht ausgeliefert | Nur Gegenprobe auf Entwicklerrechnern, siehe unten | **Nicht im Produkt, nicht freigegeben** |
-| Open CASCADE (STEP) | dev.opencascade.org | LGPL-2.1 mit Ausnahme | Voraussichtlich | Siehe unten | **Nicht freigegeben** |
+| Open CASCADE (STEP) | dev.opencascade.org | LGPL-2.1 mit Ausnahme | Voraussichtlich | Siehe unten; als FreeCAD-Teil nur Gegenprobe auf Entwicklerrechnern (`scripts/step_crosscheck.py`) | **Nicht im Produkt, nicht freigegeben** |
+| truck-stepio, truck-meshalgo und weitere truck-Pakete | github.com/ricosjp/truck, crates.io | Apache-2.0 (Abhängigkeiten: MIT, Apache-2.0, BSD, Zlib, Unicode-3.0, alle in `deny.toml` erlaubt) | Ja | Lizenztexte beilegen (über `licenses.mjs`). Bewertung und Freigabe durch den Projektinhaber am 20.11.2026: ADR 0002 | Im Einsatz (STEP-Lesen), Rechtsprüfung offen |
 | Lokale KI-Server und Modelle (llama.cpp, Ollama, LM Studio) | Hersteller | Je nach Server und Modell | **Wird nicht ausgeliefert** | Der Benutzer installiert sie selbst und ist für die Modelllizenz verantwortlich. Sollte je ein Modell mitgeliefert werden, ist es einzeln zu prüfen | Nicht im Produkt |
+| Händler-APIs (Mouser, Digi-Key, TME) | Händler | Nutzungsbedingungen der Händler, Stand 21.11.2026 in docs/specs/prices.md | Kein Code enthalten | Jeder Benutzer nutzt seinen eigenen Zugang; Quellenangaben und Löschpflichten sind umgesetzt. Digi-Keys Zustimmung zum Zugang mit Client-ID und Secret steht aus | Vom Benutzer gewählt, Rechtsprüfung offen |
 | Cloud-KI-Anbieter | Hersteller | Vertrag des Benutzers | Kein Code enthalten | Nur Netzzugriff mit eigenem Schlüssel. Bedingungen des Anbieters gelten für die gesendeten Daten | Vom Benutzer gewählt |
 | PostgreSQL | postgresql.org | PostgreSQL License | Ja (laut bisheriger Kenntnis) | Nur vom Clouddienst genutzt, nicht mit der Desktop-App ausgeliefert. Bei einer Weitergabe Hinweis beilegen | Phase 6, Rechtsprüfung offen |
 | Caddy | caddyserver.com | Apache-2.0 | Wird nicht ausgeliefert | Vom Betreiber beim Selbsthosting installiert, nur in der Anleitung und den Dateien genannt | Rechtsprüfung offen |
@@ -69,7 +76,7 @@ Die Basis steht laut FAQ der Entwickler unter New BSD, einzelne Teile unter ande
 
 ### Open CASCADE
 
-**Stand Phase 4:** Nicht eingebunden, deshalb liest die Anwendung kein STEP. Die Parser für STL, OBJ und WRL sind eigener Code. Importierte Modelle stammen vom Benutzer, ihre Rechte prüft der Benutzer. Die Oberfläche weist beim Import darauf hin.
+**Stand Phase 4:** Nicht eingebunden. STEP liest die Anwendung seit dem 20.11.2026 mit truck (Apache-2.0, siehe oben und ADR 0002), nicht mit Open CASCADE. Die Parser für STL, OBJ und WRL sind eigener Code. Importierte Modelle stammen vom Benutzer, ihre Rechte prüft der Benutzer. Die Oberfläche weist beim Import darauf hin.
 
 LGPL-2.1 mit Ausnahme zu Header-Material und Pflicht zu einem deutlichen Hinweis. Ein offizieller Text zu statischem Linken wurde nicht gefunden, daher nur dynamisch oder als separater Prozess. Ob die Lizenz „nur 2.1“ oder „2.1 oder später“ meint, ist in Diskussionen umstritten. Der Text `OCCT_LGPL_EXCEPTION.txt` der eingesetzten Version ist zu prüfen. Alternative: kommerzielle Lizenz des Herstellers.
 

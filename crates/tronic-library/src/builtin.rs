@@ -10,7 +10,7 @@ use tronic_schematic::{SymbolDef, SymbolKind};
 use crate::draw::*;
 
 /// All categories demanded by the product specification, in display order.
-pub const CATEGORIES: [&str; 18] = [
+pub const CATEGORIES: [&str; 34] = [
     "resistors",
     "capacitors",
     "inductors",
@@ -29,6 +29,22 @@ pub const CATEGORIES: [&str; 18] = [
     "logic",
     "supply",
     "simulation",
+    "thyristors",
+    "crystals",
+    "comparators",
+    "drivers",
+    "switches",
+    "fuses",
+    "acoustics",
+    "motors",
+    "devboards",
+    "sources",
+    "filters",
+    "protection",
+    "lamps",
+    "optoelectronics",
+    "flipflops",
+    "antennas",
 ];
 
 fn two_pin_v(
@@ -289,6 +305,7 @@ pub fn builtin() -> Vec<SymbolDef> {
         ],
     );
     pot.description = "Variable resistor with wiper".to_owned();
+    let trimmer_base = pot.clone();
 
     let opamp = symbol(
         Meta {
@@ -597,6 +614,567 @@ pub fn builtin() -> Vec<SymbolDef> {
         supply("supply:3v3", "+3V3", "+3V3", false),
         supply("supply:12v", "+12V", "+12V", false),
     ];
+    // Parts of common overviews: passive, active, electromechanical, and
+    // development boards.
+    let mut trimmer = trimmer_base;
+    trimmer.id = "device:trimmer".to_owned();
+    trimmer.name = "Trimmer".to_owned();
+    trimmer.graphics.push(line(&[(2.0, -0.8), (2.0, 0.8)]));
+    trimmer.description = "Adjustable resistor, set once".to_owned();
+    symbols.push(trimmer);
+    symbols.push(two_pin_v(
+        "device:thermistor_ntc",
+        "Thermistor NTC",
+        "resistors",
+        "TH",
+        "10k",
+        vec![
+            rect((-1.0, -2.0), (1.0, 2.0)),
+            line(&[(-2.0, 2.0), (-1.4, 2.0), (1.6, -1.6)]),
+        ],
+    ));
+    symbols.push(two_pin_v(
+        "device:varistor",
+        "Varistor",
+        "resistors",
+        "RV",
+        "275V",
+        vec![
+            rect((-1.0, -2.0), (1.0, 2.0)),
+            line(&[(-2.0, 1.6), (-1.4, 1.6), (1.6, -1.6)]),
+            text((2.2, 0.4), "U"),
+        ],
+    ));
+    symbols.push(two_pin_v(
+        "device:ferrite_bead",
+        "Ferrite bead",
+        "inductors",
+        "FB",
+        "600R",
+        vec![
+            polygon(&[(-0.6, -2.0), (1.2, -1.2), (0.6, 2.0), (-1.2, 1.2)], true),
+            line(&[(0.0, -2.0), (0.0, -1.6)]),
+            line(&[(0.0, 1.6), (0.0, 2.0)]),
+        ],
+    ));
+    {
+        let mut photodiode = diode(
+            "device:photodiode",
+            "Photodiode",
+            "diodes",
+            "Photodiode",
+            &[(3.2, -1.5), (2.0, -0.5)],
+        );
+        photodiode.graphics.push(line(&[(3.2, -0.5), (2.0, 0.5)]));
+        symbols.push(photodiode);
+    }
+    symbols.push(two_pin_v(
+        "device:diac",
+        "Diac",
+        "diodes",
+        "D",
+        "DB3",
+        vec![
+            line(&[(-1.5, -1.0), (1.5, -1.0)]),
+            line(&[(-1.5, 1.0), (1.5, 1.0)]),
+            polygon(&[(-1.5, -1.0), (0.0, 1.0), (-1.5, 1.0)], false),
+            polygon(&[(1.5, 1.0), (0.0, -1.0), (1.5, -1.0)], false),
+            line(&[(0.0, -2.0), (0.0, -1.0)]),
+            line(&[(0.0, 1.0), (0.0, 2.0)]),
+        ],
+    ));
+    // Thyristor and triac: pin numbers as on the usual TO-220 parts
+    // (BT151: K A G; BT136: MT1 MT2 G).
+    let mut thyristor_graphics = diode_graphics();
+    thyristor_graphics.push(line(&[(-2.0, 2.0), (-0.8, 1.0)]));
+    symbols.push(symbol(
+        Meta {
+            id: "device:thyristor",
+            name: "Thyristor",
+            category: "thyristors",
+            prefix: "Q",
+            value: "BT151",
+        },
+        thyristor_graphics,
+        vec![
+            pin("1", "K", Passive, (0, 4), Up, 2),
+            pin("2", "A", Passive, (0, -4), Down, 2),
+            pin("3", "G", Input, (-4, 2), Right, 2),
+        ],
+    ));
+    symbols.push(symbol(
+        Meta {
+            id: "device:triac",
+            name: "Triac",
+            category: "thyristors",
+            prefix: "Q",
+            value: "BT136",
+        },
+        vec![
+            line(&[(-1.8, -1.0), (1.8, -1.0)]),
+            line(&[(-1.8, 1.0), (1.8, 1.0)]),
+            polygon(&[(-1.8, -1.0), (0.0, -1.0), (-0.9, 1.0)], false),
+            polygon(&[(0.0, 1.0), (1.8, 1.0), (0.9, -1.0)], false),
+            line(&[(0.0, -2.0), (0.0, -1.0)]),
+            line(&[(0.0, 1.0), (0.0, 2.0)]),
+            line(&[(-2.0, 2.0), (-1.2, 1.0)]),
+        ],
+        vec![
+            pin("1", "MT1", Passive, (0, 4), Up, 2),
+            pin("2", "MT2", Passive, (0, -4), Down, 2),
+            pin("3", "G", Input, (-4, 2), Right, 2),
+        ],
+    ));
+    symbols.push(symbol(
+        Meta {
+            id: "device:bridge_rectifier",
+            name: "Bridge rectifier",
+            category: "diodes",
+            prefix: "D",
+            value: "Bridge",
+        },
+        vec![
+            polygon(&[(0.0, -3.0), (3.0, 0.0), (0.0, 3.0), (-3.0, 0.0)], false),
+            polygon(&[(-0.6, -0.4), (0.6, -0.4), (0.0, 0.4)], false),
+            line(&[(-0.6, 0.4), (0.6, 0.4)]),
+        ],
+        vec![
+            pin("1", "+", Passive, (0, -5), Down, 2),
+            pin("2", "AC1", Passive, (-5, 0), Right, 2),
+            pin("3", "AC2", Passive, (5, 0), Left, 2),
+            pin("4", "-", Passive, (0, 5), Up, 2),
+        ],
+    ));
+    symbols.push(two_pin_v(
+        "device:crystal",
+        "Crystal",
+        "crystals",
+        "Y",
+        "16MHz",
+        vec![
+            rect((-1.2, -0.7), (1.2, 0.7)),
+            line(&[(-2.0, -1.3), (2.0, -1.3)]),
+            line(&[(-2.0, 1.3), (2.0, 1.3)]),
+            line(&[(0.0, -2.0), (0.0, -1.3)]),
+            line(&[(0.0, 1.3), (0.0, 2.0)]),
+        ],
+    ));
+    // Switches, drawn lying: contacts left and right.
+    let contacts = || {
+        vec![
+            circle((-1.5, 0.0), 0.3, false),
+            circle((1.5, 0.0), 0.3, false),
+            line(&[(-2.0, 0.0), (-1.8, 0.0)]),
+            line(&[(1.8, 0.0), (2.0, 0.0)]),
+        ]
+    };
+    let two_contacts =
+        |id: &str, name: &str, value: &str, extra: Vec<tronic_schematic::Graphic>| {
+            let mut graphics = contacts();
+            graphics.extend(extra);
+            symbol(
+                Meta {
+                    id,
+                    name,
+                    category: "switches",
+                    prefix: "SW",
+                    value,
+                },
+                graphics,
+                vec![
+                    pin("1", "1", Passive, (-4, 0), Right, 2),
+                    pin("2", "2", Passive, (4, 0), Left, 2),
+                ],
+            )
+        };
+    symbols.push(two_contacts(
+        "switch:push",
+        "Push button",
+        "Push",
+        vec![
+            line(&[(-1.8, -1.0), (1.8, -1.0)]),
+            line(&[(0.0, -1.0), (0.0, -2.0)]),
+            line(&[(-0.6, -2.0), (0.6, -2.0)]),
+        ],
+    ));
+    symbols.push(two_contacts(
+        "switch:spst",
+        "Switch",
+        "SPST",
+        vec![line(&[(-1.3, -0.2), (1.6, -1.4)])],
+    ));
+    symbols.push(two_contacts(
+        "switch:reed",
+        "Reed switch",
+        "Reed",
+        vec![
+            line(&[(-1.3, -0.2), (1.6, -1.0)]),
+            rect((-2.6, -1.6), (2.6, 1.0)),
+        ],
+    ));
+    symbols.push(symbol(
+        Meta {
+            id: "switch:spdt",
+            name: "Changeover switch",
+            category: "switches",
+            prefix: "SW",
+            value: "SPDT",
+        },
+        vec![
+            circle((-1.5, 0.0), 0.3, false),
+            circle((1.5, -2.0), 0.3, false),
+            circle((1.5, 2.0), 0.3, false),
+            line(&[(-2.0, 0.0), (-1.8, 0.0)]),
+            line(&[(1.8, -2.0), (2.0, -2.0)]),
+            line(&[(1.8, 2.0), (2.0, 2.0)]),
+            line(&[(-1.3, -0.1), (1.4, -1.6)]),
+        ],
+        // The middle pin of a toggle switch is the common one.
+        vec![
+            pin("2", "COM", Passive, (-4, 0), Right, 2),
+            pin("1", "A", Passive, (4, -2), Left, 2),
+            pin("3", "B", Passive, (4, 2), Left, 2),
+        ],
+    ));
+    symbols.push(two_pin_v(
+        "device:fuse",
+        "Fuse",
+        "fuses",
+        "F",
+        "1A",
+        vec![
+            rect((-0.8, -2.0), (0.8, 2.0)),
+            line(&[(0.0, -2.0), (0.0, 2.0)]),
+        ],
+    ));
+    let polar_two = |id: &str, name: &str, category: &str, prefix: &str, value: &str, graphics| {
+        symbol(
+            Meta {
+                id,
+                name,
+                category,
+                prefix,
+                value,
+            },
+            graphics,
+            vec![
+                pin("1", "+", Passive, (0, -4), Down, 2),
+                pin("2", "-", Passive, (0, 4), Up, 2),
+            ],
+        )
+    };
+    symbols.push(polar_two(
+        "device:buzzer",
+        "Buzzer",
+        "acoustics",
+        "BZ",
+        "Buzzer",
+        vec![
+            rect((-1.6, -2.0), (1.6, 2.0)),
+            arc((0.0, 0.0), 1.0, -90, 90),
+            text((-1.4, -2.4), "+"),
+        ],
+    ));
+    symbols.push(polar_two(
+        "device:speaker",
+        "Speaker",
+        "acoustics",
+        "LS",
+        "8R",
+        vec![
+            rect((-0.6, -1.2), (0.6, 1.2)),
+            polygon(&[(0.6, -1.2), (2.4, -2.6), (2.4, 2.6), (0.6, 1.2)], false),
+            line(&[(0.0, -2.0), (0.0, -1.2)]),
+            line(&[(0.0, 1.2), (0.0, 2.0)]),
+        ],
+    ));
+    symbols.push(polar_two(
+        "device:motor_dc",
+        "DC motor",
+        "motors",
+        "M",
+        "Motor",
+        vec![circle((0.0, 0.0), 2.0, false), text((0.0, 0.4), "M")],
+    ));
+    // Integrated circuits named in common overviews, as DIP pinouts.
+    let mut uln: Vec<(String, String, PinKind, PinSide)> = Vec::new();
+    for n in 1..=7 {
+        uln.push((n.to_string(), format!("IN{n}"), Input, L));
+    }
+    uln.push(("8".into(), "GND".into(), PowerIn, L));
+    uln.push(("9".into(), "COM".into(), Passive, R));
+    for n in 1..=7 {
+        uln.push(((17 - n).to_string(), format!("OUT{n}"), OpenCollector, R));
+    }
+    symbols.push(part(
+        "driver:uln2003",
+        "ULN2003",
+        "drivers",
+        "U",
+        &uln.iter()
+            .map(|(n, a, k, s)| (n.as_str(), a.as_str(), *k, *s))
+            .collect::<Vec<_>>(),
+    ));
+    symbols.push(part(
+        "logic:74hc595",
+        "74HC595",
+        "logic",
+        "U",
+        &[
+            ("14", "SER", Input, L),
+            ("11", "SRCLK", Input, L),
+            ("12", "RCLK", Input, L),
+            ("10", "SRCLR", Input, L),
+            ("13", "OE", Input, L),
+            ("16", "VCC", PowerIn, L),
+            ("8", "GND", PowerIn, L),
+            ("15", "QA", Output, R),
+            ("1", "QB", Output, R),
+            ("2", "QC", Output, R),
+            ("3", "QD", Output, R),
+            ("4", "QE", Output, R),
+            ("5", "QF", Output, R),
+            ("6", "QG", Output, R),
+            ("7", "QH", Output, R),
+            ("9", "QH'", Output, R),
+        ],
+    ));
+    symbols.push(part(
+        "logic:cd4060",
+        "CD4060",
+        "logic",
+        "U",
+        &[
+            ("11", "RS", Input, L),
+            ("10", "RTC", Output, L),
+            ("9", "CTC", Output, L),
+            ("12", "RESET", Input, L),
+            ("16", "VDD", PowerIn, L),
+            ("8", "VSS", PowerIn, L),
+            ("7", "Q4", Output, R),
+            ("5", "Q5", Output, R),
+            ("4", "Q6", Output, R),
+            ("6", "Q7", Output, R),
+            ("14", "Q8", Output, R),
+            ("13", "Q9", Output, R),
+            ("15", "Q10", Output, R),
+            ("1", "Q12", Output, R),
+            ("2", "Q13", Output, R),
+            ("3", "Q14", Output, R),
+        ],
+    ));
+    symbols.push(part(
+        "analog:lm324",
+        "LM324",
+        "opamps",
+        "U",
+        &[
+            ("3", "IN1+", Input, L),
+            ("2", "IN1-", Input, L),
+            ("5", "IN2+", Input, L),
+            ("6", "IN2-", Input, L),
+            ("10", "IN3+", Input, L),
+            ("9", "IN3-", Input, L),
+            ("12", "IN4+", Input, L),
+            ("13", "IN4-", Input, L),
+            ("4", "V+", PowerIn, R),
+            ("11", "V-", PowerIn, R),
+            ("1", "OUT1", Output, R),
+            ("7", "OUT2", Output, R),
+            ("8", "OUT3", Output, R),
+            ("14", "OUT4", Output, R),
+        ],
+    ));
+    symbols.push(part(
+        "analog:lm386",
+        "LM386",
+        "opamps",
+        "U",
+        &[
+            ("3", "+IN", Input, L),
+            ("2", "-IN", Input, L),
+            ("1", "GAIN1", Passive, L),
+            ("8", "GAIN8", Passive, L),
+            ("7", "BYPASS", Passive, L),
+            ("6", "VS", PowerIn, R),
+            ("4", "GND", PowerIn, R),
+            ("5", "VOUT", Output, R),
+        ],
+    ));
+    symbols.push(part(
+        "analog:lm393",
+        "LM393",
+        "comparators",
+        "U",
+        &[
+            ("3", "IN1+", Input, L),
+            ("2", "IN1-", Input, L),
+            ("5", "IN2+", Input, L),
+            ("6", "IN2-", Input, L),
+            ("8", "V+", PowerIn, R),
+            ("4", "GND", PowerIn, R),
+            ("1", "OUT1", OpenCollector, R),
+            ("7", "OUT2", OpenCollector, R),
+        ],
+    ));
+    // Development boards. Pins counted as their headers are, down one row and
+    // up the other.
+    let nano: Vec<(&str, PinKind)> = vec![
+        ("D1/TX", Bidirectional),
+        ("D0/RX", Bidirectional),
+        ("RESET", Input),
+        ("GND", PowerIn),
+        ("D2", Bidirectional),
+        ("D3", Bidirectional),
+        ("D4", Bidirectional),
+        ("D5", Bidirectional),
+        ("D6", Bidirectional),
+        ("D7", Bidirectional),
+        ("D8", Bidirectional),
+        ("D9", Bidirectional),
+        ("D10", Bidirectional),
+        ("D11", Bidirectional),
+        ("D12", Bidirectional),
+        ("D13", Bidirectional),
+        ("3V3", PowerOut),
+        ("AREF", Input),
+        ("A0", Bidirectional),
+        ("A1", Bidirectional),
+        ("A2", Bidirectional),
+        ("A3", Bidirectional),
+        ("A4", Bidirectional),
+        ("A5", Bidirectional),
+        ("A6", Input),
+        ("A7", Input),
+        ("+5V", PowerOut),
+        ("RESET", Input),
+        ("GND", PowerIn),
+        ("VIN", PowerIn),
+    ];
+    let pico_names = [
+        "GP0", "GP1", "GND", "GP2", "GP3", "GP4", "GP5", "GND", "GP6", "GP7", "GP8", "GP9", "GND",
+        "GP10", "GP11", "GP12", "GP13", "GND", "GP14", "GP15", "GP16", "GP17", "GND", "GP18",
+        "GP19", "GP20", "GP21", "GND", "GP22", "RUN", "GP26_A0", "GP27_A1", "AGND", "GP28_A2",
+        "ADC_VREF", "3V3_OUT", "3V3_EN", "GND", "VSYS", "VBUS",
+    ];
+    let gpio_names = [
+        "3V3",
+        "5V",
+        "GPIO2/SDA",
+        "5V",
+        "GPIO3/SCL",
+        "GND",
+        "GPIO4",
+        "GPIO14/TXD",
+        "GND",
+        "GPIO15/RXD",
+        "GPIO17",
+        "GPIO18",
+        "GPIO27",
+        "GND",
+        "GPIO22",
+        "GPIO23",
+        "3V3",
+        "GPIO24",
+        "GPIO10/MOSI",
+        "GND",
+        "GPIO9/MISO",
+        "GPIO25",
+        "GPIO11/SCLK",
+        "GPIO8/CE0",
+        "GND",
+        "GPIO7/CE1",
+        "ID_SD",
+        "ID_SC",
+        "GPIO5",
+        "GND",
+        "GPIO6",
+        "GPIO12",
+        "GPIO13",
+        "GND",
+        "GPIO19",
+        "GPIO16",
+        "GPIO26",
+        "GPIO20",
+        "GND",
+        "GPIO21",
+    ];
+    let power_kind = |name: &str| {
+        if name.contains("GND") {
+            PowerIn
+        } else if matches!(name, "3V3" | "5V" | "3V3_OUT" | "VSYS" | "VBUS") {
+            PowerOut
+        } else if matches!(name, "RUN" | "3V3_EN" | "ADC_VREF") {
+            Input
+        } else {
+            Bidirectional
+        }
+    };
+    let board = |id: &str, name: &str, pins: Vec<(String, String, PinKind)>| {
+        let half = pins.len() / 2;
+        let spec: Vec<(String, String, PinKind, PinSide)> = pins
+            .into_iter()
+            .enumerate()
+            .map(|(i, (n, a, k))| (n, a, k, if i < half { L } else { R }))
+            .collect();
+        part(
+            id,
+            name,
+            "devboards",
+            "A",
+            &spec
+                .iter()
+                .map(|(n, a, k, s)| (n.as_str(), a.as_str(), *k, *s))
+                .collect::<Vec<_>>(),
+        )
+    };
+    symbols.push(board(
+        "devboard:arduino_nano",
+        "Arduino Nano",
+        nano.iter()
+            .enumerate()
+            .map(|(i, (name, kind))| ((i + 1).to_string(), (*name).to_owned(), *kind))
+            .collect(),
+    ));
+    symbols.push(board(
+        "devboard:rpi_pico",
+        "Raspberry Pi Pico",
+        pico_names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| ((i + 1).to_string(), (*name).to_owned(), power_kind(name)))
+            .collect(),
+    ));
+    let uno = [
+        "NC", "IOREF", "RESET", "3V3", "+5V", "GND", "GND", "VIN", "A0", "A1", "A2", "A3",
+        "SDA/A4", "SCL/A5", "D0/RX", "D1/TX", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9",
+        "D10", "D11", "D12", "D13", "GND", "AREF", "SDA/A4", "SCL/A5",
+    ];
+    let uno_kind = |name: &str| match name {
+        "GND" => PowerIn,
+        "+5V" | "3V3" | "IOREF" => PowerOut,
+        "VIN" => PowerIn,
+        "NC" => NotConnected,
+        "RESET" | "AREF" => Input,
+        _ => Bidirectional,
+    };
+    symbols.push(board(
+        "devboard:arduino_uno",
+        "Arduino Uno R3 (shield)",
+        uno.iter()
+            .enumerate()
+            .map(|(i, name)| ((i + 1).to_string(), (*name).to_owned(), uno_kind(name)))
+            .collect(),
+    ));
+    symbols.push(board(
+        "devboard:rpi_gpio",
+        "Raspberry Pi GPIO header",
+        gpio_names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| ((i + 1).to_string(), (*name).to_owned(), power_kind(name)))
+            .collect(),
+    ));
     for count in [2, 3, 4, 6, 8, 10] {
         symbols.push(connector(count));
     }
@@ -619,6 +1197,8 @@ pub fn builtin() -> Vec<SymbolDef> {
             ],
         ));
     }
+    // Circuit symbols after DIN EN 60617.
+    symbols.extend(crate::iec::iec_symbols());
     // Default footprints. The pin numbers of these symbols match the pad
     // numbers. Symbols without a matching package stay unassigned.
     for symbol in &mut symbols {
@@ -640,6 +1220,23 @@ pub fn builtin() -> Vec<SymbolDef> {
             "mcu:generic_24" => Some("soic:24w".to_owned()),
             "sensor:i2c" | "display:i2c" => Some("header:1x04".to_owned()),
             "display:char_16x2" => Some("header:1x16".to_owned()),
+            "device:trimmer" => Some("header:1x03".to_owned()),
+            "device:thermistor_ntc" | "device:ferrite_bead" | "device:photodiode" => {
+                Some("chip:0805".to_owned())
+            }
+            "device:fuse" => Some("chip:1206".to_owned()),
+            "device:varistor" => Some("radial:disc_p5.08".to_owned()),
+            "device:diac" => Some("axial:do41".to_owned()),
+            "device:thyristor" | "device:triac" => Some("to:220_vertical".to_owned()),
+            "switch:spdt" => Some("header:1x03".to_owned()),
+            "device:speaker" | "device:motor_dc" => Some("header:1x02".to_owned()),
+            "analog:lm386" | "analog:lm393" => Some("soic:8".to_owned()),
+            "analog:lm324" => Some("soic:14".to_owned()),
+            "driver:uln2003" | "logic:74hc595" | "logic:cd4060" => Some("soic:16".to_owned()),
+            "devboard:arduino_nano" => Some("module:arduino_nano".to_owned()),
+            "devboard:rpi_pico" => Some("module:rpi_pico".to_owned()),
+            "devboard:rpi_gpio" => Some("header:2x20".to_owned()),
+            "devboard:arduino_uno" => Some("board:arduino_uno".to_owned()),
             id => id
                 .strip_prefix("connector:1x")
                 .map(|count| format!("header:1x{count}")),
@@ -732,5 +1329,70 @@ mod tests {
         assert_eq!(name_of("analog:lm358", "8"), "V+");
         assert_eq!(name_of("power:7805", "1"), "IN");
         assert_eq!(name_of("power:7805", "3"), "OUT");
+        // Parts named in common part overviews, with their usual pinout.
+        assert_eq!(name_of("driver:uln2003", "8"), "GND");
+        assert_eq!(name_of("driver:uln2003", "9"), "COM");
+        assert_eq!(name_of("driver:uln2003", "1"), "IN1");
+        assert_eq!(name_of("driver:uln2003", "16"), "OUT1");
+        assert_eq!(name_of("logic:74hc595", "14"), "SER");
+        assert_eq!(name_of("logic:74hc595", "15"), "QA");
+        assert_eq!(name_of("logic:74hc595", "16"), "VCC");
+        assert_eq!(name_of("logic:cd4060", "12"), "RESET");
+        assert_eq!(name_of("logic:cd4060", "16"), "VDD");
+        assert_eq!(name_of("analog:lm324", "4"), "V+");
+        assert_eq!(name_of("analog:lm324", "11"), "V-");
+        assert_eq!(name_of("analog:lm386", "5"), "VOUT");
+        assert_eq!(name_of("analog:lm386", "6"), "VS");
+        assert_eq!(name_of("analog:lm393", "1"), "OUT1");
+        assert_eq!(name_of("analog:lm393", "8"), "V+");
+        assert_eq!(name_of("device:thyristor", "1"), "K");
+        assert_eq!(name_of("device:thyristor", "3"), "G");
+        assert_eq!(name_of("device:triac", "2"), "MT2");
+        // Development boards.
+        assert_eq!(name_of("devboard:arduino_nano", "1"), "D1/TX");
+        assert_eq!(name_of("devboard:arduino_nano", "16"), "D13");
+        assert_eq!(name_of("devboard:arduino_nano", "30"), "VIN");
+        assert_eq!(name_of("devboard:rpi_pico", "1"), "GP0");
+        assert_eq!(name_of("devboard:rpi_pico", "36"), "3V3_OUT");
+        assert_eq!(name_of("devboard:rpi_pico", "40"), "VBUS");
+        assert_eq!(name_of("devboard:rpi_gpio", "1"), "3V3");
+        assert_eq!(name_of("devboard:rpi_gpio", "2"), "5V");
+        assert_eq!(name_of("devboard:rpi_gpio", "8"), "GPIO14/TXD");
+        assert_eq!(name_of("devboard:rpi_gpio", "40"), "GPIO21");
+    }
+
+    #[test]
+    fn the_part_groups_of_common_overviews_are_there() {
+        let symbols = builtin();
+        let has = |id: &str| symbols.iter().any(|symbol| symbol.id == id);
+        for id in [
+            // Passive.
+            "device:trimmer",
+            "device:thermistor_ntc",
+            "device:varistor",
+            "device:ferrite_bead",
+            // Active.
+            "device:thyristor",
+            "device:triac",
+            "device:diac",
+            "device:photodiode",
+            "device:bridge_rectifier",
+            "device:crystal",
+            // Electromechanical.
+            "switch:push",
+            "switch:spst",
+            "switch:spdt",
+            "switch:reed",
+            "device:fuse",
+            "device:buzzer",
+            "device:speaker",
+            "device:motor_dc",
+            // Development kits.
+            "devboard:arduino_nano",
+            "devboard:rpi_pico",
+            "devboard:rpi_gpio",
+        ] {
+            assert!(has(id), "{id}");
+        }
     }
 }

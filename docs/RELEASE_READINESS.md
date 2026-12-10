@@ -1,10 +1,10 @@
 # Freigabestand: Die 16 Kriterien des Produktauftrags
 
-Stand 05.11.2026. Abschnitt Q des Auftrags nennt 16 Bedingungen, unter denen TronicCAD als fertig gilt. Seit [ADR 0004](adr/0004-open-source.md) ist TronicCAD freie Software, die Punkte zu Lizenzen und Verkauf sind angepasst.
+Stand 05.11.2026, neu bewertet am 25.11.2026. Abschnitt Q des Auftrags nennt 16 Bedingungen, unter denen TronicCAD als fertig gilt. Seit [ADR 0004](adr/0004-open-source.md) ist TronicCAD freie Software, die Punkte zu Lizenzen und Verkauf sind angepasst.
 
 ## Ergebnis
 
-**TronicCAD ist noch nicht veröffentlicht.** Es gibt keine öffentliche Fassung und keinen Git-Tag für ein Release.
+**TronicCAD ist noch nicht veröffentlicht.** Es gibt keine öffentliche Fassung und keinen Git-Tag für ein Release. Seit dem 09.11.2026 entstehen Beta-Pakete mit nicht signierten Windows-Paketen ab Beta 7 als Vorabversion im privaten Repository (zuletzt Beta 10).
 
 | Stand | Kriterien |
 |---|---|
@@ -20,7 +20,7 @@ Stand 05.11.2026. Abschnitt Q des Auftrags nennt 16 Bedingungen, unter denen Tro
 
 | Nr. | Kriterium | Stand | Nachweis | Was fehlt |
 |---|---|---|---|---|
-| 1 | Kernfunktionen tatsächlich implementiert | Belegt, eingeschränkt | Module in [ARCHITECTURE.md](../ARCHITECTURE.md), End-to-End-Tests je Modul | STEP-Import, mehrteilige Bauteile, Modelle für integrierte Schaltungen, Echtzeit-Zusammenarbeit, erweiterte Prüfungen je Edition. Vollständig: [KNOWN_ISSUES](../reports/KNOWN_ISSUES.md) |
+| 1 | Kernfunktionen tatsächlich implementiert | Belegt, eingeschränkt | Module in [ARCHITECTURE.md](../ARCHITECTURE.md), End-to-End-Tests je Modul, dazu seit 05.11.: Import aus KiCad und EasyEDA, Bauteil-Designer, Bibliotheksordner, Prüfliste, Fertigerprofile, Gerber-Ansicht, Preise, STEP | Farben beim STEP-Import, mehrteilige Bauteile, Modelle für integrierte Schaltungen, Echtzeit-Zusammenarbeit. Vollständig: [KNOWN_ISSUES](../reports/KNOWN_ISSUES.md) |
 | 2 | Schaltplan- und PCB-Daten konsistent | Belegt, eingeschränkt | `tronic_pcb::compare_with_netlist`, Abgleich im Test, Sperren in `services/cloud/tests/team.rs` | Abweichungen werden gemeldet, nicht verhindert |
 | 3 | ERC und DRC zuverlässig | Belegt, eingeschränkt | `crates/tronic-erc`, `tronic-drc`, Gerber gegen einen fremden Parser | **Kein Fertiger hat je Daten dieser Software geprüft.** Keine echte Platine gefertigt. Pinbelegungen nicht gegen Datenblätter geprüft |
 | 4 | 3D-Darstellung funktioniert | Belegt | `e2e/sim3d.mjs`, Bildschirmfotos angesehen | Nur unter Windows bedient |
@@ -31,8 +31,8 @@ Stand 05.11.2026. Abschnitt Q des Auftrags nennt 16 Bedingungen, unter denen Tro
 | 9 | Lokale und Cloud-KI funktionieren | **Teilweise** | `e2e/ai.mjs`, `e2e/ai-real.mjs` mit Ollama und einem sehr kleinen Modell | **Cloud-KI lief nie gegen einen echten Anbieter.** Das erprobte Modell lieferte keinen brauchbaren Vorschlag, ein stärkeres ist nicht erprobt |
 | 10 | Update-System arbeitet sicher | Belegt, eingeschränkt | `e2e/update.mjs`, `e2e/installer.mjs`, [updates.md](specs/updates.md) | Installation nur unter Windows, kein Server, keine zwei echten Fassungen, keine externe Prüfung |
 | 11 | Lizenzverwaltung funktioniert | **Entfallen** | Freie Software, ADR 0004 | – |
-| 12 | Windows, macOS und Linux erfolgreich getestet | **Teilweise** | Windows 11: alle Prüfungen. Ubuntu 26.04 in WSL: `scripts/verify_linux.py`, alle Rust- und Oberflächentests, Debian-Paket, Installation, Start mit Bildschirmfoto, Entfernen | **macOS wurde nie gebaut oder gestartet.** Unter Linux wurde die Oberfläche angezeigt, aber nicht bedient, und der Lauf war nicht auf echter Hardware. Die CI lief nie, es fehlt ein Remote-Repository |
-| 13 | Abhängigkeiten rechtlich geprüft | **Nicht erfüllt** | Automatisch: `cargo deny`, `scripts/licenses.mjs`, 0 Verstöße. [IP_COMPLIANCE.md](../IP_COMPLIANCE.md) | Die Vorgabe verlangt eine nicht nur automatische Prüfung. 43 Komponenten ohne Lizenzdatei sind offen, ebenso der Lizenzweg des Windows-Installers |
+| 12 | Windows, macOS und Linux erfolgreich getestet | **Teilweise** | Windows 11: alle Prüfungen. Ubuntu 26.04 in WSL: `scripts/verify_linux.py`, alle Rust- und Oberflächentests, Debian-Paket, Installation, Start mit Bildschirmfoto, Entfernen | **macOS wurde nie gestartet**, in der CI liefen dort nur die Rust-Tests. Unter Linux bedient `e2e/linux.mjs` in der CI einen Teil der Oberfläche, nicht auf echter Hardware. Die CI auf GitHub läuft, zuletzt voll grün am 22.11.2026 |
+| 13 | Abhängigkeiten rechtlich geprüft | **Nicht erfüllt** | Automatisch: `cargo deny`, `scripts/licenses.mjs`, 0 Verstöße. [IP_COMPLIANCE.md](../IP_COMPLIANCE.md) | Die Vorgabe verlangt eine nicht nur automatische Prüfung. 61 Komponenten ohne Lizenzdatei sind offen (Stand THIRD_PARTY_NOTICES.md), ebenso der Lizenzweg des Windows-Installers |
 | 14 | Sicherheitsprüfungen abgeschlossen | **Nicht erfüllt** | `cargo audit`, `npm audit`, Geheimnis-Suche, Angriffsfälle in Tests | Externer Penetrationstest ([Auftrag](PENTEST_SCOPE.md)), Fuzz-Tests, fachliche CRA-Prüfung ([Vorarbeit](CRA_ASSESSMENT.md)) |
 | 15 | Dokumentation und Support vorhanden | **Teilweise** | Handbuch in vier Sprachen in der Anwendung, [SUPPORT.md](../SUPPORT.md), Selbsthosting-Anleitung | **Niemand ist erreichbar, es gibt keine Kontaktadresse.** Das Handbuch ist knapp |
 | 16 | Veröffentlichung freigegeben | **Nicht erfüllt** | – | Entscheidung des Auftraggebers, siehe [Prüfliste](LEGAL_REVIEW.md) |
@@ -54,7 +54,7 @@ Vor der Weitergabe: CI grün, der Punkt „Beta-Test“ der [Prüfliste](LEGAL_R
 
 ## Was bis zur Veröffentlichung zu tun ist
 
-1. Rechteinhaber festlegen und die [Prüfliste](LEGAL_REVIEW.md) abarbeiten.
+1. Die [Prüfliste](LEGAL_REVIEW.md) abarbeiten. Der Rechteinhaber ist festgelegt (ADR 0004).
 2. Repository öffentlich stellen, nach ausdrücklicher Entscheidung.
 3. CI auf allen Systemen grün, macOS bauen und prüfen, Linux auf echter Hardware bedienen.
 4. Eine Platine von einem echten Fertiger herstellen lassen. Pinbelegungen prüfen oder die Warnung beibehalten.

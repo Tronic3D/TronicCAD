@@ -8,7 +8,7 @@ use tronic_schematic::{
 
 pub const SOURCE: &str = "TronicCAD built-in library";
 pub const AUTHOR: &str = "TronicCAD project";
-pub const LICENSE: &str = "TronicCAD proprietary";
+pub const LICENSE: &str = "Apache-2.0";
 
 pub fn p(x: f64, y: f64) -> Point {
     Point::new((x * GRID as f64) as i64, (y * GRID as f64) as i64)
@@ -77,6 +77,7 @@ pub fn pin(
         length: length * GRID,
         hide_name: true,
         hide_number: false,
+        style: Default::default(),
     }
 }
 
@@ -86,6 +87,7 @@ pub fn provenance() -> Provenance {
         author: AUTHOR.to_owned(),
         license: LICENSE.to_owned(),
         reviewed: false,
+        changes: Vec::new(),
     }
 }
 
@@ -143,6 +145,100 @@ pub struct CustomPartSpec {
     pub provenance: Option<Provenance>,
 }
 
+/// A symbol the user drew: graphics and pins in symbol space.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, serde::Serialize)]
+pub struct DrawnSymbol {
+    pub graphics: Vec<Graphic>,
+    pub pins: Vec<PinDef>,
+}
+
+/// Why a drawn symbol is refused; the interface translates the code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DrawnError {
+    NoPins,
+    TooMany,
+    /// A pin without number, a number used twice, or a name that is too long.
+    BadPin(String),
+    /// A pin's connection point is not on the grid, so wires would miss it.
+    PinOffGrid(String),
+    /// A coordinate, size or text out of range.
+    BadGraphic(usize),
+}
+
+/// Largest distance from the origin, in grid units (127 mm).
+const DRAWN_REACH: i64 = 100;
+const MAX_GRAPHICS: usize = 500;
+const MAX_POINTS: usize = 200;
+const MAX_DRAWN_PINS: usize = 400;
+
+/// Checks a drawn symbol before it replaces the box.
+pub fn check_drawn(symbol: &DrawnSymbol) -> Result<(), DrawnError> {
+    if symbol.pins.is_empty() {
+        return Err(DrawnError::NoPins);
+    }
+    if symbol.pins.len() > MAX_DRAWN_PINS || symbol.graphics.len() > MAX_GRAPHICS {
+        return Err(DrawnError::TooMany);
+    }
+    let reach = DRAWN_REACH * GRID;
+    let inside = |p: &Point| p.x.abs() <= reach && p.y.abs() <= reach;
+    let mut numbers = std::collections::HashSet::new();
+    for pin in &symbol.pins {
+        let number = pin.number.trim();
+        if number.is_empty()
+            || number.chars().count() > 16
+            || pin.name.chars().count() > 40
+            || pin.name.chars().any(char::is_control)
+            || number.chars().any(char::is_control)
+            || !numbers.insert(number.to_owned())
+            || !(0..=10 * GRID).contains(&pin.length)
+            || !inside(&pin.at)
+        {
+            return Err(DrawnError::BadPin(pin.number.clone()));
+        }
+        if pin.at.x % GRID != 0 || pin.at.y % GRID != 0 {
+            return Err(DrawnError::PinOffGrid(pin.number.clone()));
+        }
+    }
+    for (index, graphic) in symbol.graphics.iter().enumerate() {
+        let ok = match graphic {
+            Graphic::Line { points } => {
+                (2..=MAX_POINTS).contains(&points.len()) && points.iter().all(inside)
+            }
+            Graphic::Polygon { points, .. } => {
+                (3..=MAX_POINTS).contains(&points.len()) && points.iter().all(inside)
+            }
+            Graphic::Rect { a, b } => inside(a) && inside(b) && a.x != b.x && a.y != b.y,
+            Graphic::Circle { center, radius, .. } => {
+                inside(center) && (1..=reach).contains(radius)
+            }
+            Graphic::Arc {
+                center,
+                radius,
+                start_deg,
+                end_deg,
+            } => {
+                inside(center)
+                    && (1..=reach).contains(radius)
+                    && (-720..=720).contains(start_deg)
+                    && (-720..=720).contains(end_deg)
+                    && start_deg != end_deg
+            }
+            Graphic::Text { at, text, size } => {
+                let text = text.trim();
+                inside(at)
+                    && !text.is_empty()
+                    && text.chars().count() <= 100
+                    && !text.chars().any(char::is_control)
+                    && (1..=10 * GRID).contains(size)
+            }
+        };
+        if !ok {
+            return Err(DrawnError::BadGraphic(index));
+        }
+    }
+    Ok(())
+}
+
 /// Draws a part as a box with pins on the left and right side.
 pub fn rectangular_part(spec: &CustomPartSpec) -> SymbolDef {
     let (left, right): (Vec<&SpecPin>, Vec<&SpecPin>) =
@@ -164,6 +260,7 @@ pub fn rectangular_part(spec: &CustomPartSpec) -> SymbolDef {
                 length: 3 * GRID,
                 hide_name: false,
                 hide_number: false,
+                style: Default::default(),
             });
         }
     };

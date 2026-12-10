@@ -12,7 +12,10 @@ const home = process.env.USERPROFILE ?? process.env.HOME ?? repo;
 const flags = [`--remap-path-prefix=${target}=/target`, `--remap-path-prefix=${repo}=/src`, `--remap-path-prefix=${home}=/home`];
 if (process.platform === "win32") flags.push("-C", "link-arg=/Brepro", "-C", "link-arg=/PDBALTPATH:%_PDB%");
 
-execFileSync(process.platform === "win32" ? "npx.cmd" : "npx", ["tauri", "build", ...(process.env.TRONICCAD_RELEASE_BUNDLES ? ["--bundles", process.env.TRONICCAD_RELEASE_BUNDLES] : ["--no-bundle"])], {
+// TRONICCAD_RELEASE_TARGET builds for another target, e.g. universal-apple-darwin.
+const bundles = process.env.TRONICCAD_RELEASE_BUNDLES ? ["--bundles", process.env.TRONICCAD_RELEASE_BUNDLES] : ["--no-bundle"];
+const targetTriple = process.env.TRONICCAD_RELEASE_TARGET ? ["--target", process.env.TRONICCAD_RELEASE_TARGET] : [];
+execFileSync(process.platform === "win32" ? "npx.cmd" : "npx", ["tauri", "build", ...bundles, ...targetTriple], {
   cwd: join(repo, "apps/desktop"),
   stdio: "inherit",
   shell: process.platform === "win32",

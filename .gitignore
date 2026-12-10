@@ -14,3 +14,10 @@ e2e-artifacts/
 .env
 .env.*
 dist-beta/
+dist-setup/
+
+# EasyEDA exports of the user, read locally for tests, not part of the repository
+/EasyEDA/
+
+# Local review reports with screenshots, published separately.
+reports/review/

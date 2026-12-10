@@ -17,6 +17,7 @@ tronic-sim.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+pdf-extract = "0.12"
 ureq = "3"
 url = "2"
 

@@ -1,0 +1,43 @@
+{
+ "editorVersion": "6.5.61",
+ "docType": "5",
+ "title": "Test",
+ "description": "",
+ "colors": {},
+ "schematics": [
+  {
+   "docType": "1",
+   "title": "Eingang",
+   "description": "",
+   "dataStr": {
+    "head": {
+     "docType": "1",
+     "editorVersion": "6.5.61",
+     "x": "0",
+     "y": "0"
+    },
+    "canvas": "CA~1000~1000~#FFFFFF~yes~#CCCCCC~5~1000~1000~line~5~pixel~5~0~0",
+    "shape": [
+     "LIB~0~0~package`NONE`~~0~frame_lib_1~~~0~~yes~yes~~~#@$R~0~5~~~980~830~#880000~1~0~none~frame_outbox_1~0~frame_outbox",
+     "LIB~100~100~package`HDR-2`spicePre`J`~~0~gge1~header-uuid~~0~~yes~yes~~~#@$T~N~100~108~0~#000080~Arial~~~~~comment~HDR-2~1~start~gge2~0~#@$T~P~100~92~0~#000080~Arial~~~~~comment~J1~1~start~gge3~0~#@$R~95~90~~~10~20~#A00000~1~0~none~gge4~0~#@$P~show~0~1~85~95~0~gge5~0^^85~95^^M 95 95 h -10~#800^^0~95~95~0~1~start~~~#800^^1~90.0~94.0~0~1~start~~~#800^^0~85~95^^0~M 85 95#@$P~show~0~2~85~105~0~gge6~0^^85~105^^M 95 105 h -10~#800^^0~95~105~0~2~start~~~#800^^1~90.0~104.0~0~2~start~~~#800^^0~85~105^^0~M 85 105",
+     "W~85 95 60 95~#008800~1~0~none~gge7~0",
+     "N~60~95~0~#000080~A~gge8~start~62~92~Times New Roman~7pt~0",
+     "J~60~95~2.5~#CC0000~gge9~0",
+     "W~85 105 70 105 70 120~#008800~1~0~none~gge10~0",
+     "F~part_netLabel_gnD~70~120~0~gge11~~0^^70~120^^GND~#000080~70~134~0~start~1~Times New Roman~9pt~flag_gge12^^PL~70 120 70 130~#000000~1~0~transparent~gge13~0^^PL~61 130 79 130~#000000~1~0~transparent~gge14~0",
+     "LIB~200~100~package`0603`spicePre`R`spiceSymbolName`Resistor`~~0~gge16~resistor-uuid~~0~~yes~yes~~~#@$T~N~200~108~0~#000080~Arial~~~~~comment~10k~1~start~gge17~0~#@$T~P~200~92~0~#000080~Arial~~~~~comment~R1~1~start~gge18~0~#@$R~190~96~~~20~8~#A00000~1~0~none~gge15~0~#@$P~show~0~1~180~100~0~gge19~0^^180~100^^M 190 100 h -10~#800^^0~190~100~0~1~start~~~#800^^1~185.0~99.0~0~1~start~~~#800^^0~180~100^^0~M 180 100#@$P~show~0~2~220~100~0~gge20~0^^220~100^^M 210 100 h 10~#800^^0~210~100~0~2~start~~~#800^^1~215.0~99.0~0~2~start~~~#800^^0~220~100^^0~M 220 100",
+     "W~180 100 150 90~#008800~1~0~none~gge21~0",
+     "N~150~90~0~#000080~A~gge22~start~152~87~Times New Roman~7pt~0",
+     "O~220~100~gge23~#33cc33~0",
+     "T~L~300~50~0~#000000~~~~~~comment~Testplan~1~start~gge24~0~"
+    ]
+   }
+  },
+  {
+   "docType": "1",
+   "title": "Widerstaende",
+   "description": "",
+   "dataStr": "{\"head\": {\"docType\": \"1\", \"editorVersion\": \"6.5.61\", \"x\": \"0\", \"y\": \"0\"}, \"canvas\": \"CA~1000~1000~#FFFFFF~yes~#CCCCCC~5~1000~1000~line~5~pixel~5~0~0\", \"shape\": [\"LIB~100~100~package`0603`spicePre`R`spiceSymbolName`Resistor`~90~0~gge26~resistor-uuid~~0~~yes~yes~~~#@$T~N~100~108~0~#000080~Arial~~~~~comment~10k~1~start~gge27~0~#@$T~P~100~92~0~#000080~Arial~~~~~comment~R2~1~start~gge28~0~#@$R~96~90~~~8~20~#A00000~1~0~none~gge25~0~#@$P~show~0~1~100~120~0~gge29~0^^100~120^^M 100 110 v 10~#800^^0~100~110~0~1~start~~~#800^^1~100.0~114.0~0~1~start~~~#800^^0~100~120^^0~M 100 120#@$P~show~0~2~100~80~0~gge30~0^^100~80^^M 100 90 v -10~#800^^0~100~90~0~2~start~~~#800^^1~100.0~84.0~0~2~start~~~#800^^0~100~80^^0~M 100 80\", \"W~100 120 100 140~#008800~1~0~none~gge31~0\", \"N~100~140~0~#000080~A~gge32~start~102~137~Times New Roman~7pt~0\", \"LIB~200~100~package`0603`spicePre`R`spiceSymbolName`Resistor`~~0~gge34~resistor-uuid~~0~~yes~yes~~~#@$T~N~200~108~0~#000080~Arial~~~~~comment~10k~1~start~gge35~0~#@$T~P~200~92~0~#000080~Arial~~~~~comment~R3~1~start~gge36~0~#@$R~190~96~~~20~8~#A00000~1~0~none~gge33~0~#@$P~show~0~1~220~100~0~gge37~0^^220~100^^M 210 100 h 10~#800^^0~210~100~0~1~start~~~#800^^1~215.0~99.0~0~1~start~~~#800^^0~220~100^^0~M 220 100#@$P~show~0~2~180~100~0~gge38~0^^180~100^^M 190 100 h -10~#800^^0~190~100~0~2~start~~~#800^^1~185.0~99.0~0~2~start~~~#800^^0~180~100^^0~M 180 100\", \"W~220 100 240 100~#008800~1~0~none~gge39~0\", \"N~240~100~0~#000080~A~gge40~start~242~97~Times New Roman~7pt~0\", \"W~180 100 160 100 160 120~#008800~1~0~none~gge41~0\", \"F~part_netLabel_gnD~160~120~0~gge42~~0^^160~120^^GND~#000080~160~134~0~start~1~Times New Roman~9pt~flag_gge43^^PL~160 120 160 130~#000000~1~0~transparent~gge44~0^^PL~151 130 169 130~#000000~1~0~transparent~gge45~0\"]}"
+  }
+ ]
+}

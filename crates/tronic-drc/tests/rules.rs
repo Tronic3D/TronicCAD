@@ -23,9 +23,11 @@ fn def(id: &str, pads: Vec<PadDef>) -> FootprintDef {
             author: "t".to_owned(),
             license: "t".to_owned(),
             reviewed: false,
+            changes: Vec::new(),
         },
         body: Vec::new(),
         model: None,
+        graphics: Vec::new(),
     }
 }
 
@@ -37,6 +39,8 @@ fn smd(number: &str, x: i64) -> PadDef {
         shape: PadShape::Rect,
         drill: None,
         plated: true,
+        back: false,
+        paste: true,
     }
 }
 
@@ -48,6 +52,8 @@ fn library(id: &str) -> Option<FootprintDef> {
         shape: PadShape::Round,
         drill: Some(drill),
         plated,
+        back: false,
+        paste: true,
     };
     match id {
         "chip" => Some(def("chip", vec![smd("1", -1), smd("2", 1)])),
@@ -490,4 +496,222 @@ fn the_result_is_deterministic() {
     let mut b = Bench::new();
     b.track("X", 0, p(15, 5), p(15, 15));
     assert_eq!(check(b.0.board()), check(b.0.board()));
+}
+
+/// R1 with a mounting hole H1 that belongs to the board alone, with a keep-out
+/// much larger than the hole.
+fn with_mounting_hole(at: Point) -> Board {
+    let mut board = Bench::new().routed().0.board().clone();
+    let mut mount = library("mount").unwrap();
+    mount.courtyard = [p(-5, -5), p(5, 5)];
+    board
+        .footprint_defs
+        .insert("mount".to_owned(), Arc::new(mount));
+    let id = board.next_id;
+    board.next_id += 1;
+    Arc::make_mut(&mut board.footprints).push(FootprintInstance {
+        reference_at: None,
+        id,
+        reference: "H1".to_owned(),
+        value: String::new(),
+        footprint: "mount".to_owned(),
+        at,
+        rotation: tronic_schematic::Rotation::R0,
+        bottom: false,
+        pad_nets: std::collections::BTreeMap::new(),
+        locked: false,
+    });
+    board
+}
+
+#[test]
+fn a_mounting_hole_near_the_edge_is_measured_by_its_hole() {
+    // 2 mm from the edge: the 3 mm hole fits, the 10 mm keep-out would not.
+    let codes: Vec<_> = check(&with_mounting_hole(p(2, 2)))
+        .into_iter()
+        .map(|v| (v.code, v.params.get("reference").cloned()))
+        .collect();
+    assert!(
+        !codes.iter().any(|(code, _)| *code == "outside_board"),
+        "{codes:?}"
+    );
+    // Half of the hole outside the board is still found.
+    let codes: Vec<_> = check(&with_mounting_hole(p(0, 10)))
+        .into_iter()
+        .map(|v| v.code)
+        .collect();
+    assert!(codes.contains(&"outside_board"), "{codes:?}");
+}
+
+#[test]
+fn a_mounting_hole_is_no_overlap_of_parts() {
+    // The hole reaches into the keep-out of R1 at (10, 10), which ends at y = 11.
+    let codes: Vec<_> = check(&with_mounting_hole(Point::new(10 * MM, 11_500_000)))
+        .into_iter()
+        .map(|v| v.code)
+        .collect();
+    assert!(!codes.contains(&"component_overlap"), "{codes:?}");
+}
+
+fn keepout(b: &mut Bench, a: Point, c: Point) -> u64 {
+    b.0.apply(PcbCommand::AddDrawing {
+        layer: DrawLayer::Keepout,
+        shape: DrawShape::Rect { a, b: c },
+        width: 0,
+        filled: true,
+        mask_open: false,
+    })
+    .unwrap()
+    .0
+    .created[0]
+}
+
+#[test]
+fn copper_in_a_keepout_is_found_on_any_layer() {
+    let mut b = Bench::new().routed();
+    let area = keepout(&mut b, p(12, 8), p(14, 12));
+    let found: Vec<_> = check(b.0.board())
+        .into_iter()
+        .filter(|v| v.code == "keepout")
+        .collect();
+    assert!(!found.is_empty(), "the routed track crosses the keepout");
+    assert!(found.iter().all(|v| v.elements.contains(&area)));
+    assert!(found.iter().all(|v| v.severity == Severity::Error));
+}
+
+#[test]
+fn a_keepout_away_from_copper_is_clean() {
+    let mut b = Bench::new().routed();
+    keepout(&mut b, p(30, 25), p(35, 28));
+    assert_eq!(b.codes(), Vec::<&str>::new());
+}
+
+fn copper_drawing(b: &mut Bench, layer: DrawLayer, shape: DrawShape) -> u64 {
+    b.0.apply(PcbCommand::AddDrawing {
+        layer,
+        shape,
+        width: 200_000,
+        filled: true,
+        mask_open: false,
+    })
+    .unwrap()
+    .0
+    .created[0]
+}
+
+/// A filled rectangle as a graphic, corners in nanometres.
+fn square(x0: i64, y0: i64, x1: i64, y1: i64) -> DrawShape {
+    DrawShape::Graphic {
+        shapes: vec![vec![vec![
+            Point::new(x0, y0),
+            Point::new(x1, y0),
+            Point::new(x1, y1),
+            Point::new(x0, y1),
+        ]]],
+    }
+}
+
+fn findings(b: &Bench, code: &str) -> Vec<tronic_drc::Violation> {
+    check(b.0.board())
+        .into_iter()
+        .filter(|v| v.code == code)
+        .collect()
+}
+
+#[test]
+fn a_copper_graphic_away_from_copper_is_clean() {
+    let mut b = Bench::new().routed();
+    copper_drawing(
+        &mut b,
+        DrawLayer::CopperTop,
+        square(25 * MM, 15 * MM, 35 * MM, 25 * MM),
+    );
+    copper_drawing(
+        &mut b,
+        DrawLayer::CopperTop,
+        DrawShape::Text {
+            at: p(30, 5),
+            text: "V1.0".to_owned(),
+            height: 2 * MM,
+        },
+    );
+    assert_eq!(b.codes(), Vec::<&str>::new());
+}
+
+#[test]
+fn a_copper_graphic_across_a_track_is_one_short() {
+    let mut b = Bench::new().routed();
+    let logo = copper_drawing(
+        &mut b,
+        DrawLayer::CopperTop,
+        square(12 * MM, 9 * MM, 14 * MM, 11 * MM),
+    );
+    let shorts = findings(&b, "short");
+    assert_eq!(shorts.len(), 1, "{shorts:?}");
+    assert!(shorts[0].elements.contains(&logo));
+    assert_eq!(shorts[0].layer, Some(0));
+    // On the other side of the board it touches nothing.
+    let mut other = Bench::new().routed();
+    copper_drawing(
+        &mut other,
+        DrawLayer::CopperBottom,
+        square(12 * MM, 9 * MM, 14 * MM, 11 * MM),
+    );
+    assert!(findings(&other, "short").is_empty());
+}
+
+#[test]
+fn copper_wholly_inside_a_graphic_is_a_short() {
+    let mut b = Bench::new().routed();
+    let logo = copper_drawing(
+        &mut b,
+        DrawLayer::CopperTop,
+        square(25 * MM, 15 * MM, 35 * MM, 25 * MM),
+    );
+    b.track("A", 0, p(28, 20), p(32, 20));
+    let shorts = findings(&b, "short");
+    assert_eq!(shorts.len(), 1, "{shorts:?}");
+    assert!(shorts[0].elements.contains(&logo));
+    assert!(findings(&b, "clearance").is_empty());
+}
+
+#[test]
+fn copper_text_and_graphics_keep_the_clearance() {
+    let mut b = Bench::new().routed();
+    // The track (0.25 mm wide on y = 10 mm) ends at 10.125 mm; the graphic starts 0.05 mm below.
+    let logo = copper_drawing(
+        &mut b,
+        DrawLayer::CopperTop,
+        square(12 * MM, 10_175_000, 14 * MM, 12 * MM),
+    );
+    let found = findings(&b, "clearance");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].elements.contains(&logo));
+    // Text over the track is a short.
+    let mut t = Bench::new().routed();
+    copper_drawing(
+        &mut t,
+        DrawLayer::CopperTop,
+        DrawShape::Text {
+            at: p(15, 10),
+            text: "XX".to_owned(),
+            height: 2 * MM,
+        },
+    );
+    assert!(!findings(&t, "short").is_empty());
+}
+
+#[test]
+fn a_copper_graphic_over_the_edge_is_reported_once() {
+    let mut b = Bench::new().routed();
+    let logo = copper_drawing(
+        &mut b,
+        DrawLayer::CopperTop,
+        square(35 * MM, 20 * MM, 45 * MM, 25 * MM),
+    );
+    let edge: Vec<_> = findings(&b, "board_edge")
+        .into_iter()
+        .filter(|v| v.elements.contains(&logo))
+        .collect();
+    assert_eq!(edge.len(), 1, "{edge:?}");
 }

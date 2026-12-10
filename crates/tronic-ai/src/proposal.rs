@@ -242,6 +242,7 @@ fn run_change(
                     at,
                     rotation: Default::default(),
                     mirror: false,
+                    footprint: None,
                 })
                 .map_err(refused)?;
             let id = *applied

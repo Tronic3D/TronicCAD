@@ -36,6 +36,7 @@ TronicCAD ist in früher Entwicklung und wurde nicht extern geprüft. Es gibt no
 | Bereich | Anforderung | Phase |
 |---|---|---|
 | API-Schlüssel, Tokens | Nur im Schlüsselspeicher des Betriebssystems, nie im Klartext. Für KI-Anbieter umgesetzt, unter Windows per Test belegt | 5, 6 |
+| Preise | Nur Teilenummern und Mengen, erst nach Zustimmung je Anbieter, im Backend erzwungen und per Test belegt. Schlüssel im Schlüsselspeicher, keine Weiterleitungen, Zurückziehen löscht die gespeicherten Antworten ([Spezifikation](docs/specs/prices.md)) | 5 |
 | KI | Projektdaten erst nach ausdrücklicher Zustimmung an externe Anbieter, im Backend erzwungen und per Test belegt. Nur https nach außen, keine Weiterleitungen. Prompt-Injection ist nicht verhindert, nur im Schaden begrenzt ([Spezifikation](docs/specs/ai.md)) | 5 |
 | Kommunikation | Klartext nur zu diesem Rechner, nach außen nur https, keine Weiterleitungen. **Der Clouddienst selbst spricht kein TLS**, dafür ist ein Proxy nötig. Anmeldung mit Passwort, OAuth, OIDC und Passkeys fehlen | 6 |
 | Rechte | Serverseitig durchgesetzt, deny by default, Audit-Protokoll | 7 |

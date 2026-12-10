@@ -1,22 +1,155 @@
 # Roadmap
 
-Eine Phase gilt erst als abgeschlossen, wenn alle Abnahmekriterien erfüllt und belegt sind. Alle Funktionen außerhalb des Abschnitts „Stand“ sind **geplant**, nicht vorhanden. Die Editionen sind Produktziele.
+Eine Phase gilt erst als abgeschlossen, wenn alle Abnahmekriterien erfüllt und belegt sind. Alle Funktionen außerhalb des Abschnitts „Stand“ sind **geplant**, nicht vorhanden.
 
 ## Stand
 
 | Phase | Inhalt | Status |
 |---|---|---|
-| 0 | Vorbereitung | Technisch erledigt, drei Abnahmepunkte offen |
+| 0 | Vorbereitung | Technisch erledigt, juristische Prüfung offen |
 | 1 | CAD-Grundsystem | In Arbeit |
 | 2 | Schaltplan | Technisch erreicht, manuelle Prüfungen offen |
 | 3 | PCB | Grundfunktion und Autorouter erreicht, Fertigerprüfung und Teile von J3 offen |
-| 4 | 3D und Simulation | Geplant, als Nächstes |
-| 5 | KI | Geplant |
-| 6 | Cloud | Geplant |
-| 7 | Team | Geplant |
-| 8 | Kommerzielles System | Geplant |
-| 9 | Updates und Sicherheit | Geplant |
-| 10 | Veröffentlichung | Geplant |
+| 4 | 3D und Simulation | Umgesetzt |
+| 5 | KI | Umgesetzt, nicht vollständig abgenommen |
+| 6 | Cloud | Umgesetzt, nicht vollständig abgenommen |
+| 7 | Team | Umgesetzt, mit Grenzen |
+| 8 | Kommerzielles System | Entfallen (ADR 0004) |
+| 9 | Updates und Sicherheit | Technisch umgesetzt, nicht abgenommen |
+| 10 | Veröffentlichung | Nicht abgenommen, Beta-Test läuft |
+
+## Änderungswünsche vom 14.11.2026
+
+Die Liste des Auftraggebers in vier Etappen. Entscheidungen: KiCad-Bibliotheken werden aus einem Ordner eingelesen, nicht mitgeliefert. Der Import von EasyEDA ist auf eine nächste Version verschoben (Abschnitt unten). Punkt 11 heißt 3D-Modelle zuordnen. Datenblätter gehen nur nach Zustimmung an den KI-Anbieter, das Ergebnis ist ein Vorschlag.
+
+- [x] **Etappe A, Bedienung:** Fehler beim Umriss (1), Umriss als Rechteck und nach Maß (2), Speichern beim Wechsel (3), Menüleiste (6), Einstellungen (7), eigener Projektordner (8)
+- [x] **Etappe B, Teil 1:** Kategorien nach SMD-Größe, THT, aktiv und passiv (9), Datenblatt-Link (12), Footprint tauschen (14), realistischere Darstellung (13)
+- [x] **Etappe B, Teil 2:** Bauteil-Designer (10), 3D-Modelle zuordnen (11), eigene Bibliothek (4.3 vorgezogen)
+- [x] **Etappe C, Teil 1:** KiCad-Bibliotheken als getrennte Datenquelle, Änderungsprotokoll, Lizenzen, Menü „Lizenzen und Open-Source-Komponenten“ (4, 4.1 bis 4.6)
+- [x] **Etappe C, Teil 3a:** KiCad-Schaltpläne importieren (5)
+- [x] **Etappe C, Teil 3b:** KiCad-Leiterplatten importieren (5)
+- [x] **Etappe C, Nachtrag:** Lücken im Schaltplan-Import geschlossen; alle 16 Beispielprojekte von KiCad 10 verbinden wie KiCad (5)
+- [x] **Etappe D, KI:** Bauteil und Footprint aus dem Datenblatt als Vorschlag (15); erprobt mit einem nachgebildeten Server und mit `qwen2.5:7b` über Ollama, das Pinbelegungen unzuverlässig liest
+
+### Verschoben auf eine nächste Version
+
+Entschieden am 14.11.2026: Diese Punkte gehören nicht zur laufenden Version. Wenn sie kommen, werden nur selbst exportierte EasyEDA-Dateien importiert, und dafür werden Beispieldateien gebraucht. Am 15.11.2026 kamen ein Leiterplatten- und ein Schaltplan-Export als Beispiel; damit ist der Projekt-Import vorgezogen ([Spezifikation](docs/specs/easyeda-import.md)).
+
+- [x] EasyEDA-Leiterplatten importieren (5, Teil von 3c): EasyEDA Standard, Bauteile mit Footprints, Kupfer, Umriss und Netze
+- [x] EasyEDA-Schaltpläne importieren und mit der Leiterplatte verbinden (5, Rest von 3c): EasyEDA Standard, alle Blätter, Symbole aus der Datei, Netzlabels und Netzsymbole; Footprints und Netznamen werden zwischen Schaltplan und Leiterplatte abgeglichen
+- [ ] EasyEDA-Bibliotheken aus eigenen Exporten (4, bisher Etappe C, Teil 2): die Footprints einer importierten Leiterplatte liegen im Projekt, nicht in der eigenen Bibliothek
+- [ ] Dateien aus EasyEDA Pro
+
+## Bibliotheksordner (22.11.2026)
+
+Eigene Bauteile liegen in Bibliotheksordnern mit einer Datei je Bauteil. Freigegeben am 22.11.2026 nach Vorlage der Ordnerstruktur. [Spezifikation](docs/specs/libraries.md).
+
+- [x] Pfad der eigenen TronicCAD-Bibliothek in Einstellungen > Bibliotheken, änderbar, mit „Ordner öffnen“
+- [x] Ein neuer oder leerer Ordner bekommt nach Rückfrage die Struktur: tronic-library.json, symbols, footprints, 3dmodels, datasheets; fehlende Unterordner einer Bibliothek werden ergänzt
+- [x] Einleitungstext der Bibliotheken neutral, KiCad als Beispiel
+- [x] Bauteil-Designer: Bibliothek wählbar, „Neue Bibliothek …“ legt Ordner und Dateien an und trägt sie in den Einstellungen ein
+- [x] Zuletzt gewählte Bibliothek vorgeschlagen, Rückfrage vor dem Ersetzen, Namen über alle Bibliotheken eindeutig, Sperrdatei beim Schreiben
+- [x] Bisherige Bibliotheksdatei wird einmal übernommen und bleibt als Sicherung
+- [ ] Ordner datasheets auswerten, Bibliotheksprüfung, Teil aus Projekt übernehmen, Export nach KiCad (geplant)
+
+## Auftrag vom 30.11.2026
+
+In zwei Etappen, entschieden am 30.11.2026.
+
+- [x] **Etappe 1:** Zoom im Symboleditor, Symbole statt Text an den Zeichenwerkzeugen, Datenblatt per Durchsuchen in den Ordner datasheets (ohne Duplikate), Prüfliste mit Fortschritt und kleinen Bildern, Referenz und Wert mit der Maus verschieben, mitgelieferte Bibliothek als „TronicCAD“ schreibgeschützt angezeigt
+- [x] Prüfliste zeigt nur noch zu prüfende Bauteile: übernommene, entfernte und in den Designer geladene verschwinden
+- [x] **Etappe 2, Teil 1:** 3D-Modell und Footprint aus der Maßtabelle des Datenblatts ([Spezifikation](docs/specs/package-dimensions.md)). *Offen: Maße im Footprint speichern, J-Lead, rechteckige QFP, SOT/DFN/BGA über die Prüfliste*
+- [x] **Etappe 2, Teil 2:** Zeichnungsrahmen-Editor mit PDF und Druck (ISO 5457/7200, A/ANSI/ARCH), Dialog und grafischer Vorlagen-Editor, Noto-Schriften im PDF ([Spezifikation](docs/specs/drawing-frame.md)). *Offen: Leiterplatte, Lesezeichen je Bauteil, ANSI/ARCH gegen ASME Y14.1 prüfen*
+- [x] **Etappe 2, Teil 3:** Bauteile für alle teilen: Seite im Programm, dokumentierte Schnittstelle ([SHARING_API.md](docs/SHARING_API.md)), CC BY-SA 4.0, anonym oder mit Nennung ([Spezifikation](docs/specs/sharing.md)). *Offen: Prüf- und Freigabeseite in der PHP-App auf der TronicCAD-Webseite troniccad.de; angenommene Teile per Update in die TronicCAD-Bibliothek übernehmen*
+
+## Auftrag vom 04.12.2026
+
+Fragen geklärt und Design freigegeben am 04.12.2026.
+
+- [x] Einstellungen Schaltplan- und Leiterplatteneditor: Raster in mil oder mm mit Rastergröße, kleines oder fensterfüllendes Fadenkreuz, Fadenkreuz immer anzeigen ([Spezifikation](docs/specs/settings.md))
+- [x] Zeichnungsrahmen für neue Projekte in den Einstellungen wählen und bearbeiten; neue Projekte beginnen darin, weitere Blätter bekommen ihn mit
+- [x] Benutzerdaten um Abteilung erweitert; Schriftfeld beim Anlegen aus den Benutzerdaten gefüllt, Variablen {project}, {program}, {sheet}, {sheets}, {sheet_name}, Knopf „Aus Benutzerdaten neu füllen“
+- [x] Fester Vermerk „Erstellt mit TronicCAD V…“ in jedem Schriftfeld, nicht entfernbar ([Spezifikation](docs/specs/drawing-frame.md))
+- [x] Zeichnungsrahmen im Menü Werkzeuge unter dem Bauteil-Designer; Datei > Projektdetails
+- [x] Modul „Projekte“ mit Haus-Symbol; Tronic3D durch TronicCAD und troniccad.de ersetzt, auch beim Rechteinhaber
+- [x] Farben nach troniccad.de (Navy, Blau, Gelb; am 05.12.2026 durch Grautöne ersetzt, siehe unten), Zeichenflächen neutral dunkelgrau. *Offen: Schrift Inter (nicht mitgeliefert, Segoe UI bleibt), Programmsymbol der Installation in alten Farben*
+
+## Auftrag vom 04.12.2026, zweiter Teil
+
+Fragen geklärt am 04.12.2026.
+
+- [x] Fehler: Wechsel Schaltplan → Leiterplatte → Schaltplan öffnete den Zeichnungsrahmen erneut (Menüauftrag wurde beim Neuaufbau noch einmal ausgeführt)
+- [x] Fehler: Rechtsklick → „Aktualisieren“ (Menü der Webansicht) lud die Oberfläche neu und führte zum Startbildschirm; ebenso F5 und Strg+R. Das Menü der Webansicht gibt es nur noch in Textfeldern
+- [x] Fehler: ERC meldete offene Leitungsenden, die verbunden aussahen. Ursache: Millimeter-Raster, Pins im 50-mil-Raster. Leitungsenden rasten jetzt auf nahe Pins und Leitungsenden ein (wie in KiCad); der ERC nennt Abstand und Bauteil („Leitungsende liegt 0,08 mm neben einem Pin von C1“)
+- [x] Fehler (gefunden bei den Handbuchbildern): Beispiele und Vorlagen lagen beim Anlegen mit Rahmen außerhalb des Rahmens. Der Inhalt wird jetzt mittig über das Schriftfeld gelegt, im 50-mil-Raster
+- [x] Kleines Fadenkreuz viermal so groß; ist kein Fadenkreuz zu sehen, zeigt ein kleines Zeigerkreuz den Rasterpunkt
+- [x] Ko-fi-Knopf: war bereits in Werkzeugleiste und Info-Fenster, bleibt so
+- [x] Downloads und Updates über troniccad.de vorbereitet: offline signierte Manifest-Datei und Setup auf der Webseite, GitHub als Spiegel ([RELEASE.md](docs/RELEASE.md#verteilung-über-troniccadde)); Fassungen ohne Update-Server führen zur Downloadseite. *Offen: Release-Schlüssel erzeugen, erste Fassung mit Update-Adresse*
+- [x] Handbuch: Kapitel „Erste Schritte“ in neun Schritten mit Bildern aus dem Programm, in vier Sprachen. *Offen: Videos (noch keine aufgenommen), weitere Kapitel als Schrittfolge*
+- [x] Release-Seite für `Tronic3D/TronicCAD`: Vorlage und `scripts/release_notes.mjs` (Größe und SHA-256 aus der Datei). *Veröffentlicht wird erst nach Freigabe*
+- [x] Nachtrag 05.12.2026: https auf troniccad.de ist aktiv (Weiterleitung und HSTS). Design neu: neutrale Grautöne mit blauer Auswahl statt Navy, im Dunkel- und Hellmodus; Werkzeug- und Modulleiste folgen dem Modus; Gelb nur noch im Namen. Handbuchbilder neu. *Geplant nach dem Test: Updates und Downloads über GitHub Releases statt über die Webseite*
+
+## Auftrag vom 05.12.2026
+
+Fragen geklärt am 05.12.2026.
+
+- [x] Programm- und Setup-Symbol ist das Logo von troniccad.de; das Setup heißt `TronicCAD-Setup-<Version>.exe` (`scripts/setup.mjs`, prüft, dass ein Release-Bau ohne Konsolenfenster vorliegt)
+- [x] Snippets im Schaltplan: Rechtsklick und Bearbeiten → „Markierte Bauteile als Snippet speichern“ (ohne Markierung ausgegraut) und „Snippet einfügen“; Liste am linken Rand mit Name, Beschreibung, Angaben und Vorschaubild; das gewählte Snippet hängt bis zum Absetzen an der Maus; Werkzeuge → „Snippets verwalten“; Ordner `Dokumente\TronicCAD\Snippets`, änderbar; Referenzen nächste freie Nummer ([Spezifikation](docs/specs/snippets.md))
+- [x] Leiterplatte: Text-Werkzeug in der Werkzeugleiste (Taste T), Texte verschiebbar
+- [x] Leiterplatte: Bearbeiten → „Grafik einfügen“ (nur im Leiterplatteneditor) für SVG-Grafiken auf dem Bestückungsdruck oben und unten, im Gerber als Fläche, unten gespiegelt ([pcb.md](docs/specs/pcb.md))
+- [x] Nachtrag 05.12.2026: Text und SVG-Grafiken im Kupfer oben und unten, ohne Netz, mit DRC (Kurzschluss, Abstand, Rand, Sperrflächen); Kupferflächen und Autorouter halten Abstand; Lötstopp per Häkchen offen oder bedeckt. *Offen: STEP-Export, Innenlagen (3D-Ansicht seit 06.12.2026)*
+- [x] Ausgeblendete Lagen: was darauf liegt, ist weder sichtbar noch markierbar; Bauteile folgen dem Bestückungsdruck ihrer Seite
+
+## Auftrag vom 10.12.2026, zweiter Teil: Release 0.2.0
+
+Fragen geklärt am 10.12.2026.
+
+- [x] Fehler: Menü **Datei → Beenden** ohne Funktion. Ursache: Die Berechtigung `core:window:allow-close` fehlte; E2E-Schritt in `e2e/smoke.mjs`
+- [x] Startseite zeigt die fünf neuesten Projekte aus „Zuletzt geöffnet“ und aus dem Projektordner der Einstellungen, auch nach einer neuen Version ohne Liste
+- [x] Projekte einer älteren Version werden beim Öffnen ergänzt und sofort im neuesten Format gespeichert, die alte Datei bleibt als `.bak` ([project-file-format.md](docs/specs/project-file-format.md))
+- [x] Download und Updates über GitHub Releases; Update-Prüfung folgt den Weiterleitungen von GitHub nur über https; Release-Schlüssel angelegt
+- [x] Pakete für Windows (Setup), macOS (universelle `.dmg`, unsigniert) und Linux (`.deb`); AppImage weiter zurückgestellt (LGPL)
+- [x] Version 0.2.0, Release-Seite auf Englisch
+
+## Auftrag vom 10.12.2026
+
+Fragen geklärt am 10.12.2026: Vorbild für beide Editoren ist KiCad, Gehäusevorlagen entfallen in der Oberfläche, die Zuweisung hat drei Spalten, mehrteilige Symbole sind geplant ([symbol-footprint-editors.md](docs/specs/symbol-footprint-editors.md)).
+
+- [x] „Bauteil-Designer“ heißt überall **Symboleditor**: Menü, Modulleiste, Texte in vier Sprachen, Handbuch
+- [x] Symboleditor wie in KiCad: Liste links, große Zeichenfläche, Eigenschaften rechts; Ursprung, Drehen, Spiegeln, Wiederholen, Als Kasten anordnen, Koordinaten
+- [x] Einzelne Pins bearbeitbar, mit Grafikstil (invertiert, Takt, aktiv-low, fallende Flanke, nicht-logisch), auch im Schaltplan gezeichnet
+- [x] Pin-Tabelle wie in KiCad, mit Gruppieren nach Name und Prüfung auf doppelte Nummern
+- [x] Datenblatt-Import und Kopien von Symbolen (TronicCAD, eigene, KiCad) bleiben
+- [x] „Montage“ und „Bauteilgruppe“ unter Footprint im Symboleditor entfernt
+- [x] Nach dem Datenblatt-Import rechts unter der Vorschau Symbol, Footprint und 3D; Pfade von Footprint und 3D-Modell ausgefüllt und änderbar; „Symbol und Footprint speichern“ legt beides ab
+- [x] Eigener Footprinteditor wie in KiCad für neue und vorhandene Footprints: Pads, Linie, Rechteck, Kreis, Bogen, Fläche, Text, Ursprung, Messen, Raster, Lagen, Pad-Tabelle, 3D-Körper und Modell
+- [x] Nur SMD oder THT; die Bauteilgruppe ergibt sich aus den Pads
+- [x] Footprint-Zuweisung mit drei Spalten (Bibliotheken, Bauteile, Footprints) und Vorschau, Menüpunkt direkt unter „Schaltplan“, Übernehmen als ein Rückgängig-Schritt
+- [x] Setup mit dem Programmsymbol von TronicCAD
+
+
+Fragen geklärt am 06.12.2026.
+
+- [x] Fehler: Text auf der Leiterplatte ließ sich nach einem Wechsel Schaltplan ↔ Leiterplatte erst nach Wahl des Text-Werkzeugs verschieben. Ursache: Die Kupferfläche darunter ging beim Klick vor. Jetzt geht Kleines vor Großem ([pcb.md](docs/specs/pcb.md))
+- [x] Fehler: Eine zweite Kupferfläche über einer ersten ließ sich nicht markieren und damit nicht löschen. Jetzt kommt die Fläche der aktiven Lage, dann die kleinste, dann die neueste
+- [x] Text erscheint in der 3D-Ansicht, ebenso Grafiken und Kupfer-Zeichnungen; Doppelklick auf einen Text bearbeitet ihn
+- [x] Desktop-Symbol: Das Setup legt eine vorhandene Verknüpfung neu an und frischt den Symbol-Zwischenspeicher von Windows auf *(nicht auf einem zweiten Rechner geprüft)*
+- [x] Bibliothek nach Kennbuchstaben (A – Baugruppen … Z), zugeklappt, Bauteile je Gruppe sortiert ([schematic.md](docs/specs/schematic.md))
+- [x] Auswahlfeld „Bauform beim Platzieren“ im Schaltplan entfernt
+- [x] Autorouter: bis zu fünf Vorschläge verschiedener Strategien in einem Fenster rechts; Klick zeigt, Doppelklick oder „Übernehmen“ setzt ([autorouter.md](docs/specs/autorouter.md))
+- [x] Schriftfeld ISO 7200 kompakter (180 × 32 statt 180 × 40 mm), Schrifthöhen nach ISO 3098, Datum passt; Mittenmarke läuft nicht mehr durch das Schriftfeld ([drawing-frame.md](docs/specs/drawing-frame.md))
+- [x] Eigenschaften im Leiterplatteneditor wie im Schaltplan, bearbeitbar; eine neue Referenz behält den Platz auf der Platine
+
+## Nächste Version: Funktionen, die TronicCAD abheben
+
+Entschieden am 20.11.2026: Die Ideen aus der Durchsicht vom 19.11.2026 werden in die Planung übernommen. Ziel ist ein kurzer, im Programm prüfbarer Weg vom Schaltplan zur bestellten Platine. N1 bis N6 sind umgesetzt, was je Punkt offen ist, steht kursiv dabei. Die Reihenfolge, der Umfang und die Abnahmekriterien stehen in der [Spezifikation](docs/specs/next-version.md).
+
+- [x] **N1, Prüfliste „bestellbereit“:** ein Bildschirm vor dem Export mit ERC, DRC, Abweichungen, Teilen ohne Footprint, offenen Verbindungen, Umriss, Bohrungen und Stückliste; jede Zeile springt zur Stelle
+- [x] **N2, Fertigerprofile:** Designregeln mit Vorschau auf die veröffentlichten Grenzen eines Fertigers setzen, mit Quelle und Datum je Wert. JLCPCB, PCBWay und AISLER mitgeliefert, eigene Profile als Datei. *Offen: Werte von einer Person gegen die Quellen prüfen (`docs/MANUFACTURER_PROFILES.md`)*
+- [x] **N3, Gerber-Ansicht vor dem Export:** die erzeugten Dateien mit einem eigenen Leser anzeigen und mit der Platine vergleichen
+- [x] **N4, Vorlagen mit Umriss, Bohrungen und Steckerleisten:** Arduino-Uno-Shield, Raspberry-Pi-HAT, Pico-Träger, Europakarte. *Offen: Sperrflächen und innere Ausschnitte (Kameraschlitz) brauchen eine Erweiterung des Modells*
+- [x] **N5, Stückliste mit Preisen und Verfügbarkeit:** nur nach Zustimmung je Anbieter, es gehen nur Teilenummern und Mengen hinaus. Mouser, Digi-Key, TME und eigene Quellen ([prices.md](docs/specs/prices.md)). *Offen: Prüfung gegen die echten Händler; schriftliche Bestätigung von Digi-Key zum Zugang mit Client-ID und Secret*
+- [x] **N6, STEP:** zuerst die Platine als STEP schreiben, dann einen Leser bewerten; bis dahin WRL-Modelle der KiCad-Bibliothek nutzen. **Stufe 1 erledigt:** Platine mit Bohrungen und Bauteilen als STEP, geprüft mit FreeCAD und SolidCraft. **Stufe 2 erledigt:** STEP-Modelle lassen sich importieren (truck-stepio, ADR 0002). KiCad-Footprints bringen ihr STEP-Modell mit, Lage gegen KiCads eigenen Export geprüft. *Offen: Farben aus STEP; rund 4 % der KiCad-Modelle liest truck falsch (ADR 0002).* Stufe 3 entfällt: KiCad 10 liefert keine WRL-Modelle mehr, nur 7256 STEP-Dateien.
 
 ## Phase 0: Vorbereitung
 
@@ -25,9 +158,9 @@ Eine Phase gilt erst als abgeschlossen, wenn alle Abnahmekriterien erfüllt und 
 - [x] Risikobewertung ([docs/RISKS.md](docs/RISKS.md))
 - [x] Projektstruktur, Testkonzept ([TESTPLAN.md](TESTPLAN.md)), Sicherheitskonzept ([SECURITY.md](SECURITY.md))
 - [x] CI/CD-Konzept und Workflow-Datei
-- [ ] CI läuft nachweislich grün. Es fehlt ein Remote-Repository.
+- [x] CI läuft nachweislich grün: GitHub Actions, zuletzt der volle Lauf auf `main` am 22.11.2026 (Linux, Windows, End-to-End)
 - [ ] Fachjuristische Prüfung von Lizenzstrategie und Marke. Das kann nur extern erfolgen.
-- [ ] Rechtsträger und Urheber festgelegt ([COPYRIGHT.md](COPYRIGHT.md))
+- [x] Rechtsträger und Urheber festgelegt: Veröffentlichung als Privatperson, Rechteinhaber ist „TronicCAD“ (bis 04.12.2026 unter anderem Namen) ([ADR 0004](docs/adr/0004-open-source.md), [COPYRIGHT.md](COPYRIGHT.md))
 
 ## Phase 1: CAD-Grundsystem
 
@@ -37,8 +170,8 @@ Eine Phase gilt erst als abgeschlossen, wenn alle Abnahmekriterien erfüllt und 
 - [x] Professionelle Grundoberfläche ohne Layoutüberlauf in allen vier Sprachen bei Standardgröße
 - [x] Automatische Tests auf Rust-, UI- und Anwendungsebene
 - [x] Automatische Sicherung alle 30 Sekunden und Wiederherstellung nach Absturz ([docs/specs/autosave.md](docs/specs/autosave.md))
-- [ ] Projektarchivierung
-- [ ] Getestet auf macOS und Linux
+- [x] Projektarchivierung: Archiv mit verknüpften Dateien und Prüfsummen, geprüfte Wiederherstellung ([Spezifikation](docs/specs/project-archive.md))
+- [ ] Getestet auf macOS und Linux. Teilstand: Rust-Tests auf beiden in der CI, unter Linux ein Bedientest des Debian-Pakets; der macOS-Starttest `e2e/macos.mjs` ist eingerichtet, lief aber noch nie ([KNOWN_ISSUES](reports/KNOWN_ISSUES.md))
 - [ ] Übersetzungen von Muttersprachlern geprüft (zh-CN, fr-FR)
 - [ ] Barrierefreiheit geprüft
 
@@ -55,9 +188,9 @@ Editor, Bauteile, Leitungen, Bibliothek, Netze, ERC. Spezifikation: [docs/specs/
 - [x] Rendering entschieden ([docs/adr/0001-schematic-rendering.md](docs/adr/0001-schematic-rendering.md)), Messwerte für 10 000 Objekte in [reports/PERFORMANCE.md](reports/PERFORMANCE.md)
 - [ ] Pinbelegung der Bibliothek von einer Person gegen Datenblätter geprüft. Das kann ich nicht ersetzen
 - [ ] Praxistest durch Elektronikentwickler mit einer echten Schaltung
-- [ ] Getestet auf macOS und Linux
+- [ ] Getestet auf macOS und Linux. Teilstand: Rust-Tests auf beiden in der CI, unter Linux ein Bedientest des Debian-Pakets; der macOS-Starttest `e2e/macos.mjs` ist eingerichtet, lief aber noch nie ([KNOWN_ISSUES](reports/KNOWN_ISSUES.md))
 
-**Bewusste Einschränkungen in dieser Phase**, siehe [reports/KNOWN_ISSUES.md](reports/KNOWN_ISSUES.md): keine Mehrfachverwendung eines Blocks, keine mehrteiligen Bauteile, kein grafischer Symboleditor, kein Footprint oder 3D-Modell an den Bauteilen.
+**Bewusste Einschränkungen in dieser Phase**, siehe [reports/KNOWN_ISSUES.md](reports/KNOWN_ISSUES.md): keine Mehrfachverwendung eines Blocks, keine mehrteiligen Bauteile, kein grafischer Symboleditor, kein Footprint oder 3D-Modell an den Bauteilen. Footprints und 3D-Modelle an den Bauteilen und den Bauteil-Designer gibt es inzwischen (Etappe B).
 
 ## Phase 3: PCB
 
@@ -72,7 +205,7 @@ PCB-Datenmodell, Platzierung, Leiterbahnen, Kupferlagen, DRC. Spezifikation: [do
 - [ ] **Fertigungsdaten von mindestens einem Fertiger geprüft und eine Testplatine gefertigt.** Kann nur extern erfolgen
 - [ ] Maße der Footprints von einer Person gegen Herstellerzeichnungen geprüft
 - [ ] Praxistest mit einer echten Platine
-- [ ] Getestet auf macOS und Linux
+- [ ] Getestet auf macOS und Linux. Teilstand: Rust-Tests auf beiden in der CI, unter Linux ein Bedientest des Debian-Pakets; der macOS-Starttest `e2e/macos.mjs` ist eingerichtet, lief aber noch nie ([KNOWN_ISSUES](reports/KNOWN_ISSUES.md))
 
 - [x] Automatisches Routing mit Vorschau ([autorouter.md](docs/specs/autorouter.md))
 
@@ -84,7 +217,7 @@ PCB-Datenmodell, Platzierung, Leiterbahnen, Kupferlagen, DRC. Spezifikation: [do
 
 Abnahme: DC, AC, Transient und Arbeitspunkt stimmen an Referenzschaltungen mit berechneten Werten überein, Kollisionsprüfung an definierten Testfällen.
 
-**Stand 04.11.2026:** Umgesetzt und getestet. Zwei Abweichungen vom ursprünglichen Plan, begründet in [ADR 0002](docs/adr/0002-3d-rendering.md): Eine eigene Engine ersetzt ngspice, womit die ngspice-Lizenzfreigabe als Kriterium entfällt. **STEP ist nicht umgesetzt**, weil keine Bibliothek lizenzrechtlich freigegeben ist. Der Auftrag fordert STEP nur soweit lizenzrechtlich möglich.
+**Stand 04.11.2026:** Umgesetzt und getestet. Zwei Abweichungen vom ursprünglichen Plan, begründet in [ADR 0002](docs/adr/0002-3d-rendering.md): Eine eigene Engine ersetzt ngspice, womit die ngspice-Lizenzfreigabe als Kriterium entfällt. **STEP ist nicht umgesetzt**, weil keine Bibliothek lizenzrechtlich freigegeben ist. Der Auftrag fordert STEP nur soweit lizenzrechtlich möglich. **Nachtrag 20.11.2026:** STEP-Modelle werden inzwischen gelesen, mit truck-stepio (Apache-2.0), siehe N6 und ADR 0002.
 
 ## Phase 5: KI
 

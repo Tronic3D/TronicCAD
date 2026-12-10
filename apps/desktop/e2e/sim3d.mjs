@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openProjectPage } from "./lib.mjs";
 
 const PORT = 9339;
 const GRID = 1_270_000;
@@ -12,7 +12,7 @@ const MM = 1_000_000;
 const dataDir = useIsolatedData();
 const root = mkdtempSync(join(tmpdir(), "troniccad-s3-"));
 mkdirSync(artifacts, { recursive: true });
-const projectPath = join(root, "Teiler.tronic");
+const projectPath = join(root, "Teiler", "Teiler.tronic");
 const problems = [];
 const results = [];
 
@@ -34,7 +34,7 @@ const shot = (name) => page.screenshot({ path: join(artifacts, `sim3d-${name}.pn
 const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 60))));
 const near = (actual, expected, tolerance, label) =>
   assert(Math.abs(actual - expected) <= tolerance, `${label}: ${actual}, expected ${expected} ± ${tolerance}`);
-const module = (name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+const module = (name) => page.locator("nav.rail").getByRole("button", { name, exact: true }).click();
 
 let column = 0;
 /** Places a part, sets its value and joins pins to nets by global labels. */
@@ -118,11 +118,12 @@ let exitCode = 0;
 try {
   await step("builds an RC divider from real library parts", async () => {
     await selectLanguage(page, "de-DE");
-    await answerDialogsWith(page, projectPath);
+    await answerDialogsWith(page, projectFolder(projectPath));
     await page.getByRole("button", { name: /Neues Projekt/ }).click();
     await page.getByLabel("Projektname").fill("Teiler");
     await page.getByRole("button", { name: "Auswählen …" }).click();
-    await page.getByText(projectPath).waitFor();
+    await page.getByText(projectFolder(projectPath), { exact: true }).waitFor();
+    await page.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await page.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(page, "Projekt angelegt");
     await place("V1", "sim:vsource", SOURCE, { 1: "IN", 2: "GND" });
@@ -261,7 +262,7 @@ try {
     const supply = await invoke(page, "library_list");
     const symbol = supply.find((item) => item.category === "supply" && item.id !== "power:gnd" && !/gnd/i.test(item.id));
     const id = await place("#PWR1", symbol.id, "VSOLAR", { 1: "SOL" });
-    await module("Projekt");
+    await openProjectPage(page);
     await module("Simulation");
     await page.getByText(/Nicht simuliert, weil kein Modell vorhanden ist: U1/).waitFor();
     await page.getByText("Spannung fehlt für: VSOLAR").waitFor();
@@ -346,7 +347,7 @@ try {
     const bottom = await look("Unten");
     const track = { type: "add_tracks", net: "OUT", layer: 1, width: 3 * MM };
     await invoke(page, "pcb_apply", { command: { ...track, points: [{ x: 5 * MM, y: 35 * MM }, { x: 45 * MM, y: 35 * MM }] } });
-    await module("Projekt");
+    await openProjectPage(page);
     await module("3D-Ansicht");
     await page.locator(".erc-summary").waitFor();
     await settled();
@@ -407,7 +408,7 @@ try {
     const { board } = await invoke(page, "pcb_view");
     const part = board.footprints.find((item) => item.reference === "R2");
     await invoke(page, "pcb_apply", { command: { type: "move", ids: [part.id], delta: { x: 0, y: 12 * MM } } });
-    await module("Projekt");
+    await openProjectPage(page);
     await module("3D-Ansicht");
     await page.locator(".erc-summary").waitFor();
     assert((await page.getByRole("button", { name: "R1 und R2 kollidieren." }).count()) === 0, "still collides");
@@ -442,12 +443,12 @@ try {
     await shot("model");
   });
 
-  await step("STEP is refused with an honest reason, a damaged file with another", async () => {
+  await step("a damaged STEP or OBJ file is refused with a reason", async () => {
     const step21 = join(root, "teil.step");
     writeFileSync(step21, "ISO-10303-21;\n");
     await answerDialogsWith(page, step21);
     await page.getByRole("button", { name: "Modell importieren" }).click();
-    await page.getByText(/STEP-Dateien können noch nicht gelesen werden/).waitFor();
+    await page.getByText(/beschädigt oder kein gültiges Modell/).waitFor();
     await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
     const broken = join(root, "kaputt.obj");
     writeFileSync(broken, "v 1 2\nf 1 2 3\n");
@@ -457,12 +458,63 @@ try {
     await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
   });
 
+  await step("the board goes out as STEP with its parts, from the button and from the menu", async () => {
+    const target = join(root, "platine.step");
+    await answerDialogsWith(page, target);
+    await page.getByRole("button", { name: "Als STEP exportieren …" }).click();
+    const status = page.getByTestId("step-written");
+    await status.waitFor();
+    const text = readFileSync(target, "utf8");
+    assert(text.startsWith("ISO-10303-21;") && text.includes("AUTOMOTIVE_DESIGN"), "a STEP AP214 file");
+    const names = [...text.matchAll(/MANIFOLD_SOLID_BREP\('([^']*)'/g)].map((match) => match[1]);
+    assert(names[0] === "Board", names.join(", "));
+    // The three parts sharing the imported model stand in as its bounding box.
+    for (const reference of ["C1", "R1", "R2"]) assert(names.includes(`${reference} (model box)`), names.join(", "));
+    assert((await status.textContent()).includes("Anzahl: 3"), "the message names the boxes");
+    // The menu leads to the same export, also from another module.
+    const again = join(root, "aus-dem-menue.step");
+    await answerDialogsWith(page, again);
+    await module("Leiterplatte");
+    await page.getByRole("menubar").getByRole("menuitem", { name: "Werkzeuge", exact: true }).click();
+    await page.getByRole("menu").getByRole("menuitem", { name: "STEP exportieren …", exact: true }).click();
+    await page.getByTestId("step-written").waitFor();
+    assert(readFileSync(again, "utf8").includes("MANIFOLD_SOLID_BREP('Board'"), "written from the menu");
+    const freecad = process.env.TRONICCAD_FREECAD;
+    if (freecad) {
+      const check = "import Part; s = Part.Shape(); s.read(r'" + target + "'); assert len(s.Solids) == " + names.length + " and all(x.isValid() for x in s.Solids); print('ok', flush=True)";
+      const script = join(root, "check_step.py");
+      writeFileSync(script, check);
+      assert(execFileSync(freecad, [script], { encoding: "utf8" }).includes("ok"), "FreeCAD reads it");
+    } else {
+      console.log("      FreeCAD check skipped: TRONICCAD_FREECAD is not set");
+    }
+  });
+
+  await step("a STEP file is read as a model, and one far off its footprint is flagged", async () => {
+    // The board just written is far larger than U1: the import says so.
+    await module("3D-Ansicht");
+    await page.getByRole("tab", { name: "Bauteile", exact: true }).click();
+    await page.locator(".view3d-parts tr", { hasText: "U1" }).click();
+    await answerDialogsWith(page, join(root, "platine.step"));
+    await page.getByRole("button", { name: "Modell importieren" }).click();
+    await page.locator(".view3d-parts tr", { hasText: "U1" }).filter({ hasText: "platine.step" }).waitFor();
+    const warning = await page.getByTestId("model-warning").textContent();
+    assert(/ragt .* mm über den Footprint hinaus/.test(warning), warning);
+    const { parts } = await invoke(page, "view3d_scene");
+    const u1 = parts.find((part) => part.reference === "U1");
+    const xs = u1.meshes.flatMap((m) => m.mesh.positions.filter((_, i) => i % 3 === 0));
+    // 50 mm wide, as written.
+    assert(Math.abs(Math.max(...xs) - Math.min(...xs) - 50) < 0.1, `width ${Math.max(...xs) - Math.min(...xs)}`);
+    await page.getByRole("button", { name: "Modell entfernen" }).click();
+    await page.locator(".view3d-parts tr", { hasText: "U1" }).filter({ hasText: "platine.step" }).waitFor({ state: "detached" });
+  });
+
   await step("the model and the mechanics survive saving and reopening", async () => {
     await page.keyboard.press("Control+s");
     await statusIs(page, "Gespeichert");
     const raw = JSON.parse(readFileSync(projectPath, "utf8"));
     assert(raw.header?.format_version === 4 || raw.format_version === 4, "format version 4");
-    await module("Projekt");
+    await openProjectPage(page);
     await answerDialogsWith(page, projectPath);
     await page.getByRole("button", { name: /Öffnen/ }).first().click();
     await statusIs(page, "Projekt geöffnet");

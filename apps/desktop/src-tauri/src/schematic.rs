@@ -45,11 +45,14 @@ pub struct SchematicView {
 
 #[derive(Serialize)]
 pub struct ApplyResult {
-    view: SchematicView,
-    created: Vec<ElementId>,
+    pub(crate) view: SchematicView,
+    pub(crate) created: Vec<ElementId>,
 }
 
-fn view(session: &ProjectSession, sheet: ElementId) -> Result<SchematicView, CommandError> {
+pub(crate) fn view(
+    session: &ProjectSession,
+    sheet: ElementId,
+) -> Result<SchematicView, CommandError> {
     let doc = session.schematic();
     // A deleted sheet falls back to the first one.
     let current = doc
@@ -123,7 +126,16 @@ pub fn schematic_apply(
         // Library symbols enter the project when first used.
         if let EditCommand::PlaceComponent { symbol, .. } = &command {
             if !session.schematic().symbols.contains_key(symbol) {
-                if let Some(definition) = builtin().into_iter().find(|s| s.id == *symbol) {
+                let definition = match builtin()
+                    .into_iter()
+                    .chain(crate::own_library::own_symbols(&state))
+                    .find(|s| s.id == *symbol)
+                {
+                    Some(found) => Some(found),
+                    // KiCad parts are converted when they are first used.
+                    None => crate::sources::kicad_symbol(&state, symbol)?,
+                };
+                if let Some(definition) = definition {
                     session.add_symbols([definition]);
                 }
             }
@@ -232,9 +244,12 @@ pub fn schematic_net_of(
     })
 }
 
+/// The built-in parts and those of the user's own library.
 #[tauri::command(async)]
-pub fn library_list() -> Vec<SymbolDef> {
-    builtin()
+pub fn library_list(state: State<'_, AppState>) -> Vec<SymbolDef> {
+    let mut symbols = builtin();
+    symbols.extend(crate::own_library::own_symbols(&state));
+    symbols
 }
 
 #[tauri::command(async)]
@@ -291,4 +306,23 @@ pub fn library_export(state: State<'_, AppState>, path: PathBuf) -> Result<usize
         store::write_atomic(&path, &bytes)?;
         Ok(own.len())
     })
+}
+
+/// Opens a datasheet with the program the system uses for it. Only web
+/// addresses and existing files are opened, and the link is checked the same
+/// way as when it was stored.
+#[tauri::command(async)]
+pub fn datasheet_open(app: tauri::AppHandle, link: String) -> Result<(), CommandError> {
+    use tauri_plugin_opener::OpenerExt;
+    let link = tronic_schematic::check_link(&link)?;
+    let lower = link.to_ascii_lowercase();
+    let result = if lower.starts_with("https://") || lower.starts_with("http://") {
+        app.opener().open_url(&link, None::<&str>)
+    } else {
+        if !std::path::Path::new(&link).is_file() {
+            return Err(CommandError::new("schematic.datasheetMissing").with("path", &link));
+        }
+        app.opener().open_path(&link, None::<&str>)
+    };
+    result.map_err(|error| CommandError::new("schematic.datasheetOpen").with("detail", error))
 }

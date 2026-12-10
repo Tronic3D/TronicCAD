@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
-use tronic_pcb::copper::{analyze, copper_items, pad_shape, CopperItem};
+use tronic_pcb::copper::{analyze, copper_drawings, copper_items, pad_shape, CopperItem};
 use tronic_pcb::geom::polygon_is_invalid;
 use tronic_pcb::*;
 use tronic_schematic::{ElementId, Point};
@@ -62,16 +62,76 @@ pub fn check(board: &Board) -> Vec<Violation> {
     let mut report = Report(Vec::new());
     check_outline(board, &mut report);
     check_copper_spacing(board, &mut report);
+    check_inside_copper_graphics(board, &mut report);
     check_sizes(board, &mut report);
     check_holes(board, &mut report);
     check_edge(board, &mut report);
     check_placement(board, &mut report);
     check_nets(board, &mut report);
+    check_keepouts(board, &mut report);
     report.0.sort_by(|a, b| {
         (a.severity, a.at, a.code, &a.elements).cmp(&(b.severity, b.at, b.code, &b.elements))
     });
     report.0.dedup();
     report.0
+}
+
+/// Copper inside or across a keepout, on any layer.
+fn check_keepouts(board: &Board, report: &mut Report) {
+    let keepouts: Vec<(ElementId, Vec<Point>)> = board
+        .drawings
+        .iter()
+        .filter(|drawing| drawing.layer == DrawLayer::Keepout)
+        .filter_map(|drawing| {
+            let area = drawing.shape.area()?;
+            (!polygon_is_invalid(&area)).then_some((drawing.id, area))
+        })
+        .collect();
+    if keepouts.is_empty() {
+        return;
+    }
+    let pads = board.resolved_pads();
+    let items = copper_items(board, &pads);
+    // A copper drawing consists of many pieces; it is reported once per keepout.
+    let mut reported: HashSet<(ElementId, ElementId)> = HashSet::new();
+    for (keepout, area) in &keepouts {
+        let contour: Vec<[f64; 2]> = area.iter().map(|p| [p.x as f64, p.y as f64]).collect();
+        let contours = [contour];
+        let n = area.len();
+        for item in &items {
+            let (cx, cy) = item.shape.center();
+            let inside = tronic_pcb::geom::in_polygons((cx, cy), &contours);
+            let crosses =
+                (0..n).any(|i| item.shape.distance_to_segment(area[i], area[(i + 1) % n]) <= 0.0);
+            if (inside || crosses) && reported.insert((item.element(), *keepout)) {
+                report.add(
+                    "keepout",
+                    Severity::Error,
+                    item.at,
+                    item.layer,
+                    vec![item.element(), *keepout],
+                    &[("net", item.net.clone().unwrap_or_default())],
+                );
+            }
+        }
+        for zone in board.zones.iter() {
+            if zone
+                .outline
+                .iter()
+                .any(|p| tronic_pcb::geom::in_polygons((p.x as f64, p.y as f64), &contours))
+            {
+                // A zone fills around a keepout; only its own outline reaching in is worth a note.
+                report.add(
+                    "keepout_zone",
+                    Severity::Warning,
+                    zone.outline[0],
+                    Some(zone.layer),
+                    vec![zone.id, *keepout],
+                    &[("net", zone.net.clone())],
+                );
+            }
+        }
+    }
 }
 
 fn check_outline(board: &Board, report: &mut Report) {
@@ -105,6 +165,22 @@ fn check_copper_spacing(board: &Board, report: &mut Report) {
         grid.insert(index, item.shape.bounds());
     }
     let shared_layer = |a: &CopperItem, b: &CopperItem| a.layer.or(b.layer);
+    // Copper drawings consist of many pieces: one finding per pair of elements.
+    let mut reported: HashSet<(ElementId, ElementId)> = HashSet::new();
+    let mut pair = |a: ElementId, b: ElementId| reported.insert((a.min(b), a.max(b)));
+    let graphics: BTreeMap<ElementId, _> = copper_drawings(board)
+        .into_iter()
+        .filter(|drawing| !drawing.areas.is_empty())
+        .map(|drawing| (drawing.id, drawing))
+        .collect();
+    // Copper wholly or partly inside a graphic is a short, found by
+    // `check_inside_copper_graphics`; its distance to an edge does not matter.
+    let inside_graphic = |drawing: &CopperItem, other: &CopperItem| match drawing.kind {
+        ItemKind::Drawing(id) => graphics
+            .get(&id)
+            .is_some_and(|graphic| graphic.covers(other.shape.center())),
+        _ => false,
+    };
     for (index, item) in items.iter().enumerate() {
         let (x0, y0, x1, y1) = item.shape.bounds();
         let search = (
@@ -130,6 +206,19 @@ fn check_copper_spacing(board: &Board, report: &mut Report) {
             }
             let gap = item.shape.gap(&candidate.shape);
             if gap >= clearance {
+                continue;
+            }
+            let is_drawing = |item: &CopperItem| matches!(item.kind, ItemKind::Drawing(_));
+            // Text and graphics in copper have no net; touching each other they just merge.
+            if is_drawing(item) && is_drawing(candidate) {
+                continue;
+            }
+            let drawing = is_drawing(item) || is_drawing(candidate);
+            if drawing
+                && (inside_graphic(item, candidate)
+                    || inside_graphic(candidate, item)
+                    || !pair(item.element(), candidate.element()))
+            {
                 continue;
             }
             let center_a = item.shape.center();
@@ -166,6 +255,47 @@ fn check_copper_spacing(board: &Board, report: &mut Report) {
                     ],
                 );
             }
+        }
+    }
+}
+
+/// Copper that lies wholly inside a graphic in copper touches none of its
+/// edges, so the pair check above does not see it.
+fn check_inside_copper_graphics(board: &Board, report: &mut Report) {
+    let drawings: Vec<_> = copper_drawings(board)
+        .into_iter()
+        .filter(|drawing| !drawing.areas.is_empty())
+        .collect();
+    if drawings.is_empty() {
+        return;
+    }
+    let pads = board.resolved_pads();
+    let items = copper_items(board, &pads);
+    let mut reported: HashSet<(ElementId, ElementId)> = HashSet::new();
+    for drawing in &drawings {
+        let (x0, y0, x1, y1) = drawing.bounds();
+        for item in &items {
+            let (a0, b0, a1, b1) = item.shape.bounds();
+            let overlaps = a0 <= x1 && a1 >= x0 && b0 <= y1 && b1 >= y0;
+            if !overlaps
+                || matches!(item.kind, ItemKind::Drawing(_))
+                || !item.layer.is_none_or(|layer| layer == drawing.layer)
+                || !drawing.covers(item.shape.center())
+                || !reported.insert((item.element(), drawing.id))
+            {
+                continue;
+            }
+            report.add(
+                "short",
+                Severity::Error,
+                item.at,
+                Some(drawing.layer),
+                vec![item.element(), drawing.id],
+                &[
+                    ("a", item.net.clone().unwrap_or_default()),
+                    ("b", String::new()),
+                ],
+            );
         }
     }
 }
@@ -210,7 +340,7 @@ fn check_sizes(board: &Board, report: &mut Report) {
         }
     }
     for via in board.vias.iter() {
-        if via.drill < rules.min_drill {
+        if via.drill < rules.via_drill_minimum() {
             report.add(
                 "via_drill",
                 Severity::Error,
@@ -219,12 +349,12 @@ fn check_sizes(board: &Board, report: &mut Report) {
                 vec![via.id],
                 &[
                     ("actual", mm(via.drill as f64)),
-                    ("required", mm(rules.min_drill as f64)),
+                    ("required", mm(rules.via_drill_minimum() as f64)),
                 ],
             );
         }
         let ring = (via.diameter - via.drill) as f64 / 2.0;
-        if ring < rules.min_annular_ring as f64 {
+        if ring < rules.via_ring_minimum() as f64 {
             report.add(
                 "annular_ring",
                 Severity::Error,
@@ -233,7 +363,7 @@ fn check_sizes(board: &Board, report: &mut Report) {
                 vec![via.id],
                 &[
                     ("actual", mm(ring)),
-                    ("required", mm(rules.min_annular_ring as f64)),
+                    ("required", mm(rules.via_ring_minimum() as f64)),
                 ],
             );
         }
@@ -359,6 +489,7 @@ fn check_edge(board: &Board, report: &mut Report) {
     let segments = outline_segments(board);
     let pads = board.resolved_pads();
     let items = copper_items(board, &pads);
+    let mut drawings_reported: HashSet<ElementId> = HashSet::new();
     for item in &items {
         // A part still parked outside the board is reported as such.
         if let ItemKind::Pad { .. } = item.kind {
@@ -373,7 +504,10 @@ fn check_edge(board: &Board, report: &mut Report) {
             .fold(f64::MAX, f64::min);
         let center = point_of(item.shape.center());
         let outside = !in_outline(board, center);
-        if distance < edge || outside {
+        let violated = distance < edge || outside;
+        let repeated =
+            violated && matches!(item.kind, ItemKind::Drawing(id) if !drawings_reported.insert(id));
+        if violated && !repeated {
             report.add(
                 "board_edge",
                 Severity::Error,
@@ -411,10 +545,31 @@ fn check_edge(board: &Board, report: &mut Report) {
 }
 
 fn check_placement(board: &Board, report: &mut Report) {
+    let mechanical = |instance: &FootprintInstance| {
+        board
+            .footprint_defs
+            .get(&instance.footprint)
+            .is_some_and(|definition| definition.is_mechanical())
+    };
+    let pads = board.resolved_pads();
     let boxes: Vec<(&FootprintInstance, Point, Point)> = board
         .footprints
         .iter()
         .filter_map(|instance| {
+            // A mounting hole is measured by its hole and land, not by its
+            // keep-out: it may sit close to the edge.
+            if mechanical(instance) {
+                let bounds = pads
+                    .iter()
+                    .filter(|pad| pad.instance == instance.id)
+                    .map(|pad| pad_shape(pad).bounds())
+                    .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))?;
+                return Some((
+                    instance,
+                    Point::new(bounds.0.round() as i64, bounds.1.round() as i64),
+                    Point::new(bounds.2.round() as i64, bounds.3.round() as i64),
+                ));
+            }
             let (min, max) = board.courtyard(instance)?;
             Some((instance, min, max))
         })
@@ -440,6 +595,11 @@ fn check_placement(board: &Board, report: &mut Report) {
             }
         }
         for (b, b_min, b_max) in &boxes[index + 1..] {
+            // A hole between the rows of a part is no overlap; copper
+            // clearance and hole spacing check it.
+            if mechanical(a) || mechanical(b) {
+                continue;
+            }
             if a.bottom == b.bottom
                 && a_min.x < b_max.x
                 && b_min.x < a_max.x

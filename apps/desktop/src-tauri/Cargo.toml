@@ -27,10 +27,19 @@ tronic-appdata.workspace = true
 tronic-core.workspace = true
 tronic-schematic.workspace = true
 tronic-library.workspace = true
+tronic-kicad.workspace = true
+tronic-easyeda.workspace = true
 tronic-erc.workspace = true
 tronic-pcb.workspace = true
 tronic-drc.workspace = true
+tronic-readiness.workspace = true
+tronic-profiles.workspace = true
+tronic-step.workspace = true
+tronic-pdf.workspace = true
+tronic-share.workspace = true
+tronic-prices.workspace = true
 tronic-fab.workspace = true
+tronic-gerber.workspace = true
 tronic-router.workspace = true
 tronic-sim.workspace = true
 tronic-3d.workspace = true
@@ -42,7 +51,6 @@ sha2.workspace = true
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
 time = { workspace = true, features = ["macros"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

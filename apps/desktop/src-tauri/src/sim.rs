@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use tauri::State;
-use tronic_3d::{build_scene, parse_model, Scene};
+use tronic_3d::{build_scene_with_values, parse_model, Scene};
 use tronic_pcb::{ImportedModel, PcbCommand};
 use tronic_project::store;
 use tronic_schematic::Schematic;
@@ -171,7 +171,13 @@ pub fn sim_save_text(path: PathBuf, text: String) -> Result<(), CommandError> {
 
 #[tauri::command(async)]
 pub fn view3d_scene(state: State<'_, AppState>) -> Result<Scene, CommandError> {
-    state.with_session(|session| Ok(build_scene(session.board())))
+    // Values from the properties, so colour rings follow an edit at once.
+    state.with_session(|session| {
+        Ok(build_scene_with_values(
+            session.board(),
+            session.schematic(),
+        ))
+    })
 }
 
 /// Reads a model file and uses it for every part with this footprint.
@@ -182,7 +188,7 @@ pub fn view3d_import_model(
     path: PathBuf,
     scale: f32,
     z_offset: f32,
-) -> Result<Scene, CommandError> {
+) -> Result<ModelImport, CommandError> {
     if !(scale.is_finite() && scale > 0.0 && z_offset.is_finite()) {
         return Err(CommandError::new("model.invalidPlacement"));
     }
@@ -207,6 +213,18 @@ pub fn view3d_import_model(
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
     state.with_session(|session| {
+        let courtyard = session
+            .board()
+            .footprint_defs
+            .get(&footprint)
+            .map(|definition| definition.courtyard);
+        let warning = courtyard.and_then(|courtyard| {
+            let overhang = tronic_3d::overhang(&mesh.positions, scale, courtyard);
+            tronic_3d::overhang_is_suspicious(overhang, courtyard).then(|| {
+                CommandError::new("model.outsideFootprint")
+                    .with("overhang", format!("{overhang:.1}"))
+            })
+        });
         session.apply_pcb(PcbCommand::SetFootprintModel {
             footprint,
             model: Some(ImportedModel {
@@ -216,8 +234,66 @@ pub fn view3d_import_model(
                 z_offset,
             }),
         })?;
-        Ok(build_scene(session.board()))
+        Ok(ModelImport {
+            scene: build_scene_with_values(session.board(), session.schematic()),
+            warning,
+        })
     })
+}
+
+/// What loading the KiCad models brought.
+#[derive(serde::Serialize)]
+pub struct KicadModels {
+    scene: Scene,
+    /// Footprints that got their model.
+    loaded: usize,
+    /// KiCad footprints whose model is missing, unreadable or too slow.
+    missing: Vec<String>,
+}
+
+/// Gives every KiCad footprint on the board without a model the 3D model
+/// KiCad names for it. Models the user imported stay.
+#[tauri::command(async)]
+pub fn view3d_load_kicad_models(state: State<'_, AppState>) -> Result<KicadModels, CommandError> {
+    let wanted: Vec<String> = state.with_session(|session| {
+        Ok(session
+            .board()
+            .footprint_defs
+            .values()
+            .filter(|definition| definition.id.starts_with("kicad:") && definition.model.is_none())
+            .map(|definition| definition.id.clone())
+            .collect())
+    })?;
+    let find = crate::sources::finder(&state)?;
+    let mut found = Vec::new();
+    let mut missing = Vec::new();
+    for id in wanted {
+        match find(&id).and_then(|definition| definition.model) {
+            Some(model) => found.push((id, model)),
+            None => missing.push(id),
+        }
+    }
+    state.with_session(|session| {
+        let loaded = found.len();
+        for (footprint, model) in found {
+            session.apply_pcb(PcbCommand::SetFootprintModel {
+                footprint,
+                model: Some((*model).clone()),
+            })?;
+        }
+        Ok(KicadModels {
+            scene: build_scene_with_values(session.board(), session.schematic()),
+            loaded,
+            missing,
+        })
+    })
+}
+
+/// The scene with the new model, and a warning if the model looks misplaced.
+#[derive(serde::Serialize)]
+pub struct ModelImport {
+    scene: Scene,
+    warning: Option<CommandError>,
 }
 
 #[cfg(test)]

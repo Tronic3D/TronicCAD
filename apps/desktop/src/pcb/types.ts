@@ -1,3 +1,5 @@
+import type { DrawLayer, DrawShape, Drawing } from "./drawings";
+import type { Deviation } from "./deviations";
 // Mirrors the Rust types of crates/tronic-pcb as sent over IPC.
 import { Point, Rotation } from "../schematic/types";
 
@@ -15,6 +17,10 @@ export interface DesignRules {
   min_hole_spacing: number;
   edge_clearance: number;
   mask_margin: number;
+  /** Smallest via drill where it differs from `min_drill`; absent means the same. */
+  min_via_drill?: number | null;
+  /** Smallest ring around a via where it differs from `min_annular_ring`. */
+  min_via_annular_ring?: number | null;
 }
 
 export interface FootprintView {
@@ -25,8 +31,14 @@ export interface FootprintView {
   at: Point;
   rotation: Rotation;
   bottom: boolean;
+  /** Fixed in place: cannot be moved, turned or flipped until unlocked. */
+  locked: boolean;
+  /** The reference where the user moved it: its bottom centre, from `at`. Absent puts it above the part. */
+  reference_at?: Point | null;
   silk: [Point, Point][];
   courtyard: [Point, Point];
+  /** Bodies seen from above, lowest first: four corners, or a centre and radius. */
+  bodies: { corners: Point[]; radius: number | null; color: [number, number, number]; top: number }[];
 }
 
 export interface PadView {
@@ -83,6 +95,7 @@ export interface BoardView {
   tracks: TrackView[];
   vias: ViaView[];
   zones: ZoneView[];
+  drawings: Drawing[];
   fills: ZoneFillView[];
   airwires: { net: string; a: Point; b: Point }[];
   net_lengths: Record<string, number>;
@@ -91,7 +104,7 @@ export interface BoardView {
 
 export interface PcbView {
   board: BoardView;
-  deviations: { kind: string }[];
+  deviations: Deviation[];
   can_undo: boolean;
   can_redo: boolean;
   dirty: boolean;
@@ -126,15 +139,27 @@ export type PcbCommand =
   | { type: "set_mechanics"; mechanics: Mechanics }
   | { type: "set_footprint_model"; footprint: string; model: null }
   | { type: "set_outline"; points: Point[] }
+  | { type: "set_locked"; ids: number[]; locked: boolean }
+  | { type: "edit_text"; id: number; text: string; height: number; mask_open: boolean }
+  | { type: "move_reference"; id: number; offset: Point | null }
   | { type: "add_tracks"; net: string; layer: number; points: Point[]; width: number }
   | { type: "add_via"; net: string; at: Point }
   | { type: "add_zone"; net: string; layer: number; outline: Point[] }
+  | { type: "add_drawing"; layer: DrawLayer; shape: DrawShape; width: number; filled: boolean; mask_open?: boolean }
   | { type: "move"; ids: number[]; delta: Point }
   | { type: "rotate"; ids: number[] }
   | { type: "flip"; ids: number[] }
   | { type: "delete"; ids: number[] }
   | { type: "set_rules"; rules: DesignRules }
   | { type: "set_layer_count"; layers: number };
+
+/** One proposal of the router, by the strategy that found it. */
+export interface RouteProposal {
+  strategy: "standard" | "few_vias" | "short_tracks" | "turned" | "long_first";
+  result: RouteResult;
+  /** Length of all new tracks in nanometres. */
+  length: number;
+}
 
 export interface RouteResult {
   tracks: { net: string; layer: number; a: Point; b: Point; width: number }[];

@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "date": "2026-11-19",
+  "texts": {
+    "de-DE": {
+      "title": "Haftungsbeschränkung",
+      "intro": "Bitte lesen Sie diese Hinweise, bevor Sie TronicCAD verwenden. Mit der Bestätigung erklären Sie, dass Sie sie gelesen haben und TronicCAD unter diesen Bedingungen nutzen.",
+      "sections": [
+        {
+          "heading": "1. Freie Software ohne Gewährleistung",
+          "text": "TronicCAD ist freie Software unter der Apache License 2.0 und wird unentgeltlich überlassen. Sie wird so bereitgestellt, wie sie ist, ohne Zusicherung bestimmter Eigenschaften und ohne Gewähr dafür, dass sie fehlerfrei, vollständig oder für einen bestimmten Zweck geeignet ist. Es gelten die Abschnitte 7 und 8 der Lizenz."
+        },
+        {
+          "heading": "2. Ergebnisse selbst prüfen",
+          "text": "Prüfungen und Ausgaben von TronicCAD sind Hilfsmittel, keine Freigabe. Das gilt besonders für ERC und DRC, die Simulation, die mechanische 3D-Prüfung, Gerber-, Bohr-, Bestückungs- und Stücklistendaten, eingebaute und importierte Bauteile, automatisch zugeordnete Footprints sowie Vorschläge, Auswertungen und Übersetzungen der KI. Prüfen Sie Fertigungsdaten vor einer Bestellung in einem unabhängigen Gerber-Betrachter, gleichen Sie sie mit den Vorgaben Ihres Fertigers und den Datenblättern der Bauteile ab und testen Sie Ihre Schaltung, bevor Sie sie einsetzen."
+        },
+        {
+          "heading": "3. Sicherheitskritische Anwendungen",
+          "text": "TronicCAD ist nicht für den Entwurf von Geräten entwickelt oder geprüft worden, deren Ausfall Menschen, Tiere oder Sachen gefährden kann, etwa in Medizintechnik, Luftfahrt, Fahrzeugen, Anlagen mit Netzspannung oder Sicherheitseinrichtungen. Wer TronicCAD dafür verwendet, trägt die Verantwortung für die Einhaltung der geltenden Normen, Prüfungen und Zulassungen."
+        },
+        {
+          "heading": "4. Haftung",
+          "text": "Für Schäden aus der Nutzung von TronicCAD haften die Rechteinhaber und Mitwirkenden nur bei Vorsatz und grober Fahrlässigkeit. Das gilt insbesondere für Folgeschäden wie fehlerhafte Leiterplatten, Kosten von Fertigungsläufen, Datenverluste und entgangenen Gewinn. Unberührt bleiben die Haftung für arglistig verschwiegene Mängel, für Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit und die Haftung nach dem Produkthaftungsgesetz, soweit diese zwingend ist."
+        },
+        {
+          "heading": "5. Daten und Dienste Dritter",
+          "text": "Sie sind selbst dafür verantwortlich, Ihre Projekte regelmäßig zu sichern. Nutzen Sie Cloud-Speicher, KI-Anbieter oder Bibliotheken anderer Anbieter, gelten deren Bedingungen und Lizenzen. Für deren Verfügbarkeit, Inhalte und den Umgang mit dorthin gesendeten Daten übernimmt TronicCAD keine Verantwortung."
+        },
+        {
+          "heading": "6. Geltende Fassung",
+          "text": "Diese Hinweise gibt es auf Deutsch und Englisch. Übersetzungen in weitere Sprachen dienen nur dem Verständnis; bei Abweichungen gilt die deutsche Fassung. Ändert sich der Text, fragt TronicCAD erneut nach Ihrer Bestätigung."
+        }
+      ],
+      "accept": "Ich habe die Haftungsbeschränkung gelesen und nutze TronicCAD unter diesen Bedingungen.",
+      "agree": "Bestätigen und fortfahren",
+      "decline": "Ablehnen und beenden",
+      "version": "Fassung {{version}} vom {{date}}",
+      "accepted": "Bestätigt."
+    },
+    "en-US": {
+      "title": "Limitation of liability",
+      "intro": "Please read these notes before you use TronicCAD. By confirming, you declare that you have read them and use TronicCAD under these terms.",
+      "sections": [
+        {
+          "heading": "1. Free software without warranty",
+          "text": "TronicCAD is free software under the Apache License 2.0 and is provided free of charge. It is provided as is, without any assurance of particular properties and without warranty that it is free of errors, complete or fit for a particular purpose. Sections 7 and 8 of the license apply."
+        },
+        {
+          "heading": "2. Check results yourself",
+          "text": "Checks and outputs of TronicCAD are aids, not an approval. This applies in particular to ERC and DRC, the simulation, the mechanical 3D check, Gerber, drill, placement and bill-of-materials data, built-in and imported parts, automatically assigned footprints, and the proposals, analyses and translations of the AI. Before ordering, check manufacturing data in an independent Gerber viewer, compare it with your manufacturer's requirements and the parts' datasheets, and test your circuit before you use it."
+        },
+        {
+          "heading": "3. Safety-critical applications",
+          "text": "TronicCAD has not been developed or tested for designing devices whose failure can endanger people, animals or property, for example in medical technology, aviation, vehicles, mains-voltage equipment or safety devices. Whoever uses TronicCAD for this is responsible for meeting the applicable standards, tests and approvals."
+        },
+        {
+          "heading": "4. Liability",
+          "text": "The rights holders and contributors are liable for damage arising from the use of TronicCAD only in cases of intent and gross negligence. This applies in particular to consequential damage such as faulty circuit boards, costs of production runs, loss of data and lost profit. Liability for fraudulently concealed defects, for injury to life, body or health, and under the German Product Liability Act remains unaffected where it is mandatory."
+        },
+        {
+          "heading": "5. Data and third-party services",
+          "text": "You are responsible for backing up your projects regularly. If you use cloud storage, AI providers or libraries of other providers, their terms and licenses apply. TronicCAD takes no responsibility for their availability, content or the handling of data sent to them."
+        },
+        {
+          "heading": "6. Applicable version",
+          "text": "These notes exist in German and English. Translations into other languages are for understanding only; in case of differences the German version prevails. If the text changes, TronicCAD asks for your confirmation again."
+        }
+      ],
+      "accept": "I have read the limitation of liability and use TronicCAD under these terms.",
+      "agree": "Confirm and continue",
+      "decline": "Decline and quit",
+      "version": "Version {{version}} of {{date}}",
+      "accepted": "Confirmed."
+    },
+    "fr-FR": {
+      "title": "Limitation de responsabilité",
+      "intro": "Veuillez lire ces informations avant d’utiliser TronicCAD. En confirmant, vous déclarez les avoir lues et utiliser TronicCAD à ces conditions. Traduction pour information ; seule la version allemande fait foi.",
+      "sections": [
+        {
+          "heading": "1. Logiciel libre sans garantie",
+          "text": "TronicCAD est un logiciel libre sous Apache License 2.0, fourni gratuitement. Il est fourni tel quel, sans garantie de propriétés particulières, d’absence d’erreurs, d’exhaustivité ou d’adéquation à un usage particulier. Les sections 7 et 8 de la licence s’appliquent."
+        },
+        {
+          "heading": "2. Vérifier soi-même les résultats",
+          "text": "Les contrôles et les sorties de TronicCAD sont des aides, pas une validation. Cela vaut en particulier pour l’ERC et le DRC, la simulation, le contrôle mécanique 3D, les données Gerber, de perçage, d’implantation et de nomenclature, les composants intégrés et importés, les empreintes attribuées automatiquement ainsi que les propositions, analyses et traductions de l’IA. Avant de commander, vérifiez les données de fabrication dans une visionneuse Gerber indépendante, comparez-les aux exigences de votre fabricant et aux fiches techniques, et testez votre circuit avant de l’utiliser."
+        },
+        {
+          "heading": "3. Applications critiques pour la sécurité",
+          "text": "TronicCAD n’a pas été développé ni testé pour concevoir des appareils dont la défaillance peut mettre en danger des personnes, des animaux ou des biens, par exemple en technique médicale, aéronautique, automobile, sur des installations sous tension secteur ou des dispositifs de sécurité. Qui utilise TronicCAD à cette fin est responsable du respect des normes, essais et homologations applicables."
+        },
+        {
+          "heading": "4. Responsabilité",
+          "text": "Les titulaires des droits et les contributeurs ne sont responsables des dommages résultant de l’utilisation de TronicCAD qu’en cas de faute intentionnelle ou de négligence grave. Cela vaut en particulier pour les dommages indirects tels que des circuits défectueux, les coûts de production, les pertes de données et le manque à gagner. La responsabilité pour des vices dissimulés frauduleusement, pour l’atteinte à la vie, au corps ou à la santé et selon la loi allemande sur la responsabilité du fait des produits reste inchangée dans la mesure où elle est impérative."
+        },
+        {
+          "heading": "5. Données et services de tiers",
+          "text": "Il vous appartient de sauvegarder régulièrement vos projets. Si vous utilisez un stockage en nuage, des fournisseurs d’IA ou des bibliothèques d’autres fournisseurs, leurs conditions et licences s’appliquent. TronicCAD n’assume aucune responsabilité pour leur disponibilité, leur contenu ou le traitement des données qui leur sont envoyées."
+        },
+        {
+          "heading": "6. Version applicable",
+          "text": "Ces informations existent en allemand et en anglais. Les traductions dans d’autres langues servent uniquement à la compréhension ; en cas de divergence, la version allemande fait foi. Si le texte change, TronicCAD redemande votre confirmation."
+        }
+      ],
+      "accept": "J’ai lu la limitation de responsabilité et j’utilise TronicCAD à ces conditions.",
+      "agree": "Confirmer et continuer",
+      "decline": "Refuser et quitter",
+      "version": "Version {{version}} du {{date}}",
+      "accepted": "Confirmé."
+    },
+    "zh-CN": {
+      "title": "责任限制",
+      "intro": "使用 TronicCAD 之前，请阅读以下说明。确认即表示您已阅读这些说明，并在这些条件下使用 TronicCAD。本译文仅供理解，以德文版本为准。",
+      "sections": [
+        {
+          "heading": "1. 无担保的自由软件",
+          "text": "TronicCAD 是采用 Apache License 2.0 的自由软件，免费提供。软件按原样提供，不保证具有特定性能，也不保证无错误、完整或适合特定用途。适用许可证第 7 条和第 8 条。"
+        },
+        {
+          "heading": "2. 请自行检查结果",
+          "text": "TronicCAD 的检查和输出只是辅助工具，并非放行批准。这尤其适用于 ERC 和 DRC、仿真、3D 机械检查、Gerber、钻孔、贴装和物料清单数据、内置和导入的元件、自动分配的封装，以及 AI 的建议、分析和翻译。下单前，请在独立的 Gerber 查看器中检查制造数据，与制造商的要求和元件数据手册核对，并在使用前测试您的电路。"
+        },
+        {
+          "heading": "3. 安全关键应用",
+          "text": "TronicCAD 并非为设计其故障可能危及人身、动物或财产的设备而开发或测试，例如医疗技术、航空、车辆、市电设备或安全装置。将 TronicCAD 用于此类用途者，须自行负责遵守适用的标准、测试和认证。"
+        },
+        {
+          "heading": "4. 责任",
+          "text": "对于因使用 TronicCAD 而造成的损害，权利人和贡献者仅在故意和重大过失的情况下承担责任。这尤其适用于间接损害，例如有缺陷的电路板、生产费用、数据丢失和利润损失。对于恶意隐瞒的缺陷、对生命、身体或健康的损害以及依据德国《产品责任法》的强制性责任，不受影响。"
+        },
+        {
+          "heading": "5. 数据和第三方服务",
+          "text": "您须自行负责定期备份项目。如使用其他提供商的云存储、AI 服务或元件库，适用其条款和许可证。对于其可用性、内容以及发送给它们的数据的处理，TronicCAD 不承担责任。"
+        },
+        {
+          "heading": "6. 有效版本",
+          "text": "本说明有德文和英文版本。其他语言的译文仅供理解；如有差异，以德文版本为准。文本变更时，TronicCAD 会再次请求您确认。"
+        }
+      ],
+      "accept": "我已阅读责任限制，并在这些条件下使用 TronicCAD。",
+      "agree": "确认并继续",
+      "decline": "拒绝并退出",
+      "version": "第 {{version}} 版，{{date}}",
+      "accepted": "已确认。"
+    }
+  }
+}

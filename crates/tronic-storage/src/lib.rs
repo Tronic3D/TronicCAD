@@ -14,7 +14,7 @@ pub mod webdav;
 
 pub use cloud::CloudProvider;
 pub use folder::FolderProvider;
-pub use http::{agent as http_agent, checked_base};
+pub use http::{agent as http_agent, checked_base, get_following, redirect_target};
 pub use provider::{check_key, StorageError, StorageProvider};
 pub use s3::S3Provider;
 pub use sync::{Commit, LinkState, Outcome, Repo};

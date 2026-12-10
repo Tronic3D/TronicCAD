@@ -4,16 +4,22 @@
 //! * [`store`] reads and writes files atomically.
 //! * [`session`] is an open project, including detection of external changes.
 
+pub mod archive;
 pub mod areas;
 pub mod autosave;
 pub mod compare;
 pub mod format;
+pub mod library_folder;
+pub mod location;
 pub mod session;
+pub mod snippet;
 pub mod store;
+pub mod tar;
+pub mod zip;
 
 pub use autosave::{AutosaveStore, DiskState, RecoveryEntry};
 pub use format::{EXTENSION, FORMAT_VERSION};
-pub use session::{ProjectSession, SaveMode};
+pub use session::{PartEdit, PartEditError, ProjectSession, SaveMode};
 
 use std::path::PathBuf;
 use thiserror::Error;
@@ -46,4 +52,8 @@ pub enum ProjectError {
     Conflict { path: PathBuf },
     #[error("{path} has inconsistent content: {detail}")]
     InvalidContent { path: PathBuf, detail: String },
+    #[error("{path} is not a valid project archive: {detail}")]
+    InvalidArchive { path: PathBuf, detail: String },
+    #[error("{name:?} cannot be used as a file or folder name")]
+    InvalidFileName { name: String },
 }

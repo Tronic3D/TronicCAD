@@ -1,6 +1,6 @@
 # Support
 
-Stand 09.11.2026. TronicCAD ist freie Software, ein Anspruch auf Support besteht nicht. Für die Beta gilt die Adresse tronic3d@tronic3d.de. Dieses Dokument legt fest, wie Support ablaufen soll.
+Stand 09.11.2026. TronicCAD ist freie Software, ein Anspruch auf Support besteht nicht. Anlaufstelle für die Beta ist die Webseite https://troniccad.de. Dieses Dokument legt fest, wie Support ablaufen soll.
 
 ## Was vorhanden ist
 

@@ -61,12 +61,20 @@ const source = readdirSync(built).find((name) => name.endsWith(windows ? "-setup
 if (!source) stop(`no package in ${built}`);
 const name = `TronicCAD-${slug}-${windows ? "windows-x64-setup.exe" : "linux-amd64.deb"}`;
 copyFileSync(join(built, source), join(out, name));
+// The same installer updates an earlier beta in place (apps/desktop/e2e/beta_upgrade.mjs).
+// Under its own name, testers who already have a beta see which file is meant for them.
+const update = windows ? `TronicCAD-${slug}-windows-x64-update-setup.exe` : undefined;
+if (update) copyFileSync(join(out, name), join(out, update));
 
 const guide = join(repo, "docs/BETA_TESTERS.md");
 if (existsSync(guide)) copyFileSync(guide, join(out, "ANLEITUNG-README.md"));
 copyFileSync(join(repo, "sbom.cdx.json"), join(out, "sbom.cdx.json"));
 
 const hash = createHash("sha256").update(readFileSync(join(out, name))).digest("hex");
-writeFileSync(join(out, `SHA256SUMS-${windows ? "windows" : "linux"}.txt`), `${hash}  ${name}\n`);
-writeFileSync(join(out, `build-${windows ? "windows" : "linux"}.json`), `${JSON.stringify({ label, commit, file: name, sha256: hash }, null, 2)}\n`);
-console.log(`\n${out}\n${name}\nsha256 ${hash}\ncommit ${commit}\nunsigned: nothing was published`);
+const sums = [name, ...(update ? [update] : [])].map((file) => `${hash}  ${file}\n`).join("");
+writeFileSync(join(out, `SHA256SUMS-${windows ? "windows" : "linux"}.txt`), sums);
+writeFileSync(
+  join(out, `build-${windows ? "windows" : "linux"}.json`),
+  `${JSON.stringify({ label, commit, file: name, ...(update ? { update } : {}), sha256: hash }, null, 2)}\n`,
+);
+console.log(`\n${out}\n${name}${update ? `\n${update} (same bytes)` : ""}\nsha256 ${hash}\ncommit ${commit}\nunsigned: nothing was published`);

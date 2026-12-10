@@ -1,6 +1,6 @@
 {
   "name": "troniccad-desktop-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "tauri": "tauri",
-    "e2e": "node e2e/smoke.mjs && node e2e/schematic.mjs && node e2e/recovery.mjs && node e2e/pcb.mjs && node e2e/router.mjs && node e2e/sim3d.mjs && node e2e/ai.mjs && node e2e/cloud.mjs && node e2e/team.mjs && node e2e/update.mjs && node e2e/extensions.mjs && node e2e/installer.mjs"
+    "e2e": "node e2e/smoke.mjs && node e2e/schematic.mjs && node e2e/recovery.mjs && node e2e/ui.mjs && node e2e/pcb.mjs && node e2e/parts.mjs && node e2e/designer.mjs && node e2e/kicad.mjs && node e2e/router.mjs && node e2e/sim3d.mjs && node e2e/ai.mjs && node e2e/cloud.mjs && node e2e/team.mjs && node e2e/update.mjs && node e2e/extensions.mjs && node e2e/installer.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.4",

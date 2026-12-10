@@ -1,0 +1,22 @@
+[package]
+name = "tronic-profiles"
+description = "TronicCAD's manufacturer profiles: design rules, layer count and thickness from a manufacturer's published limits, with source and date for every value."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tronic-pcb.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+tronic-drc.workspace = true
+tronic-schematic.workspace = true
+
+[lints]
+workspace = true

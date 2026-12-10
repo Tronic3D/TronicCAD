@@ -6,6 +6,7 @@ Stand 04.11.2026, Phase 4. Code: `crates/tronic-3d`, `apps/desktop/src/view3d`. 
 
 - Plattenkörper aus dem Umriss, Oberseite und Unterseite zeigen Lötstopplack, Kupfer unter dem Lack, Pads, Vias, Bestückungsdruck und Bohrungen der jeweiligen Seite.
 - Bauteile aus einfachen Körpern oder aus einem importierten Modell, auf beiden Seiten und in allen Drehungen.
+- Gehäuse aus der Maßtabelle eines Datenblatts mit Fase, Gull-Wing-Beinchen, Kugeln und Pin-1-Markierung ([package-dimensions.md](package-dimensions.md)). Der STEP-Export schreibt sie als Körper mit ebenen Flächen.
 - Drehen, Verschieben und Zoomen mit Maus und Tastatur. Ansichten oben, unten, vorne, Seite, isometrisch, Einpassen. Perspektive und Parallelprojektion, Bauteile ausblendbar.
 - Kollidierende Bauteile sind rot, das gewählte Bauteil ist weiß.
 
@@ -13,7 +14,20 @@ Die Ansicht ist nicht fotorealistisch: keine Schatten, keine Spiegelungen, keine
 
 ## Bauteilkörper
 
-Die eingebauten Footprints haben Körper mit typischen Maßen, keine Herstellerkonturen. Bedrahtete Bauteile haben Anschlüsse, die 3 mm unter die Montagefläche reichen (1,6 mm Platte und 1,4 mm gekürzter Draht). Bei anderer Plattendicke ändert sich dieser Wert nicht.
+Die eingebauten Footprints haben Körper mit typischen Maßen, keine Herstellerkonturen. KiCad-Footprints bekommen Körper nach Bibliothek und Name: Chip-Bauteile mit Metallkappen, Gehäuse wie SO, QFP, QFN, DIP, SOT und TO mit typischer Höhe, Drähte durch durchkontaktierte Bohrungen, Stiftleisten mit Stiften. Eine Höhe im Namen („_H7mm“) hat Vorrang, sonst gilt ein grauer Quader von 1 mm über der Fertigungskontur.
+
+Bedrahtete Widerstände gibt es in zwei Bauformen mit liegendem, rundem Körper und Farbringen nach IEC 60062:
+
+| Footprint | Art | Körper | Draht | Raster | Ringe |
+|---|---|---|---|---|---|
+| `axial:r_carbon_0.5w_p12.70` | Kohleschicht 0,5 W, beige | Ø 3,2 × 9 mm | Ø 0,6 mm | 12,70 mm | 4 (2 Ziffern) |
+| `axial:r_metal_0207_p10.16` | Metallschicht 0207, blau | Ø 2,5 × 6,3 mm | Ø 0,6 mm | 10,16 mm | 5 (3 Ziffern) |
+
+Die Maße des Kohleschichtwiderstands stammen von der Händlerseite eines 2,2-MΩ-Teils (SR Passives CF1/2W, luedeke-elektronic.de), die der Metallschicht-Bauform sind übliche Höchstmaße der Größe 0207, nicht gegen ein Datenblatt geprüft. Bedrahtete Widerstände werden beim Platzieren als Metallschicht angelegt.
+
+Die Ringe berechnet die Szene bei jedem Aufbau aus dem Feld „Wert“ in den Eigenschaften des Schaltplans, auch wenn die Leiterplatte noch nicht aktualisiert wurde („10k“, „4k7“, „2,2M“, „0R22“, „470 Ω“, optional mit Toleranz wie „10k 1%“). Ohne Toleranz gelten 5 % bei 4 Ringen und 1 % bei 5 Ringen. Werte, die die Ringe nicht darstellen können (zu viele Stellen, unbekannte Toleranz, sehr kleine Werte wie 0R01), lassen den Körper ohne Ringe. Die Liste „Bauteile“ zeigt den Farbcode des gewählten Widerstands auch als Text. Das gewählte Bauteil bekommt einen hellen Umriss um seinen sichtbaren Teil und behält seine Farben; Bauteile mit Kollision sind rot gefüllt. Der STEP-Export schreibt liegende Körper als Quader und ohne Ringe.
+
+Hat die Leiterplatte noch keinen Umriss, zeigt die Ansicht eine vorläufige Platte 3 mm um die Bauteile, mit Hinweis. Bedrahtete Bauteile haben Anschlüsse, die 3 mm unter die Montagefläche reichen (1,6 mm Platte und 1,4 mm gekürzter Draht). Bei anderer Plattendicke ändert sich dieser Wert nicht.
 
 ## Modellimport
 
@@ -22,7 +36,7 @@ Die eingebauten Footprints haben Körper mit typischen Maßen, keine Herstellerk
 | STL | Binär und Text |
 | OBJ | Flächen beliebiger Eckenzahl, alle Indexformen, ohne Materialien |
 | WRL (VRML 2) | `IndexedFaceSet`. **Transformationen und andere Geometrieknoten werden nicht ausgewertet**, Modelle aus mehreren versetzten Teilen erscheinen daher falsch |
-| STEP, STP | **Nicht unterstützt**, klare Meldung, siehe ADR 0002 |
+| STEP, STP | Lesen über `tronic-stepread` (truck, ADR 0002): ohne Farben, Einheit aus der Datei, Zeitgrenze 30 s, Warnung bei einem Modell weit außerhalb des Footprints. KiCad-Footprints aus einer Bibliotheksquelle bringen ihr Modell beim Abgleich mit; „3D-Modelle aus KiCad laden“ holt es für Bauteile nach, die schon auf der Platine liegen. Schreiben der ganzen Platine: `tronic-step`, siehe `docs/specs/next-version.md`, N6 |
 
 Ein Modell gilt für alle Bauteile mit demselben Footprint und liegt in der Projektdatei. Grenzen: 200 000 Dreiecke, Datei höchstens 256 MB. Maßstab und Höhe gibt der Benutzer an, die Lage in der Platte folgt dem Ursprung des Modells. Farben und Texturen werden nicht übernommen. Die Rechte an importierten Modellen liegen beim Benutzer, die Oberfläche weist darauf hin.
 

@@ -45,4 +45,12 @@ fn main() {
             },
         );
     }
+    println!("\n## Vorlagen\n");
+    println!("Umriss, Bohrungen und Leistenlage der Vorlagen (`crates/tronic-library/src/templates.rs`). Die Zahlen sind Maße aus den genannten Zeichnungen; übernommen wurde keine Datei. **Von einer Person gegen die Zeichnung zu prüfen**, bevor eine Platine danach gefertigt wird.\n");
+    println!("| Vorlage | Quelle der Maße | Eigene Festlegungen |");
+    println!("|---|---|---|");
+    println!("| `rpi_hat` | Raspberry Pi, „HAT board mechanical specification“ (2014/2018), `hat-board-mechanical.pdf` im Repository raspberrypi/hats: 65 × 56,5 mm, Ecken R 3 mm, Bohrungen 2,75 mm mit Lötauge 6,2 mm 3,5 mm vom Rand, GPIO-Leiste mittig auf der Lochlinie, Displayausschnitt 5 × 17 mm | Lage von Pin 1 und der geraden Pins am Rand nach der Belegung des Raspberry Pi; Kameraschlitz fehlt (keine inneren Ausschnitte) |");
+    println!("| `arduino_uno_shield` | Uno-R3-Zeichnung in mil von Wayne and Layne (`arduino_uno_drawing.svg`, für Rev3 aktualisiert): Umriss 2700 × 2100 mil, Bohrungen 125 mil; Leistenlage abgeglichen mit dem KiCad-Footprint `Module:Arduino_UNO_R3_WithMountingHoles` und der Pinbelegung des KiCad-Symbols `MCU_Module:Arduino_UNO_R3` | Pinnummern 1–32 wie das KiCad-Symbol; Abstände exakt in mil statt der auf 0,01 mm gerundeten KiCad-Werte |");
+    println!("| `pico_carrier` | Raspberry-Pi-Pico-Footprint der eigenen Bibliothek | Größe 40 × 64 mm und M3-Bohrungen 3,5 mm vom Rand sind ein Vorschlag von TronicCAD |");
+    println!("| `eurocard` | Europakarte 160 × 100 mm | M3-Bohrungen 5 mm vom Rand sind ein Vorschlag von TronicCAD; die Norm sieht keine vor |");
 }

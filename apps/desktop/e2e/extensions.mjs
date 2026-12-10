@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
 
 const results = [];
 const problems = [];
@@ -29,12 +29,12 @@ async function step(name, action) {
 
 let app;
 let exitCode = 0;
-const projectPath = join(root, "Probe.tronic");
+const projectPath = join(root, "Probe", "Probe.tronic");
 try {
   app = await launch(9350, problems);
   const { page } = app;
   await selectLanguage(page, "de-DE");
-  const openModule = (name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+  const openModule = (name) => page.locator("nav.rail").getByRole("button", { name, exact: true }).click();
   const card = () => page.getByTestId("extension-card").filter({ hasText: "Part list" });
   const outcome = (command, args) =>
     page.evaluate(
@@ -50,11 +50,12 @@ try {
     const rail = await page.getByRole("navigation").innerText();
     assert(!/Lizenz/.test(rail), `the rail still names licenses: ${rail}`);
     assert(!/Personal|Professional|Business/.test(rail), "the rail still names editions");
+    assert(!/Erweiterungen/.test(rail), "the rail still has extensions, they belong to the Tools menu");
   });
 
   await step("the application names its own license and all third-party components", async () => {
     await openModule("Hilfe");
-    await page.getByRole("button", { name: "Fremdkomponenten", exact: true }).click();
+    await page.getByRole("button", { name: "Lizenzen und Open-Source-Komponenten", exact: true }).click();
     await page.getByText("Apache-Lizenz 2.0").first().waitFor();
     const programs = await page.getByTestId("third-party-programs").innerText();
     for (const name of ["NSIS", "WebView2", "SQLite", "WebKitGTK"]) assert(programs.includes(name), `${name} is not named`);
@@ -77,12 +78,13 @@ try {
   });
 
   await step("a project is open", async () => {
-    await openModule("Projekt");
-    await answerDialogsWith(page, projectPath);
+    await openModule("Projekte");
+    await answerDialogsWith(page, projectFolder(projectPath));
     await page.getByRole("button", { name: /Neues Projekt/ }).click();
     await page.getByLabel("Projektname").fill("Probe");
     await page.getByRole("button", { name: "Auswählen …" }).click();
-    await page.getByText(projectPath).waitFor();
+    await page.getByText(projectFolder(projectPath), { exact: true }).waitFor();
+    await page.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await page.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(page, "Projekt angelegt");
     const placed = await invoke(page, "schematic_apply", { viewSheet: 1, command: { type: "place_component", sheet: 1, symbol: "device:resistor", at: { x: 50_800_000, y: 0 } } });
@@ -94,7 +96,9 @@ try {
   await step("a broken extension is listed with its reason", async () => {
     mkdirSync(join(installed, "broken"), { recursive: true });
     writeFileSync(join(installed, "broken", "extension.json"), "{ not valid");
-    await openModule("Erweiterungen");
+    // Extensions are opened from the Tools menu, no longer from the rail.
+    await page.getByRole("menubar").getByRole("menuitem", { name: "Werkzeuge", exact: true }).click();
+    await page.getByRole("menu").getByRole("menuitem", { name: "Erweiterungen", exact: true }).click();
     await page.getByTestId("extension-card").filter({ hasText: "lässt sich nicht lesen" }).waitFor();
   });
 
@@ -122,7 +126,7 @@ try {
     await step("the example runs, reads the project and writes its result beside it", async () => {
       await card().getByRole("button", { name: "Ausführen" }).click();
       await card().getByTestId("extension-result").filter({ hasText: "1 components listed" }).waitFor({ timeout: 30000 });
-      const output = join(root, "Probe-extensions", "part-list", "part-list.csv");
+      const output = join(root, "Probe", "Probe-extensions", "part-list", "part-list.csv");
       assert(existsSync(output), "the file was written");
       const text = readFileSync(output, "utf8");
       assert(text.includes("R7") && text.includes("4k7"), text);

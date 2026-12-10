@@ -15,6 +15,7 @@ fn provenance() -> Provenance {
         author: "test".to_owned(),
         license: "test".to_owned(),
         reviewed: false,
+        changes: Vec::new(),
     }
 }
 
@@ -26,6 +27,8 @@ fn chip() -> FootprintDef {
         shape: PadShape::Rect,
         drill: None,
         plated: true,
+        back: false,
+        paste: true,
     };
     FootprintDef {
         id: "chip".to_owned(),
@@ -36,6 +39,7 @@ fn chip() -> FootprintDef {
         provenance: provenance(),
         body: Vec::new(),
         model: None,
+        graphics: Vec::new(),
     }
 }
 
@@ -47,6 +51,8 @@ fn header() -> FootprintDef {
         shape,
         drill: Some(MM),
         plated: true,
+        back: false,
+        paste: true,
     };
     FootprintDef {
         id: "header".to_owned(),
@@ -60,6 +66,7 @@ fn header() -> FootprintDef {
         provenance: provenance(),
         body: Vec::new(),
         model: None,
+        graphics: Vec::new(),
     }
 }
 
@@ -74,12 +81,15 @@ fn hole() -> FootprintDef {
             shape: PadShape::Round,
             drill: Some(3_200_000),
             plated: false,
+            back: false,
+            paste: true,
         }],
         silk: Vec::new(),
         courtyard: [p(-3, -3), p(3, 3)],
         provenance: provenance(),
         body: Vec::new(),
         model: None,
+        graphics: Vec::new(),
     }
 }
 
@@ -89,6 +99,7 @@ pub fn sample_board(layers: u8) -> Board {
     let instance =
         |id, reference: &str, value: &str, footprint: &str, at, bottom, nets: &[(&str, &str)]| {
             FootprintInstance {
+                reference_at: None,
                 id,
                 reference: reference.to_owned(),
                 value: value.to_owned(),
@@ -100,6 +111,7 @@ pub fn sample_board(layers: u8) -> Board {
                     .iter()
                     .map(|(pad, net)| ((*pad).to_owned(), (*net).to_owned()))
                     .collect(),
+                locked: false,
             }
         };
     let footprints = vec![
@@ -193,7 +205,9 @@ pub fn sample_board(layers: u8) -> Board {
         tracks: Arc::new(tracks),
         vias: Arc::new(vias),
         zones: Arc::new(zones),
+        drawings: std::sync::Arc::new(Vec::new()),
         footprint_defs: definitions,
         mechanics: Mechanics::default(),
+        profile: None,
     }
 }

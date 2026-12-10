@@ -16,7 +16,7 @@ Die Vorgabe bevorzugt wgpu für Grafikberechnungen. Wie zeichnet der Schaltplan-
 
 ## Messung
 
-`apps/desktop/e2e/spike-canvas.mjs`, in der echten Anwendung, Windows 11, WebView2 156, 1920 × 1080. Gemischt aus Symbolen (8 Linien, 2 Texte) und Leitungen. Gezeichnet ohne Sichtbereichsfilter, also der ungünstigste Fall. 16,7 ms entsprechen dem 60-Hz-Takt.
+Einmaliges Messprogramm `apps/desktop/e2e/spike-canvas.mjs`, am 25.11.2026 entfernt und in der Git-Geschichte erhalten (Commit 874e2db). Gemessen in der echten Anwendung, Windows 11, WebView2 156, 1920 × 1080. Gemischt aus Symbolen (8 Linien, 2 Texte) und Leitungen. Gezeichnet ohne Sichtbereichsfilter, also der ungünstigste Fall. 16,7 ms entsprechen dem 60-Hz-Takt.
 
 | Objekte | Median | 95. Perzentil |
 |---|---|---|

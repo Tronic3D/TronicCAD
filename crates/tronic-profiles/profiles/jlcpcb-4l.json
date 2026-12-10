@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "id": "jlcpcb-4l",
+  "revision": 1,
+  "name": "JLCPCB 4L 1 oz",
+  "manufacturer": "JLCPCB",
+  "source": "https://jlcpcb.com/capabilities/pcb-capabilities",
+  "retrieved": "2026-11-20",
+  "reviewed": false,
+  "layers": 4,
+  "thickness": {
+    "mm": 1.6,
+    "quote": "Thickness for FR4 are: 0.4/0.6/0.8/1.0/1.2/1.6/2.0 mm"
+  },
+  "thicknesses": [
+    0.4,
+    0.6,
+    0.8,
+    1.0,
+    1.2,
+    1.6,
+    2.0
+  ],
+  "rules": {
+    "min_clearance": {
+      "mm": 0.09,
+      "quote": "Multilayer: 0.09 / 0.09 mm (3.5 / 3.5 mil)"
+    },
+    "min_track_width": {
+      "mm": 0.09,
+      "quote": "Multilayer: 0.09 / 0.09 mm (3.5 / 3.5 mil)"
+    },
+    "min_drill": {
+      "mm": 0.15,
+      "quote": "Multilayer: 0.15 – 6.3 mm"
+    },
+    "max_drill": {
+      "mm": 6.3,
+      "quote": "Holes with diameter ≥ 6.3 mm are CNC routed"
+    },
+    "min_annular_ring": {
+      "mm": 0.15,
+      "quote": "absolute minimum 0.15 mm"
+    },
+    "min_via_drill": {
+      "mm": 0.15,
+      "quote": "Min. Via hole size/diameter: 0.15/0.25mm"
+    },
+    "min_via_annular_ring": {
+      "mm": 0.05,
+      "quote": "Min. Via hole size/diameter: 0.15/0.25mm"
+    },
+    "min_hole_spacing": {
+      "mm": 0.45,
+      "quote": "Pad Hole-to-Hole Spacing: 0.45mm"
+    },
+    "edge_clearance": {
+      "mm": 0.2,
+      "quote": "Copper clearance from routed board edges: ≧0.2 mm"
+    }
+  }
+}

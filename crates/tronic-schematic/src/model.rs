@@ -27,6 +27,34 @@ pub enum PinKind {
     SupplyPort,
 }
 
+/// How a pin is drawn, like the graphic styles of KiCad. Purely graphical;
+/// the electrical rule check reads only the kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PinStyle {
+    #[default]
+    Line,
+    /// A small circle at the body: active low.
+    Inverted,
+    /// A triangle inside the body: clock input.
+    Clock,
+    InvertedClock,
+    /// A flag outside the body: active-low input.
+    InputLow,
+    /// A flag outside the body: active-low output.
+    OutputLow,
+    /// A triangle outside the body: falling edge clock.
+    FallingEdge,
+    /// A cross on the pin: not a logic signal.
+    NonLogic,
+}
+
+impl PinStyle {
+    pub fn is_line(&self) -> bool {
+        *self == PinStyle::Line
+    }
+}
+
 /// Direction from the connection point into the symbol body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -50,6 +78,9 @@ pub struct PinDef {
     pub hide_name: bool,
     #[serde(default)]
     pub hide_number: bool,
+    /// How the pin is drawn; written only when it is not a plain line.
+    #[serde(default, skip_serializing_if = "PinStyle::is_line")]
+    pub style: PinStyle,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,6 +141,12 @@ pub struct PartInfo {
     pub datasheet: Option<String>,
     #[serde(default)]
     pub limits: Vec<Limit>,
+    /// Words for the search besides name and description.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub keywords: String,
+    /// Patterns of the footprints that fit, with `*` and `?`, such as `SOIC-*`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub footprint_filters: Vec<String>,
 }
 
 /// Where a symbol comes from and under which terms (IP_COMPLIANCE.md).
@@ -120,6 +157,10 @@ pub struct Provenance {
     pub license: String,
     /// True once the pins were checked against the datasheet by a person.
     pub reviewed: bool,
+    /// What differs from the original it was converted from, such as a KiCad
+    /// library part: keys the interface translates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +194,24 @@ pub struct Component {
     /// Overrides the footprint of the symbol. None uses the symbol's own.
     #[serde(default)]
     pub footprint: Option<String>,
+    /// Link to the datasheet of this part: a web address or a file on this
+    /// computer. None uses the symbol's own, if it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub datasheet: Option<String>,
+    /// Manufacturer of this part, for ordering. None uses the symbol's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manufacturer: Option<String>,
+    /// Manufacturer's part number, for ordering and price queries. None uses
+    /// the symbol's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part_number: Option<String>,
+    /// Where the reference starts when the user moved it, from `at`. None
+    /// puts it beside the symbol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_at: Option<Point>,
+    /// Where the value starts when the user moved it, from `at`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value_at: Option<Point>,
 }
 
 /// An orthogonal wire or bus segment.
@@ -233,6 +292,9 @@ pub struct Sheet {
     pub no_connects: Vec<Marker>,
     pub junctions: Vec<Marker>,
     pub instances: Vec<SheetInstance>,
+    /// A paper format of its own, other than the schematic's frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<crate::frame::PaperFormat>,
 }
 
 /// A complete schematic. Sheets and symbols are shared between undo states.
@@ -241,11 +303,15 @@ pub struct Schematic {
     pub next_id: ElementId,
     pub sheets: Vec<Arc<Sheet>>,
     pub symbols: BTreeMap<String, Arc<SymbolDef>>,
+    /// Drawing frame and title block of all sheets, if the user set one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<crate::frame::DrawingFrame>,
 }
 
 impl Default for Schematic {
     fn default() -> Self {
         Self {
+            frame: None,
             next_id: 2,
             sheets: vec![Arc::new(Sheet {
                 id: 1,
@@ -363,12 +429,66 @@ impl Schematic {
 }
 
 /// Rules every symbol must satisfy, also for imported libraries.
+/// Longest keyword text of a symbol, in characters.
+pub const MAX_KEYWORDS: usize = 200;
+/// Most footprint filters of a symbol.
+pub const MAX_FILTERS: usize = 16;
+/// Longest footprint filter, in characters.
+pub const MAX_FILTER_LENGTH: usize = 64;
+
+/// A footprint filter: not empty, short, one word without control characters.
+pub fn usable_filter(filter: &str) -> bool {
+    let length = filter.chars().count();
+    length > 0
+        && length <= MAX_FILTER_LENGTH
+        && !filter.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+/// Whether a footprint name matches a filter: `*` stands for any run of
+/// characters, `?` for one character or none, like in KiCad. Case is ignored.
+pub fn filter_matches(filter: &str, name: &str) -> bool {
+    let pattern: Vec<char> = filter.to_lowercase().chars().collect();
+    let text: Vec<char> = name.to_lowercase().chars().collect();
+    // matched[j]: the pattern so far matches the first j characters.
+    let mut matched = vec![false; text.len() + 1];
+    matched[0] = true;
+    for c in pattern {
+        let mut next = vec![false; text.len() + 1];
+        for j in 0..=text.len() {
+            next[j] = match c {
+                '*' => matched[j] || (j > 0 && next[j - 1]),
+                '?' => matched[j] || (j > 0 && matched[j - 1]),
+                _ => j > 0 && matched[j - 1] && text[j - 1] == c,
+            };
+        }
+        matched = next;
+    }
+    matched[text.len()]
+}
+
 pub fn validate_symbol(symbol: &SymbolDef) -> Result<(), String> {
     if symbol.id.trim().is_empty() || symbol.name.trim().is_empty() {
         return Err("symbol without id or name".to_owned());
     }
     if symbol.pins.is_empty() {
         return Err(format!("symbol {} has no pins", symbol.id));
+    }
+    if symbol.part.keywords.chars().count() > MAX_KEYWORDS
+        || symbol.part.keywords.chars().any(char::is_control)
+    {
+        return Err(format!("symbol {} has unusable keywords", symbol.id));
+    }
+    if symbol.part.footprint_filters.len() > MAX_FILTERS
+        || symbol
+            .part
+            .footprint_filters
+            .iter()
+            .any(|filter| !usable_filter(filter))
+    {
+        return Err(format!(
+            "symbol {} has an unusable footprint filter",
+            symbol.id
+        ));
     }
     let mut numbers = HashSet::new();
     for pin in &symbol.pins {

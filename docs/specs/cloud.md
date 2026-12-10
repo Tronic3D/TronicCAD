@@ -4,6 +4,10 @@ Stand 04.11.2026, Phase 6. Code: `crates/tronic-storage`, `services/cloud`, `app
 
 Lokales Arbeiten braucht nichts davon. Ohne eingerichteten Speicher baut die Anwendung keine Verbindung auf.
 
+## Wo Ziele eingerichtet werden
+
+Ordner, WebDAV und S3 werden unter **Einstellungen > Cloud-Speicher** angelegt und entfernt, dort steht auch der Gerätename. Eine TronicCAD-Cloud wird unter **Einstellungen > Team** angemeldet. Das Modul Cloud verknüpft das geöffnete Projekt mit einem Ziel, synchronisiert und zeigt Versionen ([settings.md](settings.md)).
+
 ## Speicher
 
 `StorageProvider` kennt nur Ablegen, Lesen und Auflisten von Objekten. Löschen gibt es in dieser Schnittstelle absichtlich nicht.
@@ -38,6 +42,7 @@ Der aktuelle Stand sind die Einträge, auf denen kein anderer aufbaut. Sperren o
 Weitere Regeln:
 
 - Übertragen wird nur die gespeicherte Datei. Bei ungespeicherten Änderungen läuft die automatische Synchronisierung nicht, die manuelle verlangt erst das Speichern.
+- Innerhalb einer Anwendung läuft immer nur ein Vorgang an den Verknüpfungen eines Projekts: Synchronisieren, Konflikt lösen, Versionen lesen, Verbinden, Trennen. Ein weiterer wartet, bis der erste seinen Stand abgelegt hat. Sonst könnte der automatische Lauf nach dem Speichern den Stand eines gleichzeitigen manuellen Laufs überschreiben, und das Projekt hielte beim nächsten Mal die eigene Datei für geändert.
 - Ein Blob wird nach dem Hochladen zurückgelesen und geprüft, bevor ein Eintrag ihn nennt.
 - Geladene Daten werden gegen ihre Prüfsumme und als Projektdatei geprüft, bevor sie die lokale Datei ersetzen. Das Ersetzen ist atomar.
 - Ein Eintrag, dessen Inhalt nicht zu seinem Namen passt, zählt nicht. Abbrüche hinterlassen also nur ungenutzte Objekte.

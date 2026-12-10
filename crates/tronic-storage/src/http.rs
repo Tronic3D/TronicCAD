@@ -62,6 +62,74 @@ pub fn agent(local: bool) -> ureq::Agent {
         .into()
 }
 
+/// Redirects followed by [`get_following`] at most.
+const MAX_REDIRECTS: usize = 5;
+
+/// Where a redirect from `current` to `location` may lead: only to https, and
+/// only to the host of the first address or one of `trusted` (the host itself
+/// or a subdomain of it). Anything else is refused, never followed.
+pub fn redirect_target(
+    current: &Url,
+    first_host: &str,
+    location: &str,
+    trusted: &[&str],
+) -> Result<Url, StorageError> {
+    let next = current
+        .join(location)
+        .map_err(|_| StorageError::BadResponse)?;
+    if next.scheme() != "https" || !next.username().is_empty() || next.password().is_some() {
+        return Err(StorageError::InsecureUrl);
+    }
+    let host = next.host_str().unwrap_or_default().to_ascii_lowercase();
+    let allowed = host == first_host.to_ascii_lowercase()
+        || trusted.iter().any(|domain| {
+            let domain = domain.to_ascii_lowercase();
+            host == domain || host.ends_with(&format!(".{domain}"))
+        });
+    if allowed {
+        Ok(next)
+    } else {
+        Err(StorageError::Server {
+            status: 302,
+            message: format!("redirect to {host} refused"),
+        })
+    }
+}
+
+/// A GET that follows redirects within [`redirect_target`], for public files
+/// that are verified after the download (signed update manifests and their
+/// hashes). GitHub release files answer with such a redirect. No credentials
+/// are ever sent.
+pub fn get_following(
+    url: &str,
+    trusted: &[&str],
+) -> Result<ureq::http::Response<ureq::Body>, StorageError> {
+    let (_, local) = checked_base(url)?;
+    let mut current = Url::parse(url.trim()).map_err(|_| StorageError::InvalidUrl)?;
+    let first_host = current.host_str().unwrap_or_default().to_owned();
+    let agent = agent(local);
+    for _ in 0..=MAX_REDIRECTS {
+        let response = agent
+            .get(current.as_str())
+            .call()
+            .map_err(|error| unreachable(&error))?;
+        if !response.status().is_redirection() {
+            return Ok(response);
+        }
+        let location = response
+            .headers()
+            .get("location")
+            .and_then(|value| value.to_str().ok())
+            .ok_or(StorageError::BadResponse)?
+            .to_owned();
+        current = redirect_target(&current, &first_host, &location, trusted)?;
+    }
+    Err(StorageError::Server {
+        status: 310,
+        message: "too many redirects".to_owned(),
+    })
+}
+
 pub(crate) fn unreachable(error: &ureq::Error) -> StorageError {
     StorageError::Unreachable(error.to_string())
 }
@@ -130,5 +198,61 @@ mod tests {
             checked_base("http://localhost:1/x/").map(|b| b.0),
             Ok("http://localhost:1/x".to_owned())
         );
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn redirects_only_to_https_on_trusted_hosts() {
+        let start = Url::parse(
+            "https://github.com/Tronic3D/TronicCAD/releases/latest/download/stable.json",
+        )
+        .unwrap();
+        let trusted = ["githubusercontent.com"];
+        let next = redirect_target(
+            &start,
+            "github.com",
+            "https://release-assets.githubusercontent.com/a?b=1",
+            &trusted,
+        )
+        .unwrap();
+        assert_eq!(
+            next.host_str(),
+            Some("release-assets.githubusercontent.com")
+        );
+        // Relative to the current address, on the same host.
+        let same = redirect_target(
+            &start,
+            "github.com",
+            "/Tronic3D/TronicCAD/releases/download/v0.2.0/stable.json",
+            &trusted,
+        )
+        .unwrap();
+        assert_eq!(same.host_str(), Some("github.com"));
+        assert_eq!(
+            redirect_target(
+                &start,
+                "github.com",
+                "http://release-assets.githubusercontent.com/a",
+                &trusted
+            ),
+            Err(StorageError::InsecureUrl)
+        );
+        assert!(
+            redirect_target(&start, "github.com", "https://evil.example.com/a", &trusted).is_err()
+        );
+        assert!(redirect_target(
+            &start,
+            "github.com",
+            "https://githubusercontent.com.evil.com/a",
+            &trusted
+        )
+        .is_err());
+        assert!(redirect_target(
+            &start,
+            "github.com",
+            "https://user:pw@github.com/a",
+            &trusted
+        )
+        .is_err());
     }
 }

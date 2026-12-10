@@ -1,0 +1,19 @@
+[package]
+name = "tronic-gerber"
+description = "TronicCAD's reader for Gerber X2 and Excellon files, and the comparison of the files with the board."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tronic-schematic.workspace = true
+tronic-pcb.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tronic-fab.workspace = true
+
+[lints]
+workspace = true

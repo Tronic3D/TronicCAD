@@ -1,7 +1,6 @@
 //! Manufacturing data: Gerber RS-274X with X2 attributes, Excellon drill files,
 //! bill of materials and pick-and-place list. Specification: `docs/specs/pcb.md`.
 
-mod font;
 mod gerber;
 mod sample;
 
@@ -11,11 +10,13 @@ use std::fmt::Write;
 use tronic_pcb::*;
 use tronic_schematic::{Point, Rotation};
 
-use font::text_strokes;
 use gerber::{Gerber, Polarity};
 pub use sample::sample_board;
+use tronic_pcb::copper::mirror_axis;
+use tronic_pcb::font::text_strokes;
 
-const SILK_WIDTH: i64 = 150_000;
+/// Line width of the silkscreen, in nanometres.
+pub const SILK_WIDTH: i64 = 150_000;
 const OUTLINE_WIDTH: i64 = 100_000;
 const TEXT_HEIGHT: i64 = 1_000_000;
 
@@ -68,6 +69,13 @@ fn copper_layer(board: &Board, layer: u8, pads: &[ResolvedPad], fills: &[ZoneFil
     for track in board.tracks.iter().filter(|t| t.layer == layer) {
         out.stroke(track.a, track.b, track.width);
     }
+    // Text and graphics in copper, on the outer layers only.
+    if layer == 0 {
+        draw_layer(&mut out, board, DrawLayer::CopperTop, false);
+    }
+    if layer == board.bottom_layer() && board.copper_layers >= 2 {
+        draw_layer(&mut out, board, DrawLayer::CopperBottom, true);
+    }
     for via in board.vias.iter() {
         out.flash(
             via.at,
@@ -92,6 +100,78 @@ fn area_key(contour: &[Point]) -> i128 {
     doubled.abs()
 }
 
+/// Draws the drawings of one layer. Text on the bottom side is mirrored so
+/// that it reads correctly from below.
+fn draw_layer(out: &mut Gerber, board: &Board, layer: DrawLayer, mirrored: bool) {
+    draw_drawings(
+        out,
+        board.drawings.iter().filter(|d| d.layer == layer),
+        mirrored,
+    );
+}
+
+fn draw_drawings<'a>(
+    out: &mut Gerber,
+    drawings: impl Iterator<Item = &'a Drawing>,
+    mirrored: bool,
+) {
+    for drawing in drawings {
+        match &drawing.shape {
+            DrawShape::Line { points } => {
+                for pair in points.windows(2) {
+                    out.stroke(pair[0], pair[1], drawing.width);
+                }
+            }
+            DrawShape::Text { at, text, height } => {
+                for (a, b) in text_strokes(text, *at, *height, mirrored) {
+                    out.stroke(a, b, drawing.width);
+                }
+            }
+            DrawShape::Graphic { shapes } => {
+                // Like text, a graphic on the bottom is mirrored about its own middle.
+                let axis = mirror_axis(shapes);
+                for shape in shapes {
+                    if mirrored {
+                        let flipped: Vec<Vec<Point>> = shape
+                            .iter()
+                            .map(|contour| {
+                                contour
+                                    .iter()
+                                    .map(|p| Point::new(2 * axis - p.x, p.y))
+                                    .collect()
+                            })
+                            .collect();
+                        out.region_with_holes(&flipped);
+                    } else {
+                        out.region_with_holes(shape);
+                    }
+                }
+            }
+            shape => {
+                let Some(area) = shape.area() else { continue };
+                if drawing.filled {
+                    out.region_with_holes(&[area]);
+                } else {
+                    let n = area.len();
+                    for i in 0..n {
+                        out.stroke(area[i], area[(i + 1) % n], drawing.width);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Mechanical notes and documentation, one file each when there is anything on them.
+fn drawing_file(board: &Board, layer: DrawLayer, function: &str) -> Option<String> {
+    if !board.drawings.iter().any(|d| d.layer == layer) {
+        return None;
+    }
+    let mut out = Gerber::new(function, Polarity::Positive);
+    draw_layer(&mut out, board, layer, false);
+    Some(out.finish())
+}
+
 fn mask_layer(board: &Board, bottom: bool, pads: &[ResolvedPad]) -> String {
     let side = if bottom { "Bot" } else { "Top" };
     // Negative: what is drawn here stays free of solder mask.
@@ -104,18 +184,44 @@ fn mask_layer(board: &Board, bottom: bool, pads: &[ResolvedPad]) -> String {
             out.flash(pad.at, pad.shape, size);
         }
     }
+    let layer = if bottom {
+        DrawLayer::MaskBottom
+    } else {
+        DrawLayer::MaskTop
+    };
+    draw_layer(&mut out, board, layer, bottom);
+    // Copper drawings with an open mask are bare: the mask opens over exactly their shape.
+    let copper = if bottom {
+        DrawLayer::CopperBottom
+    } else {
+        DrawLayer::CopperTop
+    };
+    draw_drawings(
+        &mut out,
+        board
+            .drawings
+            .iter()
+            .filter(|d| d.layer == copper && d.mask_open),
+        bottom,
+    );
     out.finish()
 }
 
-fn paste_layer(bottom: bool, pads: &[ResolvedPad]) -> String {
+fn paste_layer(board: &Board, bottom: bool, pads: &[ResolvedPad]) -> String {
     let side = if bottom { "Bot" } else { "Top" };
     let mut out = Gerber::new(&format!("Paste,{side}"), Polarity::Positive);
     for pad in pads
         .iter()
-        .filter(|p| p.drill.is_none() && p.bottom == bottom)
+        .filter(|p| p.drill.is_none() && p.paste && p.bottom == bottom)
     {
         out.flash(pad.at, pad.shape, pad.size);
     }
+    let layer = if bottom {
+        DrawLayer::PasteBottom
+    } else {
+        DrawLayer::PasteTop
+    };
+    draw_layer(&mut out, board, layer, bottom);
     out.finish()
 }
 
@@ -134,12 +240,22 @@ fn silk_layer(board: &Board, bottom: bool) -> String {
         let Some((min, max)) = board.courtyard(instance) else {
             continue;
         };
-        // The reference sits above the part, centred; mirrored on the bottom side.
-        let anchor = Point::new((min.x + max.x) / 2, min.y - 300_000);
+        // The reference sits above the part, centred, or where the user moved
+        // it; mirrored on the bottom side.
+        let anchor = match instance.reference_at {
+            Some(offset) => Point::new(instance.at.x + offset.x, instance.at.y + offset.y),
+            None => Point::new((min.x + max.x) / 2, min.y - 300_000),
+        };
         for (a, b) in text_strokes(&instance.reference, anchor, TEXT_HEIGHT, bottom) {
             out.stroke(a, b, SILK_WIDTH);
         }
     }
+    let layer = if bottom {
+        DrawLayer::SilkBottom
+    } else {
+        DrawLayer::SilkTop
+    };
+    draw_layer(&mut out, board, layer, bottom);
     out.finish()
 }
 
@@ -253,10 +369,10 @@ fn pick_and_place(board: &Board) -> String {
 }
 
 /// All manufacturing files of a board.
-pub fn generate(board: &Board, project: &str) -> Vec<FabFile> {
-    let pads = board.resolved_pads();
-    let fills = fill_zones(board);
-    let base: String = project
+/// The start of every file name: the project name with only letters, digits,
+/// "-" and "_".
+pub fn file_base(project: &str) -> String {
+    project
         .chars()
         .map(|c| {
             if c.is_alphanumeric() || c == '-' || c == '_' {
@@ -265,7 +381,13 @@ pub fn generate(board: &Board, project: &str) -> Vec<FabFile> {
                 '_'
             }
         })
-        .collect();
+        .collect()
+}
+
+pub fn generate(board: &Board, project: &str) -> Vec<FabFile> {
+    let pads = board.resolved_pads();
+    let fills = fill_zones(board);
+    let base = file_base(project);
     let mut files = Vec::new();
     let mut add = |suffix: &str, content: String| {
         files.push(FabFile {
@@ -281,13 +403,23 @@ pub fn generate(board: &Board, project: &str) -> Vec<FabFile> {
     }
     add("mask-top.gbr", mask_layer(board, false, &pads));
     add("silk-top.gbr", silk_layer(board, false));
-    add("paste-top.gbr", paste_layer(false, &pads));
+    add("paste-top.gbr", paste_layer(board, false, &pads));
     if board.copper_layers > 1 {
         add("mask-bottom.gbr", mask_layer(board, true, &pads));
         add("silk-bottom.gbr", silk_layer(board, true));
-        add("paste-bottom.gbr", paste_layer(true, &pads));
+        add("paste-bottom.gbr", paste_layer(board, true, &pads));
     }
     add("outline.gbr", profile(board));
+    if let Some(content) = drawing_file(board, DrawLayer::Mechanical, "OtherDrawing,Mechanical") {
+        add("mechanical.gbr", content);
+    }
+    if let Some(content) = drawing_file(
+        board,
+        DrawLayer::Documentation,
+        "OtherDrawing,Documentation",
+    ) {
+        add("documentation.gbr", content);
+    }
 
     let mut plated: Vec<(Point, i64)> = board.vias.iter().map(|v| (v.at, v.drill)).collect();
     let mut bare = Vec::new();

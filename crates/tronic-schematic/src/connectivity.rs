@@ -265,6 +265,28 @@ impl Connectivity {
             }
             for instance in &sheet.instances {
                 for (port, definition) in instance.ports.iter().enumerate() {
+                    // A bus port such as D[0..7] joins each member signal of
+                    // this sheet with the one of the same name on the sub-sheet.
+                    if let Some(Ok((_, members))) = parse_bus_name(&definition.name) {
+                        for member in members {
+                            let node = nodes.len();
+                            nodes.push(Node {
+                                sheet: sid,
+                                element: Element::Port(instance.id, port),
+                                at: instance.at.offset(definition.at),
+                            });
+                            for scope in [sid, instance.sheet] {
+                                let group = (Some(scope), format!("label:{member}"));
+                                match name_groups.get(&group) {
+                                    Some(&other) => pending_unions.push((node, other)),
+                                    None => {
+                                        name_groups.insert(group, node);
+                                    }
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     let node = nodes.len();
                     let at = instance.at.offset(definition.at);
                     nodes.push(Node {

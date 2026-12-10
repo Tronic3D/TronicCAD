@@ -45,6 +45,8 @@ Ein Bus ist eine Gruppe verbundener Bussegmente mit einem Label wie `D[0..7]`. D
 
 Jede Änderung ist ein Befehl im Rust-Backend und atomar: Schlägt sie fehl, bleibt das Dokument unverändert. Rückgängig und Wiederholen arbeiten mit Zuständen (höchstens 200 Schritte). Metadaten des Projekts sind davon ausgenommen. Beim Verschieben, Drehen und Spiegeln bleiben Verbindungen zu nicht ausgewählten Elementen durch neue Leitungen erhalten. Benachbarte Leitungsstücke auf einer Linie werden zusammengefasst, wenn sich dadurch die Verbindungen nicht ändern.
 
+**Referenz und Wert verschieben:** Mit dem Auswahlwerkzeug lassen sich Referenz und Wert eines Bauteils einzeln mit der Maus ziehen, damit sie nichts verdecken (Raster ein Viertel des Schaltplanrasters). Befehl `MoveText { sheet, id, field: reference | value, offset }`; `offset` ist der Textanfang vom Ursprung des Bauteils aus, höchstens 100 mm (`schematic.textTooFar`), `null` setzt ihn zurück. Beim Verschieben des Bauteils wandern die Texte mit; beim Drehen oder Spiegeln kehren sie an ihren Standardplatz rechts vom Symbol zurück. In den Eigenschaften setzt **Referenz und Wert zurücksetzen** beide zurück. Gespeichert wird nur, was verschoben wurde (`reference_at`, `value_at`). Versorgungssymbole zeigen nur ihren Namen, er wird nicht verschoben.
+
 ## ERC
 
 | Code | Stufe | Anforderung aus J5 |
@@ -60,6 +62,7 @@ Jede Änderung ist ein Befehl im Rust-Backend und atomar: Schlägt sie fehl, ble
 | `conflicting_net_names` | Warnung | Falsche Verbindungen |
 | `bus_label_missing`, `bus_label_invalid`, `bus_entry_not_member` | Warnung / Fehler | Falsche Verbindungen |
 | `label_not_connected`, `wire_dangling`, `supply_port_unused` | Warnung | Falsche Verbindungen |
+| `wire_near_pin` | Warnung | Leitungsende bis 1,27 mm neben einem Pin, aber nicht darauf (anderes Raster als die Pins); nennt Bauteil und Abstand. Ersetzt für dieses Ende `wire_dangling` |
 | `hierarchical_label_without_block`, `port_not_connected` | Fehler / Warnung | Falsche Verbindungen |
 | `multiple_outputs`, `multiple_power_outputs`, `output_conflict` | Fehler | Mehrfach belegte Ausgänge |
 | `duplicate_reference` | Fehler | Doppelte Referenznummern |
@@ -69,7 +72,11 @@ Die Prüfung ist reine Berechnung ohne KI. Ein Versorgungseingang gilt nur als v
 
 ## Bibliothek
 
-Jedes Symbol trägt Pindefinitionen, Teiledaten (Footprint, 3D-Modell, Hersteller, Artikelnummer, Datenblatt, Grenzwerte, jeweils optional) und einen Herkunftsdatensatz. Ein Projekt enthält Kopien aller benutzten Symbole und bleibt so ohne Bibliothek lesbar.
+**Aufbau der Bibliotheksliste** (06.12.2026): Die mitgelieferten Bauteile stehen nach **Kennbuchstaben** gruppiert, alphabetisch: „A – Baugruppen und Module“, „C – Kondensatoren“, „R – Widerstände“ usw., Versorgungssymbole zuletzt. Die Namen folgen der Liste der Kennbuchstaben aus dem Wikipedia-Artikel „Reference designator“ (wie in der Vorlage github.com/boderu/Framework.KiCAD), ergänzt um die von TronicCAD benutzten (AE, BZ, I, SW, TH). Gruppen sind anfangs zugeklappt; aufgeklappte merkt sich das Programm. Innerhalb einer Gruppe stehen die Bauteile nach Namen sortiert. Favoriten, Zuletzt benutzt und Eigene Bibliotheken bleiben wie bisher. Die Suche öffnet alle Gruppen und findet auch den Kennbuchstaben selbst. Grundlage ist das Feld `reference_prefix` jedes Symbols (`apps/desktop/src/schematic/designators.ts`).
+
+**Keine Bauform beim Platzieren** (06.12.2026): Das Auswahlfeld „Bauform beim Platzieren“ ist entfallen. Ein Bauteil kommt mit der Bauform seines Symbols; die Bauform wird im Leiterplatteneditor gewählt (Eigenschaften, „Bauform tauschen“) oder im Schaltplan in den Eigenschaften. Der Befehl `PlaceComponent` nimmt weiterhin eine Bauform an.
+
+Jedes Symbol trägt Pindefinitionen, Teiledaten (Footprint, 3D-Modell, Hersteller, Artikelnummer, Datenblatt, Grenzwerte, jeweils optional) und einen Herkunftsdatensatz. Ein Projekt enthält Kopien aller benutzten Symbole und bleibt so ohne Bibliothek lesbar. Eigene Bauteile liegen in Bibliotheksordnern, siehe [libraries.md](libraries.md).
 
 **Footprint und 3D-Modell sind in Phase 2 leer**, sie folgen in Phase 3 und 4. Die Pinbelegung realer Typen ist **nicht gegen Datenblätter geprüft** und entsprechend markiert (`reviewed: false`).
 

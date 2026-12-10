@@ -73,6 +73,23 @@ export async function waitForInterface(page, problems) {
     const shown = await page.evaluate(() => document.body?.innerText?.slice(0, 500)).catch(() => "unreadable");
     throw new Error(`no interface at ${page.url()}: ${JSON.stringify(shown)}; console: ${problems.join("; ")}; ${error}`);
   }
+  await acceptDisclaimer(page);
+}
+
+/**
+ * Confirms the limitation of liability, which a fresh data folder asks for on
+ * start. Versions from before it was there show neither it nor the marker,
+ * and are left alone.
+ */
+export async function acceptDisclaimer(page) {
+  const shown = await page
+    .waitForSelector("[data-testid=disclaimer], .app[data-settings-loaded]", { timeout: 15000 })
+    .catch(() => null);
+  if (!shown || (await page.locator("[data-testid=disclaimer]").count()) === 0) return;
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox").check();
+  await dialog.locator("button.primary").click();
+  await page.locator("[data-testid=disclaimer]").waitFor({ state: "detached" });
 }
 
 export async function launch(port, problems) {
@@ -80,6 +97,9 @@ export async function launch(port, problems) {
     env: {
       ...process.env,
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      // Its own web view folder: an installed TronicCAD that is open uses the shared
+      // one, and a second web view with other arguments may not start on it.
+      WEBVIEW2_USER_DATA_FOLDER: process.env.WEBVIEW2_USER_DATA_FOLDER ?? join(process.env.TRONICCAD_DATA_DIR ?? tmpdir(), "webview"),
     },
     stdio: ["ignore", outputFile(port), outputFile(port)],
   });
@@ -158,4 +178,36 @@ export async function assertNoOverflow(page, label) {
   });
   assert(!overflow.page, `${label}: page overflows horizontally`);
   assert(overflow.clipped.length === 0, `${label}: clipped elements: ${overflow.clipped.join(" | ")}`);
+}
+
+/** The folder chosen for a new project: the file lies in a folder named after it. */
+export const projectFolder = (projectPath) => dirname(dirname(projectPath));
+
+/** Opens the updates through the menu: Help > Check for updates. */
+/** Opens a section of the settings, which need no project. */
+export async function openSettings(page, section) {
+  await page.getByRole("menubar").getByRole("menuitem", { name: "Werkzeuge", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "Einstellungen …" }).click();
+  await page.getByRole("navigation", { name: "Einstellungen" }).getByRole("button", { name: section, exact: true }).click();
+  await page.getByRole("heading", { name: section, exact: true }).waitFor();
+}
+
+/** The save button of the AI provider form in the settings. */
+export const saveProvider = (page) => page.locator(".settings-section").getByRole("button", { name: "Speichern", exact: true }).click();
+
+export async function openUpdates(page) {
+  await page.getByRole("menubar").getByRole("menuitem", { name: "Hilfe", exact: true }).click();
+  await page.getByRole("menu").getByRole("menuitem", { name: "Nach Updates suchen …" }).click();
+  await page.getByRole("button", { name: "Updates", exact: true }).waitFor();
+}
+
+/**
+ * Shows the project page and waits until it is there. Leaving an editor with
+ * unsaved changes saves first, and a click on another module while that runs
+ * only changes where the switch goes; a test that leaves an editor to make it
+ * load again must wait here.
+ */
+export async function openProjectPage(page) {
+  await page.locator("nav.rail").getByRole("button", { name: "Projekte", exact: true }).click();
+  await page.getByText("Projektdaten", { exact: true }).waitFor();
 }

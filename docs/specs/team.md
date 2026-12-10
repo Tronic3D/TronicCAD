@@ -59,6 +59,10 @@ Die Datenbank weist Änderungen und Löschungen per Trigger ab, und die Einträg
 
 Einträge überleben die Kontolöschung und enthalten E-Mail-Adressen. Das ist mit dem Datenschutz abzuwägen.
 
+## Anmeldung
+
+Anmelden und Registrieren beim Server geschieht unter **Einstellungen > Team**, ohne geöffnetes Projekt. Ohne Anmeldung führt das Modul Team mit einer Schaltfläche dorthin ([settings.md](settings.md)).
+
 ## Weitere Funktionen
 
 | Funktion | Umsetzung | Grenze |

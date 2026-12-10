@@ -12,10 +12,16 @@ fn two_pin() -> SymbolDef {
         name: number.to_owned(),
         kind,
         at,
-        direction: PinDirection::Down,
+        // Pin 1 on top points down into the body, pin 2 at the bottom up.
+        direction: if at.y < 0 {
+            PinDirection::Down
+        } else {
+            PinDirection::Up
+        },
         length: GRID,
         hide_name: true,
         hide_number: false,
+        style: PinStyle::Line,
     };
     SymbolDef {
         id: "t:r".to_owned(),
@@ -36,6 +42,7 @@ fn two_pin() -> SymbolDef {
             author: "test".to_owned(),
             license: "test".to_owned(),
             reviewed: false,
+            changes: Vec::new(),
         },
     }
 }
@@ -66,6 +73,7 @@ fn place(editor: &mut Editor, sheet: ElementId, x: i64, y: i64) -> ElementId {
             at: Point::grid(x, y),
             rotation: Rotation::R0,
             mirror: false,
+            footprint: None,
         })
         .unwrap()
         .created[0]
@@ -218,6 +226,7 @@ fn global_labels_and_supplies_connect_across_sheets_and_cross_reference() {
             at: Point::grid(0, -2),
             rotation: Rotation::R0,
             mirror: false,
+            footprint: None,
         })
         .unwrap();
     }
@@ -251,6 +260,7 @@ fn a_supply_and_a_global_label_of_one_name_are_one_net() {
         at: Point::grid(0, 2),
         rotation: Rotation::R0,
         mirror: false,
+        footprint: None,
     })
     .unwrap();
     assert!(connected(&e, "R1.1", "R1.2"));
@@ -501,6 +511,7 @@ fn a_failing_command_changes_nothing_and_adds_no_undo_step() {
             at: Point::default(),
             rotation: Rotation::R0,
             mirror: false,
+            footprint: None,
         }),
         Err(EditError::UnknownSymbol(_))
     ));
@@ -615,6 +626,8 @@ fn normalization_keeps_connectivity_on_random_wires() {
         let mut components = Vec::new();
         for n in 0..6u64 {
             components.push(Component {
+                reference_at: None,
+                value_at: None,
                 id: 100 + n,
                 symbol: "t:r".to_owned(),
                 reference: format!("R{}", n + 1),
@@ -623,6 +636,9 @@ fn normalization_keeps_connectivity_on_random_wires() {
                 rotation: Rotation::R0,
                 mirror: false,
                 footprint: None,
+                datasheet: None,
+                manufacturer: None,
+                part_number: None,
             });
         }
         let mut segments = Vec::new();
@@ -669,4 +685,340 @@ fn normalization_keeps_connectivity_on_random_wires() {
         };
         assert_eq!(partition(&plain), partition(editor.doc()));
     }
+}
+
+#[test]
+fn a_datasheet_link_is_kept_on_the_part_and_checked() {
+    let mut editor = editor();
+    let sheet = SHEET;
+    let id = place(&mut editor, sheet, 0, 0);
+    let component = |editor: &Editor, id: ElementId| {
+        editor
+            .doc()
+            .sheets
+            .iter()
+            .flat_map(|sheet| sheet.components.iter())
+            .find(|c| c.id == id)
+            .cloned()
+            .unwrap()
+    };
+    for link in [
+        "https://example.com/r.pdf",
+        r"C:\Daten\Widerstand.pdf",
+        "/home/a/datasheets/r.pdf",
+        r"\\server\share\r.pdf",
+    ] {
+        editor
+            .apply(EditCommand::SetDatasheet {
+                sheet,
+                id,
+                datasheet: Some(format!("  {link} ")),
+            })
+            .unwrap();
+        assert_eq!(component(&editor, id).datasheet.as_deref(), Some(link));
+    }
+    for bad in [
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "relativ/r.pdf",
+        "http://",
+        "https://a\nb",
+    ] {
+        assert!(
+            matches!(
+                editor.apply(EditCommand::SetDatasheet {
+                    sheet,
+                    id,
+                    datasheet: Some(bad.to_owned())
+                }),
+                Err(EditError::InvalidLink)
+            ),
+            "{bad:?}"
+        );
+    }
+    editor
+        .apply(EditCommand::SetDatasheet {
+            sheet,
+            id,
+            datasheet: Some("   ".to_owned()),
+        })
+        .unwrap();
+    assert_eq!(component(&editor, id).datasheet, None);
+    editor.undo().unwrap();
+    assert_eq!(
+        component(&editor, id).datasheet.as_deref(),
+        Some(r"\\server\share\r.pdf")
+    );
+}
+
+#[test]
+fn a_part_placed_in_a_package_gets_it_in_one_undo_step() {
+    let mut editor = editor();
+    let id = editor
+        .apply(EditCommand::PlaceComponent {
+            sheet: SHEET,
+            symbol: "t:r".to_owned(),
+            at: Point::grid(0, 0),
+            rotation: Rotation::R0,
+            mirror: false,
+            footprint: Some("chip:0402".to_owned()),
+        })
+        .unwrap()
+        .created[0];
+    let placed = editor.doc().sheets[0]
+        .components
+        .iter()
+        .find(|c| c.id == id)
+        .cloned()
+        .unwrap();
+    assert_eq!(placed.footprint.as_deref(), Some("chip:0402"));
+    editor.undo().unwrap();
+    assert!(editor.doc().sheets[0].components.is_empty());
+}
+
+#[test]
+fn a_bus_port_joins_the_member_signals_of_both_sheets() {
+    let mut e = editor();
+    place(&mut e, SHEET, 0, 0); // R1.2 at (0,2)
+    e.apply(EditCommand::AddBlock {
+        sheet: SHEET,
+        at: Point::grid(10, 0),
+        name: "Sub".to_owned(),
+    })
+    .unwrap();
+    let child = e.doc().sheets[0].instances[0].sheet;
+    place(&mut e, child, 0, 0); // R2.2 at (0,2) on the sub-sheet
+                                // The sub-sheet takes the bus D[0..3] through a hierarchical label.
+    e.apply(EditCommand::AddLabel {
+        sheet: child,
+        at: Point::grid(20, 20),
+        name: "D[0..3]".to_owned(),
+        kind: LabelKind::Hierarchical,
+    })
+    .unwrap();
+    e.apply(EditCommand::AddLabel {
+        sheet: child,
+        at: Point::grid(0, 2),
+        name: "D2".to_owned(),
+        kind: LabelKind::Local,
+    })
+    .unwrap();
+    assert_eq!(e.doc().sheets[0].instances[0].ports.len(), 1);
+    assert!(!connected(&e, "R1.2", "R2.2"));
+    // On the higher sheet, member D2 at R1.2.
+    e.apply(EditCommand::AddLabel {
+        sheet: SHEET,
+        at: Point::grid(0, 2),
+        name: "D2".to_owned(),
+        kind: LabelKind::Local,
+    })
+    .unwrap();
+    assert!(
+        connected(&e, "R1.2", "R2.2"),
+        "D2 reaches the sub-sheet through the bus port"
+    );
+    // Another member does not.
+    e.apply(EditCommand::AddLabel {
+        sheet: SHEET,
+        at: Point::grid(0, 2),
+        name: "X".to_owned(),
+        kind: LabelKind::Local,
+    })
+    .unwrap();
+    assert!(connected(&e, "R1.2", "R2.2"));
+}
+
+/// A label placed on a pin end points away from the part, so that it does not
+/// lie over the symbol (reported: labels on left-side pins covered the pin).
+#[test]
+fn a_label_on_a_pin_points_away_from_the_part() {
+    let mut e = editor();
+    let label_at = |e: &mut Editor, at: Point| {
+        e.apply(EditCommand::AddLabel {
+            sheet: SHEET,
+            at,
+            name: "N".to_owned(),
+            kind: LabelKind::Global,
+        })
+        .unwrap();
+        e.doc().sheets[0].labels.last().unwrap().rotation
+    };
+    // Upright: pin 1 is on top, pin 2 at the bottom.
+    place(&mut e, SHEET, 0, 0);
+    assert_eq!(label_at(&mut e, Point::grid(0, -2)), Rotation::R270, "up");
+    assert_eq!(label_at(&mut e, Point::grid(0, 2)), Rotation::R90, "down");
+    // Turned a quarter clockwise: pin 1 on the right, pin 2 on the left.
+    e.apply(EditCommand::PlaceComponent {
+        sheet: SHEET,
+        symbol: "t:r".to_owned(),
+        at: Point::grid(20, 0),
+        rotation: Rotation::R90,
+        mirror: false,
+        footprint: None,
+    })
+    .unwrap();
+    assert_eq!(label_at(&mut e, Point::grid(22, 0)), Rotation::R0, "right");
+    assert_eq!(label_at(&mut e, Point::grid(18, 0)), Rotation::R180, "left");
+    // At the open end of a wire it continues the wire.
+    wires(&mut e, SHEET, &[(40, 0), (44, 0)]);
+    assert_eq!(
+        label_at(&mut e, Point::grid(40, 0)),
+        Rotation::R180,
+        "wire end"
+    );
+    // Elsewhere it keeps the usual direction.
+    assert_eq!(label_at(&mut e, Point::grid(60, 10)), Rotation::R0, "free");
+}
+
+#[test]
+fn reference_and_value_can_be_moved_and_go_back_when_the_part_turns() {
+    let mut e = editor();
+    let r1 = place(&mut e, SHEET, 0, 0);
+    let component = |e: &Editor| {
+        e.doc().sheets[0]
+            .components
+            .iter()
+            .find(|c| c.id == r1)
+            .unwrap()
+            .clone()
+    };
+    let json = serde_json::to_string(&component(&e)).unwrap();
+    assert!(
+        !json.contains("reference_at") && !json.contains("value_at"),
+        "{json}"
+    );
+
+    e.apply(EditCommand::MoveText {
+        sheet: SHEET,
+        id: r1,
+        field: TextField::Reference,
+        offset: Some(Point::grid(4, -3)),
+    })
+    .unwrap();
+    e.apply(EditCommand::MoveText {
+        sheet: SHEET,
+        id: r1,
+        field: TextField::Value,
+        offset: Some(Point::grid(4, 3)),
+    })
+    .unwrap();
+    assert_eq!(component(&e).reference_at, Some(Point::grid(4, -3)));
+    assert_eq!(component(&e).value_at, Some(Point::grid(4, 3)));
+    // Saved and read again.
+    let back: Component =
+        serde_json::from_str(&serde_json::to_string(&component(&e)).unwrap()).unwrap();
+    assert_eq!(back.value_at, Some(Point::grid(4, 3)));
+
+    // A move takes the texts along; undo takes back one text at a time.
+    e.apply(EditCommand::Move {
+        sheet: SHEET,
+        ids: vec![r1],
+        delta: Point::grid(2, 0),
+    })
+    .unwrap();
+    assert_eq!(component(&e).reference_at, Some(Point::grid(4, -3)));
+    e.undo().unwrap();
+    e.undo().unwrap();
+    assert_eq!(component(&e).value_at, None);
+    assert_eq!(component(&e).reference_at, Some(Point::grid(4, -3)));
+
+    // Turning puts them back beside the symbol.
+    e.apply(EditCommand::Rotate {
+        sheet: SHEET,
+        ids: vec![r1],
+    })
+    .unwrap();
+    assert_eq!(component(&e).reference_at, None);
+
+    assert_eq!(
+        e.apply(EditCommand::MoveText {
+            sheet: SHEET,
+            id: r1,
+            field: TextField::Value,
+            offset: Some(Point::new(MAX_TEXT_OFFSET + 1, 0))
+        }),
+        Err(EditError::TextTooFar)
+    );
+    assert_eq!(
+        e.apply(EditCommand::MoveText {
+            sheet: SHEET,
+            id: 999_999,
+            field: TextField::Value,
+            offset: None
+        }),
+        Err(EditError::UnknownElement)
+    );
+}
+
+#[test]
+fn footprints_of_many_parts_are_assigned_in_one_undo_step() {
+    let mut e = editor();
+    let r1 = place(&mut e, SHEET, 0, 0);
+    let r2 = place(&mut e, SHEET, 4, 0);
+    let before = e.doc().clone();
+    e.apply(EditCommand::AssignFootprints {
+        assignments: vec![
+            FootprintAssignment {
+                sheet: SHEET,
+                id: r1,
+                footprint: Some(" chip:0805 ".to_owned()),
+            },
+            FootprintAssignment {
+                sheet: SHEET,
+                id: r2,
+                footprint: Some("kicad:Resistor_SMD:R_0603_1608Metric".to_owned()),
+            },
+        ],
+    })
+    .unwrap();
+    let footprints: Vec<Option<String>> = e
+        .doc()
+        .sheets
+        .iter()
+        .flat_map(|sheet| sheet.components.iter().map(|c| c.footprint.clone()))
+        .collect();
+    assert_eq!(
+        footprints,
+        vec![
+            Some("chip:0805".to_owned()),
+            Some("kicad:Resistor_SMD:R_0603_1608Metric".to_owned())
+        ]
+    );
+    e.undo().unwrap();
+    assert_eq!(e.doc(), &before, "one step takes back every assignment");
+}
+
+#[test]
+fn an_assignment_with_an_unknown_part_or_empty_id_changes_nothing() {
+    let mut e = editor();
+    let r1 = place(&mut e, SHEET, 0, 0);
+    let before = e.doc().clone();
+    let first = FootprintAssignment {
+        sheet: SHEET,
+        id: r1,
+        footprint: Some("chip:0805".to_owned()),
+    };
+    let unknown = FootprintAssignment {
+        sheet: SHEET,
+        id: 9999,
+        footprint: None,
+    };
+    assert_eq!(
+        e.apply(EditCommand::AssignFootprints {
+            assignments: vec![first.clone(), unknown],
+        }),
+        Err(EditError::UnknownElement)
+    );
+    assert_eq!(e.doc(), &before);
+    let empty = FootprintAssignment {
+        footprint: Some("  ".to_owned()),
+        ..first
+    };
+    assert_eq!(
+        e.apply(EditCommand::AssignFootprints {
+            assignments: vec![empty],
+        }),
+        Err(EditError::InvalidText)
+    );
+    assert_eq!(e.doc(), &before);
 }

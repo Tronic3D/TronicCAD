@@ -1,0 +1,67 @@
+name: Release packages
+
+# Started by hand only (decided 10.12.2026): builds the macOS and Linux packages
+# of a release and keeps them with the run. Publishes nothing; the release on
+# Tronic3D/TronicCAD is made by hand after approval, see docs/RELEASE.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Built without an update address: the signed update manifest carries the
+# Windows setup only, so on macOS and Linux "Check for updates" opens the
+# release page on GitHub instead (docs/RELEASE.md).
+
+jobs:
+  macos:
+    name: macOS (universal .dmg)
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Both Mac processors
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Build
+        env:
+          TRONICCAD_RELEASE_BUNDLES: dmg
+          TRONICCAD_RELEASE_TARGET: universal-apple-darwin
+        run: node scripts/release_build.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 30
+
+  linux:
+    name: Linux (.deb)
+    # The oldest supported Ubuntu, so the package runs on older systems too.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev libxdo-dev
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Build
+        env:
+          TRONICCAD_RELEASE_BUNDLES: deb
+        run: node scripts/release_build.mjs
+      - name: No development switch in the program
+        run: node scripts/check_release_binary.mjs target/release/troniccad
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: target/release/bundle/deb/*.deb
+          if-no-files-found: error
+          retention-days: 30

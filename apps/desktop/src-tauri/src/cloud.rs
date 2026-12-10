@@ -16,7 +16,7 @@ use tronic_storage::{
 };
 
 use crate::error::CommandError;
-use crate::{locked, view, AppState, ProjectView};
+use crate::{locked, AppState, ProjectView};
 
 const TARGETS_KEY: &str = "storage_targets";
 const DEVICE_KEY: &str = "device_name";
@@ -152,6 +152,22 @@ fn save_links(state: &AppState, path: &Path, links: &[Link]) -> Result<(), Comma
         .map_err(|error| CommandError::new("internal").with("detail", error))?;
     locked(&state.data)?.set_setting(&links_key(path), &text)?;
     Ok(())
+}
+
+/// Reads the links of a project, lets `action` change them and stores them, if
+/// `action` succeeds. One at a time: saving starts an automatic run while the user
+/// may start one by hand, and a run that put back the links it read before the
+/// other stored its result would make the project forget its last sync.
+fn with_links<R>(
+    state: &AppState,
+    path: &Path,
+    action: impl FnOnce(&mut Vec<Link>) -> Result<R, CommandError>,
+) -> Result<R, CommandError> {
+    let _one_at_a_time = locked(&state.links)?;
+    let mut links = load_links(state, path)?;
+    let result = action(&mut links)?;
+    save_links(state, path, &links)?;
+    Ok(result)
 }
 
 fn device_name(state: &AppState) -> Result<String, CommandError> {
@@ -291,25 +307,6 @@ pub fn cloud_account(
     load_targets(&state)
 }
 
-#[derive(Serialize)]
-pub struct Quota {
-    used_bytes: i64,
-    quota_bytes: i64,
-}
-
-#[tauri::command(async)]
-pub fn cloud_quota(state: State<'_, AppState>, target: String) -> Result<Quota, CommandError> {
-    let found = find_target(&state, &target)?;
-    let TargetKind::Cloud { url, .. } = &found.kind else {
-        return Err(CommandError::new("storage.unknownTarget"));
-    };
-    let answer = CloudProvider::new(url, &read_secret(&found.id)?)?.account()?;
-    Ok(Quota {
-        used_bytes: answer["used_bytes"].as_i64().unwrap_or(0),
-        quota_bytes: answer["quota_bytes"].as_i64().unwrap_or(0),
-    })
-}
-
 /// Forgets a target on this computer and ends the login. Nothing stored there is
 /// deleted, and links to it from other project files stop working.
 #[tauri::command(async)]
@@ -410,20 +407,20 @@ pub fn cloud_link(
         return Err(CommandError::new("storage.consentRequired"));
     }
     let project = open_project(&state)?;
-    let mut links = load_links(&state, &project.path)?;
-    if let Some(link) = links.iter_mut().find(|link| link.target == target) {
-        link.mode = request.mode;
-        link.auto = request.auto;
-    } else {
-        links.push(Link {
-            target,
-            mode: request.mode,
-            auto: request.auto,
-            state: LinkState::default(),
-        });
-    }
-    save_links(&state, &project.path, &links)?;
-    Ok(link_views(&links))
+    with_links(&state, &project.path, |links| {
+        if let Some(link) = links.iter_mut().find(|link| link.target == target) {
+            link.mode = request.mode;
+            link.auto = request.auto;
+        } else {
+            links.push(Link {
+                target,
+                mode: request.mode,
+                auto: request.auto,
+                state: LinkState::default(),
+            });
+        }
+        Ok(link_views(links))
+    })
 }
 
 /// Ends a link. Nothing stored at the target is deleted.
@@ -433,10 +430,10 @@ pub fn cloud_unlink(
     target: String,
 ) -> Result<Vec<LinkView>, CommandError> {
     let project = open_project(&state)?;
-    let mut links = load_links(&state, &project.path)?;
-    links.retain(|link| link.target != target);
-    save_links(&state, &project.path, &links)?;
-    Ok(link_views(&links))
+    with_links(&state, &project.path, |links| {
+        links.retain(|link| link.target != target);
+        Ok(link_views(links))
+    })
 }
 
 #[derive(Serialize)]
@@ -545,81 +542,81 @@ fn replace_project(
 #[tauri::command(async)]
 pub fn cloud_sync(state: State<'_, AppState>, only_auto: bool) -> Result<SyncReport, CommandError> {
     let project = open_project(&state)?;
-    let mut links = load_links(&state, &project.path)?;
-    if project.dirty && links.iter().any(|link| link.mode == Mode::Sync) && !only_auto {
-        return Err(CommandError::new("storage.saveFirst"));
-    }
-    let device = device_name(&state)?;
-    let mut local = store::read_file(&project.path)?;
-    let mut results = Vec::new();
-    let mut reloaded = None;
-    for link in &mut links {
-        if only_auto && !link.auto {
-            continue;
+    with_links(&state, &project.path, |links| {
+        if project.dirty && links.iter().any(|link| link.mode == Mode::Sync) && !only_auto {
+            return Err(CommandError::new("storage.saveFirst"));
         }
-        // Waiting is fine for an automatic run: the user is working.
-        if project.dirty {
-            continue;
-        }
-        let mut merged = None;
-        let run = (|| -> Result<(Outcome, LinkState, Option<ProjectView>), CommandError> {
-            let target = find_target(&state, &link.target)?;
-            let provider = provider_of(&target)?;
-            let repo = Repo::new(provider.as_ref(), &project.id);
-            let mut next = link.state.clone();
-            let outcome = match link.mode {
-                Mode::Sync => repo.sync(&local, &device, &mut next)?,
-                Mode::Backup => repo.backup(&local, &device, &mut next)?,
-            };
-            let mut outcome = outcome;
-            let mut view = None;
-            if let Outcome::Conflict { heads, .. } = &outcome {
-                if let Some((bytes, report)) =
-                    try_area_merge(&repo, &local, &device, &mut next, heads)?
-                {
-                    if bytes != local {
-                        view = Some(replace_project(&state, &project.path, &local, &bytes)?);
+        let device = device_name(&state)?;
+        let mut local = store::read_file(&project.path)?;
+        let mut results = Vec::new();
+        let mut reloaded = None;
+        for link in links.iter_mut() {
+            if only_auto && !link.auto {
+                continue;
+            }
+            // Waiting is fine for an automatic run: the user is working.
+            if project.dirty {
+                continue;
+            }
+            let mut merged = None;
+            let run = (|| -> Result<(Outcome, LinkState, Option<ProjectView>), CommandError> {
+                let target = find_target(&state, &link.target)?;
+                let provider = provider_of(&target)?;
+                let repo = Repo::new(provider.as_ref(), &project.id);
+                let mut next = link.state.clone();
+                let outcome = match link.mode {
+                    Mode::Sync => repo.sync(&local, &device, &mut next)?,
+                    Mode::Backup => repo.backup(&local, &device, &mut next)?,
+                };
+                let mut outcome = outcome;
+                let mut view = None;
+                if let Outcome::Conflict { heads, .. } = &outcome {
+                    if let Some((bytes, report)) =
+                        try_area_merge(&repo, &local, &device, &mut next, heads)?
+                    {
+                        if bytes != local {
+                            view = Some(replace_project(&state, &project.path, &local, &bytes)?);
+                        }
+                        outcome = Outcome::Pushed {
+                            commit: next.base.clone().unwrap_or_default(),
+                        };
+                        merged = Some(report);
                     }
-                    outcome = Outcome::Pushed {
-                        commit: next.base.clone().unwrap_or_default(),
-                    };
-                    merged = Some(report);
                 }
-            }
-            if let Outcome::Pulled { bytes, .. } = &outcome {
-                view = Some(replace_project(&state, &project.path, &local, bytes)?);
-            }
-            Ok((outcome, next, view))
-        })();
-        match run {
-            Ok((outcome, next, view)) => {
-                // Only after the file is in place: an interruption before this is
-                // recognized by the next run.
-                link.state = next;
-                if view.is_some() {
-                    local = store::read_file(&project.path)?;
-                    reloaded = view;
+                if let Outcome::Pulled { bytes, .. } = &outcome {
+                    view = Some(replace_project(&state, &project.path, &local, bytes)?);
                 }
-                results.push(SyncResult {
+                Ok((outcome, next, view))
+            })();
+            match run {
+                Ok((outcome, next, view)) => {
+                    // Only after the file is in place: an interruption before this is
+                    // recognized by the next run.
+                    link.state = next;
+                    if view.is_some() {
+                        local = store::read_file(&project.path)?;
+                        reloaded = view;
+                    }
+                    results.push(SyncResult {
+                        target: link.target.clone(),
+                        outcome: Some(outcome),
+                        merged,
+                        error: None,
+                    });
+                }
+                Err(error) => results.push(SyncResult {
                     target: link.target.clone(),
-                    outcome: Some(outcome),
-                    merged,
-                    error: None,
-                });
+                    outcome: None,
+                    merged: None,
+                    error: Some(error),
+                }),
             }
-            Err(error) => results.push(SyncResult {
-                target: link.target.clone(),
-                outcome: None,
-                merged: None,
-                error: Some(error),
-            }),
         }
-    }
-    save_links(&state, &project.path, &links)?;
-    Ok(SyncReport {
-        results,
-        project: reloaded,
-        links: link_views(&links),
+        Ok(SyncReport {
+            results,
+            project: reloaded,
+            links: link_views(links),
+        })
     })
 }
 
@@ -685,40 +682,40 @@ pub fn cloud_resolve(
     let repo = Repo::new(provider.as_ref(), &project.id);
     let device = device_name(&state)?;
     let local = store::read_file(&project.path)?;
-    let mut links = load_links(&state, &project.path)?;
-    let link = links
-        .iter_mut()
-        .find(|link| link.target == target)
-        .ok_or_else(|| CommandError::new("storage.unknownTarget"))?;
-    let mut next = link.state.clone();
-    let mut copy = None;
-    let mut view_after = None;
-    match choice {
-        Choice::KeepLocal => {
-            repo.resolve_keep_local(&local, &device, &mut next)?;
+    with_links(&state, &project.path, |links| {
+        let link = links
+            .iter_mut()
+            .find(|link| link.target == target)
+            .ok_or_else(|| CommandError::new("storage.unknownTarget"))?;
+        let mut next = link.state.clone();
+        let mut copy = None;
+        let mut view_after = None;
+        match choice {
+            Choice::KeepLocal => {
+                repo.resolve_keep_local(&local, &device, &mut next)?;
+            }
+            Choice::KeepBoth => {
+                repo.refresh(&mut next)?;
+                let other = repo.read(&next, &head)?;
+                let path = copy_path(&project.path, "conflict");
+                store::replace_atomic(&path, &other)?;
+                copy = Some(path.display().to_string());
+                repo.resolve_keep_local(&local, &device, &mut next)?;
+            }
+            Choice::TakeRemote => {
+                let bytes = repo.resolve_take_remote(&head, &device, &mut next)?;
+                let path = copy_path(&project.path, "local");
+                store::replace_atomic(&path, &local)?;
+                copy = Some(path.display().to_string());
+                view_after = Some(replace_project(&state, &project.path, &local, &bytes)?);
+            }
         }
-        Choice::KeepBoth => {
-            repo.refresh(&mut next)?;
-            let other = repo.read(&next, &head)?;
-            let path = copy_path(&project.path, "conflict");
-            store::replace_atomic(&path, &other)?;
-            copy = Some(path.display().to_string());
-            repo.resolve_keep_local(&local, &device, &mut next)?;
-        }
-        Choice::TakeRemote => {
-            let bytes = repo.resolve_take_remote(&head, &device, &mut next)?;
-            let path = copy_path(&project.path, "local");
-            store::replace_atomic(&path, &local)?;
-            copy = Some(path.display().to_string());
-            view_after = Some(replace_project(&state, &project.path, &local, &bytes)?);
-        }
-    }
-    link.state = next;
-    save_links(&state, &project.path, &links)?;
-    Ok(ResolveReport {
-        project: view_after,
-        copy,
-        links: link_views(&links),
+        link.state = next;
+        Ok(ResolveReport {
+            project: view_after,
+            copy,
+            links: link_views(links),
+        })
     })
 }
 
@@ -731,15 +728,14 @@ pub fn cloud_versions(
     let found = find_target(&state, &target)?;
     let provider = provider_of(&found)?;
     let repo = Repo::new(provider.as_ref(), &project.id);
-    let mut links = load_links(&state, &project.path)?;
-    let link = links
-        .iter_mut()
-        .find(|link| link.target == target)
-        .ok_or_else(|| CommandError::new("storage.unknownTarget"))?;
-    repo.refresh(&mut link.state)?;
-    let versions = Repo::versions(&link.state);
-    save_links(&state, &project.path, &links)?;
-    Ok(versions)
+    with_links(&state, &project.path, |links| {
+        let link = links
+            .iter_mut()
+            .find(|link| link.target == target)
+            .ok_or_else(|| CommandError::new("storage.unknownTarget"))?;
+        repo.refresh(&mut link.state)?;
+        Ok(Repo::versions(&link.state))
+    })
 }
 
 /// What differs from the saved project to a stored version.
@@ -786,12 +782,6 @@ pub fn cloud_restore(
     let bytes = repo.read(&link.state, &commit)?;
     let local = store::read_file(&project.path)?;
     replace_project(&state, &project.path, &local, &bytes)
-}
-
-/// The view of the open project, for the interface after a change here.
-#[tauri::command(async)]
-pub fn cloud_project(state: State<'_, AppState>) -> Result<ProjectView, CommandError> {
-    state.with_session(|session| Ok(view(session)))
 }
 
 /// Sends a request of the team functions to a cloud server, with the login kept
@@ -866,23 +856,66 @@ pub fn team_clone(
     }
     store::replace_atomic(&path, &bytes)?;
     link_state.base = Some(newest.id);
-    save_links(
-        &state,
-        &path,
-        &[Link {
+    with_links(&state, &path, |links| {
+        *links = vec![Link {
             target,
             mode: Mode::Sync,
             auto: false,
             state: link_state,
-        }],
-    )?;
+        }];
+        Ok(())
+    })?;
     state.ai.reset();
     state.install(ProjectSession::open(&path)?)
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    fn link(target: &str) -> Link {
+        Link {
+            target: target.to_owned(),
+            mode: Mode::Sync,
+            auto: false,
+            state: LinkState::default(),
+        }
+    }
+
+    /// Saving starts an automatic run while the user may start one by hand. A run
+    /// that read the links before another stored them must not put back what it
+    /// read: the project would forget its last sync and see a conflict next time.
+    #[test]
+    fn link_changes_at_the_same_time_are_not_lost() {
+        let state = AppState::for_tests().unwrap();
+        let path = Path::new("projekt.tronic");
+        let (started, wait_for_start) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let slow = scope.spawn(|| {
+                with_links(&state, path, |links| {
+                    started.send(()).unwrap();
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    links.push(link("slow"));
+                    Ok(())
+                })
+            });
+            wait_for_start.recv().unwrap();
+            with_links(&state, path, |links| {
+                links.push(link("fast"));
+                Ok(())
+            })
+            .unwrap();
+            slow.join().unwrap().unwrap();
+        });
+        let mut targets: Vec<String> = load_links(&state, path)
+            .unwrap()
+            .into_iter()
+            .map(|link| link.target)
+            .collect();
+        targets.sort();
+        assert_eq!(targets, ["fast", "slow"]);
+    }
 
     fn target(kind: TargetKind) -> Target {
         Target {

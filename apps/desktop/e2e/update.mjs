@@ -20,7 +20,7 @@ const previous = join(installed, "troniccad.previous");
 copyFileSync(join(repoRoot, "target/debug/troniccad.exe"), program);
 // The library takes the program to start from here, so this comes before it is loaded.
 process.env.TRONICCAD_BIN = program;
-const { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, launch, selectLanguage, statusIs, useIsolatedData, wait } = await import("./lib.mjs");
+const { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openUpdates: openUpdatesFromMenu } = await import("./lib.mjs");
 
 mkdirSync(artifacts, { recursive: true });
 const PORT = 9347;
@@ -143,7 +143,7 @@ const outcome = (command, args) =>
     [command, args],
   );
 const status = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("update_status"));
-const openUpdates = () => page.getByRole("navigation").getByRole("button", { name: /^Updates/ }).click();
+const openUpdates = () => openUpdatesFromMenu(page);
 
 async function refused(command, code) {
   const found = await outcome(command);
@@ -182,7 +182,7 @@ async function reachVersion(version) {
   throw new Error(`version ${version} did not come up`);
 }
 
-const projectPath = join(root, "Probe.tronic");
+const projectPath = join(root, "Probe", "Probe.tronic");
 let exitCode = 0;
 try {
   await step("the tool refuses a release key inside the repository", () => {
@@ -213,11 +213,12 @@ try {
   });
 
   await step("a project is open while all this happens", async () => {
-    await answerDialogsWith(page, projectPath);
+    await answerDialogsWith(page, projectFolder(projectPath));
     await page.getByRole("button", { name: /Neues Projekt/ }).click();
     await page.getByLabel("Projektname").fill("Probe");
     await page.getByRole("button", { name: "Auswählen …" }).click();
-    await page.getByText(projectPath).waitFor();
+    await page.getByText(projectFolder(projectPath), { exact: true }).waitFor();
+    await page.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await page.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(page, "Projekt angelegt");
     await openUpdates();
@@ -242,7 +243,7 @@ try {
     manifests["stable.json"] = sign({ version: "0.0.9", artifact: newProgram, url: newUrl });
     assert((await outcome("update_check")) === "no error", "the check itself is fine");
     await nothingOffered();
-    await page.getByRole("button", { name: "Projekt" }).click();
+    await page.locator("nav.rail").getByRole("button", { name: "Projekte", exact: true }).click();
     await openUpdates();
     await page.getByTestId("update-current").waitFor();
     await page.screenshot({ path: join(artifacts, "update-current.png") });
@@ -314,7 +315,7 @@ try {
   });
 
   await step("the offer shows its kind and change log in the application's language", async () => {
-    await page.getByRole("button", { name: "Projekt" }).click();
+    await page.locator("nav.rail").getByRole("button", { name: "Projekte", exact: true }).click();
     await openUpdates();
     await page.getByRole("heading", { name: "Version 0.2.0 ist verfügbar" }).waitFor();
     await page.getByTestId("update-kind").filter({ hasText: "Sicherheitsupdate" }).waitFor();
@@ -416,7 +417,7 @@ try {
   });
 
   await step("the module holds in all four languages", async () => {
-    await page.getByRole("button", { name: "Projekt" }).click();
+    await page.locator("nav.rail").getByRole("button", { name: "Projekte", exact: true }).click();
     await openUpdates();
     for (const language of ["en-US", "zh-CN", "fr-FR", "de-DE"]) {
       await selectLanguage(page, language);

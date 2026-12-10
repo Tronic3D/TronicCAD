@@ -337,16 +337,19 @@ pub struct LoadedModel {
 
 /// Local servers can cut a request that exceeds the model's context without any
 /// message, and the model then answers from part of the data. Measured with
-/// Ollama: at a context of 4096, every long request counts as about 2050 tokens.
-/// So this looks for two signs: far fewer tokens counted than the text can hold,
-/// or a count at that cut-off. A false alarm is possible, a silent loss is worse.
+/// Ollama: at a context of 4096, every long request counts as about 2050 tokens,
+/// while requests read in full counted 2980 and 3781. So this looks for these
+/// signs: far fewer tokens counted than the text can hold, a count at half the
+/// context, or one at the full context, where other servers may cut. A false
+/// alarm is possible, a silent loss is worse.
 pub fn cut_suspected(sent_chars: usize, input_tokens: Option<u64>, context: Option<u64>) -> bool {
     let Some(tokens) = input_tokens else {
         return false;
     };
     // Even very regular text rarely packs more than about eight characters into a token.
     let too_few = sent_chars as u64 / 8 > tokens;
-    let at_limit = context.is_some_and(|limit| tokens + 8 >= limit / 2);
+    let at_limit =
+        context.is_some_and(|limit| tokens.abs_diff(limit / 2) <= 16 || tokens + 8 >= limit);
     too_few || at_limit
 }
 
@@ -648,6 +651,12 @@ mod tests {
         assert!(!cut_suspected(2_500, Some(1139), Some(4096)));
         assert!(cut_suspected(20_000, Some(2050), Some(4096)));
         assert!(cut_suspected(200_000, Some(2050), Some(4096)));
+        assert!(cut_suspected(21_700, Some(2050), Some(4096)));
+        // Read in full although above half the context (Ollama 0.40, datasheet pages).
+        assert!(!cut_suspected(12_540, Some(2980), Some(4096)));
+        assert!(!cut_suspected(14_250, Some(3781), Some(4096)));
+        // A count at the full context may be a cut by another server.
+        assert!(cut_suspected(14_000, Some(4090), Some(4096)));
         // Without knowing the context, the ratio still shows a large cut.
         assert!(cut_suspected(200_000, Some(2050), None));
         assert!(!cut_suspected(2_000, Some(600), None));

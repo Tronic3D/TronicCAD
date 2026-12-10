@@ -1,0 +1,57 @@
+(kicad_symbol_lib
+	(version 20251024)
+	(generator "tronic_test")
+	(symbol "R_Test"
+		(pin_numbers (hide yes))
+		(pin_names (offset 0) (hide yes))
+		(property "Reference" "R" (at 2.032 0 90))
+		(property "Value" "R_Test" (at 0 0 90))
+		(property "Footprint" "TestFootprints:R_0805_Test" (at 0 0 0) (hide yes))
+		(property "Datasheet" "https://example.com/r.pdf" (at 0 0 0) (hide yes))
+		(property "Description" "Test resistor" (at 0 0 0) (hide yes))
+		(property "ki_keywords" "R res resistor test" (at 0 0 0) (hide yes))
+		(symbol "R_Test_0_1"
+			(rectangle (start -1.016 -2.54) (end 1.016 2.54) (stroke (width 0.254) (type default)) (fill (type none)))
+		)
+		(symbol "R_Test_1_1"
+			(pin passive line (at 0 3.81 270) (length 1.27) (name "~") (number "1"))
+			(pin passive line (at 0 -3.81 90) (length 1.27) (name "~") (number "2"))
+		)
+	)
+	(symbol "C_Test"
+		(property "Reference" "C" (at 0 0 0))
+		(property "Value" "C_Test" (at 0 0 0))
+		(property "Footprint" "" (at 0 0 0) (hide yes))
+		(property "Description" "Test capacitor without its own footprint" (at 0 0 0) (hide yes))
+		(property "ki_fp_filters" "C_* R_0805*" (at 0 0 0) (hide yes))
+		(symbol "C_Test_0_1"
+			(polyline (pts (xy -2.032 0.762) (xy 2.032 0.762)) (stroke (width 0.508) (type default)) (fill (type none)))
+		)
+		(symbol "C_Test_1_1"
+			(pin passive line (at 0 3.81 270) (length 2.794) (name "~") (number "1"))
+			(pin passive line (at 0 -3.81 90) (length 2.794) (name "~") (number "2"))
+		)
+	)
+	(symbol "DualGate_Test"
+		(property "Reference" "U" (at 0 0 0))
+		(property "Value" "DualGate_Test" (at 0 0 0))
+		(property "Description" "Two gates in one package" (at 0 0 0))
+		(symbol "DualGate_Test_0_1"
+			(arc (start -2.54 2.54) (mid 0 0) (end -2.54 -2.54))
+		)
+		(symbol "DualGate_Test_1_1"
+			(pin input line (at -5.08 1.27 0) (length 2.54) (name "A") (number "1"))
+			(pin output line (at 5.08 0 180) (length 2.54) (name "Y") (number "2"))
+		)
+		(symbol "DualGate_Test_2_1"
+			(pin input line (at -5.08 1.27 0) (length 2.54) (name "B") (number "3"))
+			(pin output line (at 5.08 0 180) (length 2.54) (name "Z") (number "4"))
+		)
+	)
+	(symbol "VCC_Test"
+		(power)
+		(property "Reference" "#PWR" (at 0 0 0))
+		(property "Value" "VCC_Test" (at 0 0 0))
+		(symbol "VCC_Test_1_1" (pin power_in line (at 0 0 90) (length 0) (name "VCC") (number "1")))
+	)
+)

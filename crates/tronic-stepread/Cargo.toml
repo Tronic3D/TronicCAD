@@ -1,0 +1,21 @@
+[package]
+name = "tronic-stepread"
+description = "TronicCAD's STEP reader for 3D models: truck-stepio turns the surfaces into triangles, TronicCAD adds the unit, a time limit and protection against crashes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+truck-stepio = "=0.3.0"
+truck-meshalgo = { version = "=0.4.0", default-features = false, features = ["tessellation"] }
+
+[dev-dependencies]
+tronic-step.workspace = true
+tronic-fab.workspace = true
+tronic-library.workspace = true
+
+[lints]
+workspace = true

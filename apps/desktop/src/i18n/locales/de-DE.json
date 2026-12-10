@@ -2,7 +2,7 @@
   "app": {
     "devBuild": "Entwicklungsversion {{version}}",
     "settingsVolatile": "Einstellungen können nicht dauerhaft gespeichert werden.",
-    "autosaveUnavailable": "Automatisches Sichern ist nicht verfügbar. Bitte speichere regelmäßig von Hand.",
+    "autosaveUnavailable": "Automatisches Sichern ist nicht verfügbar. Bitte speichern Sie regelmäßig von Hand.",
     "betaBuild": "{{label}} · {{version}}"
   },
   "toolbar": {
@@ -15,7 +15,7 @@
   },
   "modules": {
     "label": "Module",
-    "project": "Projekt",
+    "project": "Projekte",
     "schematic": "Schaltplan",
     "pcb": "Leiterplatte",
     "library": "Bibliothek",
@@ -26,19 +26,60 @@
     "team": "Team",
     "update": "Updates",
     "help": "Hilfe",
-    "extensions": "Erweiterungen"
+    "extensions": "Erweiterungen",
+    "needsProject": "Erst ein Projekt anlegen oder öffnen",
+    "assign": "Footprints zuweisen"
   },
   "welcome": {
     "title": "Willkommen bei TronicCAD",
     "subtitle": "Elektronik-CAD für Schaltplan und Leiterplatte",
     "newProject": "Neues Projekt",
-    "newProjectHint": "Legt eine neue Projektdatei an einem frei wählbaren Ort an.",
+    "newProjectHint": "Legt ein neues Projekt an, standardmäßig in einem eigenen Ordner.",
     "openProject": "Projekt öffnen",
     "openProjectHint": "Öffnet eine vorhandene .tronic-Datei.",
     "recent": "Zuletzt verwendet",
     "noRecent": "Noch keine Projekte geöffnet.",
     "removeRecent": "{{name}} aus der Liste entfernen",
-    "openedAt": "Zuletzt geöffnet: {{date}}"
+    "openedAt": "Zuletzt geöffnet: {{date}}",
+    "startFrom": "Beispiel oder Vorlage",
+    "examples": {
+      "ne555_blinker": {
+        "title": "Beispiel: NE555-Blinker",
+        "hint": "Fertiger Schaltplan: Ein NE555 lässt eine LED blinken. Gut zum Ausprobieren von Leiterplatte, 3D und Simulation.",
+        "name": "NE555-Blinker",
+        "description": "Astabiler Multivibrator mit NE555, LED blinkt mit etwa 1,5 Hz.",
+        "note": "Das Projekt beginnt mit dem fertigen Schaltplan des NE555-Blinkers. Auf der Leiterplatte holen Sie die Bauteile mit „Aus Schaltplan aktualisieren“."
+      },
+      "arduino_uno_shield": {
+        "title": "Vorlage: Arduino-Uno-Shield",
+        "hint": "Umriss, vier Bohrungen und alle Steckerleisten des Uno R3, fest platziert.",
+        "name": "Uno-Shield",
+        "description": "Shield für den Arduino Uno R3.",
+        "note": "Umriss, Befestigungsbohrungen und die Steckerleisten J1 sind gesperrt. Jeder Pin hat im Schaltplan ein Label mit seinem Namen."
+      },
+      "rpi_hat": {
+        "title": "Vorlage: Raspberry-Pi-HAT",
+        "hint": "65 × 56,5 mm mit Displayausschnitt, vier M2.5-Bohrungen und der 40-poligen GPIO-Leiste.",
+        "name": "Pi-HAT",
+        "description": "Aufsteckplatine nach der HAT-Zeichnung von Raspberry Pi.",
+        "note": "Umriss, Bohrungen und die GPIO-Leiste J1 folgen der HAT-Zeichnung und sind gesperrt. Ein Schlitz für das Kamerakabel fehlt, weil TronicCAD noch keine Ausschnitte im Inneren kennt. Das EEPROM, das die HAT-Spezifikation verlangt, ist nicht enthalten."
+      },
+      "pico_carrier": {
+        "title": "Vorlage: Pico-Träger",
+        "hint": "40 × 64 mm, Raspberry Pi Pico in der Mitte, vier M3-Bohrungen.",
+        "name": "Pico-Träger",
+        "description": "Trägerplatine für einen Raspberry Pi Pico.",
+        "note": "Größe und Bohrungen sind ein Vorschlag von TronicCAD, kein Standard. Der Pico U1 und die Bohrungen sind gesperrt."
+      },
+      "eurocard": {
+        "title": "Vorlage: Europakarte",
+        "hint": "160 × 100 mm mit vier M3-Bohrungen, leerer Schaltplan.",
+        "name": "Europakarte",
+        "description": "Europakarte 160 × 100 mm.",
+        "note": "Die Bohrungen 5 mm vom Rand sind ein Vorschlag von TronicCAD; die Norm der Europakarte sieht keine vor."
+      }
+    },
+    "foundAt": "Im Projektordner, geändert: {{date}}"
   },
   "project": {
     "details": "Projektdaten",
@@ -51,14 +92,34 @@
     "formatVersion": "Dateiformat",
     "formatVersionValue": "Version {{version}}",
     "schematicBody": "Schaltpläne mit Bibliothek, ERC und Netzliste.",
-    "openSchematic": "Schaltplan öffnen"
+    "openSchematic": "Schaltplan öffnen",
+    "frame": {
+      "title": "Zeichnungsrahmen",
+      "none": "Dieses Projekt hat keinen Zeichnungsrahmen.",
+      "logoYes": "vorhanden",
+      "logoNo": "keins",
+      "edit": "Zeichnungsrahmen bearbeiten …"
+    }
   },
   "newProject": {
     "title": "Neues Projekt",
-    "location": "Speicherort",
+    "location": "Speicherort (Ordner)",
     "noLocation": "Kein Speicherort gewählt",
     "chooseLocation": "Auswählen …",
-    "create": "Anlegen"
+    "create": "Anlegen",
+    "ownFolder": "Eigenen Ordner für das Projekt anlegen",
+    "willBe": "Projektdatei: {{path}}",
+    "board": "Leiterplatte",
+    "boardHint": "Der Umriss lässt sich später ändern. Vorlagen setzen nur den Umriss, keine Bohrungen.",
+    "width": "Breite (mm)",
+    "height": "Höhe (mm)",
+    "boardPreset": {
+      "rect": "Rechteck",
+      "halfEuro": "Halbe Europakarte, 100 × 80 mm",
+      "euro": "Europakarte, 160 × 100 mm",
+      "rpiHat": "Raspberry-Pi-HAT, 65 × 56,5 mm",
+      "none": "Später zeichnen"
+    }
   },
   "common": {
     "cancel": "Abbrechen",
@@ -67,9 +128,11 @@
   },
   "unsaved": {
     "title": "Ungespeicherte Änderungen",
-    "body": "„{{name}}“ enthält ungespeicherte Änderungen. Möchtest du sie speichern?",
+    "body": "„{{name}}“ enthält ungespeicherte Änderungen. Möchten Sie sie speichern?",
     "save": "Speichern",
-    "discard": "Nicht speichern"
+    "discard": "Nicht speichern",
+    "switchBody": "„{{name}}“ enthält ungespeicherte Änderungen. Vor dem Wechsel speichern?",
+    "later": "Später speichern"
   },
   "conflict": {
     "title": "Datei wurde extern geändert",
@@ -86,7 +149,8 @@
     "opened": "Projekt geöffnet",
     "recovered": "Wiederhergestellt, noch nicht gespeichert",
     "autosaved": "Automatisch gesichert: {{time}}",
-    "autosaveFailed": "Automatisches Sichern fehlgeschlagen: {{detail}}"
+    "autosaveFailed": "Automatisches Sichern fehlgeschlagen: {{detail}}",
+    "upgraded": "Projekt einer älteren Version: angepasst und gespeichert, die alte Fassung liegt als .bak daneben"
   },
   "fileFilter": {
     "project": "TronicCAD-Projekt",
@@ -95,28 +159,35 @@
     "model": "3D-Modelle",
     "csv": "CSV-Tabelle",
     "spice": "SPICE-Netzliste",
-    "markdown": "Markdown-Text"
+    "markdown": "Markdown-Text",
+    "kicad": "KiCad-Projekt oder -Schaltplan",
+    "pdf": "PDF-Datenblatt",
+    "easyeda": "EasyEDA-Export (JSON)",
+    "archive": "TronicCAD-Projektarchiv (ZIP)"
   },
   "errors": {
     "title": "Vorgang fehlgeschlagen",
     "unknown": "Ein unerwarteter Fehler ist aufgetreten: {{detail}}",
     "validation": {
-      "nameEmpty": "Bitte gib einen Projektnamen ein.",
+      "nameEmpty": "Bitte geben Sie einen Projektnamen ein.",
       "nameTooLong": "Der Projektname darf höchstens {{max}} Zeichen lang sein.",
       "nameInvalid": "Der Projektname darf keine Steuerzeichen enthalten.",
       "descriptionTooLong": "Die Beschreibung darf höchstens {{max}} Zeichen lang sein.",
-      "locationMissing": "Bitte wähle einen Speicherort."
+      "locationMissing": "Bitte wählen Sie einen Speicherort."
     },
     "project": {
       "io": "Auf „{{path}}“ konnte nicht zugegriffen werden: {{detail}}",
       "notAProject": "„{{path}}“ ist keine gültige TronicCAD-Projektdatei oder sie ist beschädigt.",
-      "unsupportedVersion": "„{{path}}“ verwendet das Dateiformat {{found}}. Diese Version unterstützt bis Format {{supported}}. Bitte aktualisiere TronicCAD.",
+      "unsupportedVersion": "„{{path}}“ verwendet das Dateiformat {{found}}. Diese Version unterstützt bis Format {{supported}}. Bitte aktualisieren Sie TronicCAD.",
       "checksumMismatch": "„{{path}}“ hat die Integritätsprüfung nicht bestanden. Die Datei wurde verändert oder ist beschädigt. Eine .bak-Datei im selben Ordner enthält möglicherweise die vorherige Fassung.",
       "tooLarge": "„{{path}}“ überschreitet die Größengrenze von {{limit}} Byte.",
-      "alreadyExists": "„{{path}}“ existiert bereits. Neue Projekte ersetzen keine vorhandenen Dateien. Bitte wähle einen anderen Namen.",
+      "alreadyExists": "„{{path}}“ existiert bereits. Neue Projekte ersetzen keine vorhandenen Dateien. Bitte wählen Sie einen anderen Namen.",
       "conflict": "„{{path}}“ wurde extern geändert.",
       "none": "Es ist kein Projekt geöffnet.",
-      "invalidContent": "„{{path}}“ enthält widersprüchliche Daten: {{detail}}"
+      "invalidContent": "„{{path}}“ enthält widersprüchliche Daten: {{detail}}",
+      "invalidFileName": "„{{name}}“ lässt sich nicht als Datei- oder Ordnername verwenden. Bitte wählen Sie einen anderen Projektnamen.",
+      "invalidArchive": "„{{path}}“ ist kein gültiges TronicCAD-Projektarchiv oder ist beschädigt: {{detail}}",
+      "unknownExample": "Dieses Beispiel gibt es nicht."
     },
     "appdata": {
       "failed": "Die Einstellungen konnten nicht gelesen oder gespeichert werden: {{detail}}"
@@ -125,7 +196,7 @@
       "unsupported": "Diese Sprache wird nicht unterstützt."
     },
     "internal": {
-      "state": "Interner Fehler. Bitte starte TronicCAD neu."
+      "state": "Interner Fehler. Bitte starten Sie TronicCAD neu."
     },
     "schematic": {
       "unknownSheet": "Diese Seite existiert nicht.",
@@ -137,13 +208,24 @@
       "lastSheet": "Die letzte Seite kann nicht gelöscht werden.",
       "sheetHasBlock": "Diese Seite wird über ihren Block gelöscht.",
       "duplicateSheetName": "Eine Seite mit diesem Namen existiert bereits.",
-      "nothingToRestore": "Es gibt nichts rückgängig zu machen oder zu wiederholen."
+      "nothingToRestore": "Es gibt nichts rückgängig zu machen oder zu wiederholen.",
+      "invalidLink": "Ein Datenblatt ist eine Webadresse (http oder https) oder ein vollständiger Dateipfad.",
+      "datasheetMissing": "Die Datei „{{path}}“ gibt es nicht.",
+      "datasheetOpen": "Das Datenblatt ließ sich nicht öffnen: {{detail}}",
+      "textTooFar": "Referenz und Wert müssen innerhalb von 100 mm um das Bauteil bleiben."
     },
     "library": {
       "notALibrary": "Diese Datei ist keine TronicCAD-Bibliothek.",
       "unsupportedVersion": "Die Bibliothek nutzt Format {{found}}, diese Version unterstützt bis Format {{supported}}.",
       "invalidSymbol": "Ungültiges Symbol: {{detail}}",
-      "partIncomplete": "Bitte gib Name und Referenzpräfix an."
+      "partIncomplete": "Bitte geben Sie Name und Referenzpräfix an.",
+      "io": "Auf „{{path}}“ konnte nicht zugegriffen werden: {{detail}}",
+      "notALibraryFolder": "„{{path}}“ ist keine TronicCAD-Bibliothek (die Datei tronic-library.json fehlt).",
+      "folderVersion": "Die Bibliothek nutzt Format {{found}}, diese Version unterstützt bis Format {{supported}}.",
+      "kicadFolder": "„{{path}}“ enthält KiCad-Bibliotheken. TronicCAD liest sie nur. Fügen Sie den Ordner als Quelle hinzu oder wählen Sie für eigene Bauteile einen anderen.",
+      "locked": "Die Bibliothek „{{path}}“ wird gerade von einem anderen Programm oder einer anderen Person beschrieben. Bitte versuchen Sie es gleich noch einmal.",
+      "setupNeeded": "„{{path}}“ enthält schon andere Dateien. Bestätigen Sie, dass TronicCAD dort seine Bibliothek einrichten soll.",
+      "unusableFile": "„{{path}}“ ist keine Datei oder größer als {{megabytes}} MB."
     },
     "pcb": {
       "unsupportedLayerCount": "{{count}} Kupferlagen werden nicht unterstützt.",
@@ -157,7 +239,25 @@
       "boardTooLarge": "Die Platine ist für das Routing-Raster zu groß.",
       "routeStale": "Die Platine wurde geändert. Bitte den Autorouter neu starten.",
       "noProposal": "Es liegt kein Vorschlag vor.",
-      "unknownFootprint": "Dieser Footprint ist nicht auf der Leiterplatte."
+      "unknownFootprint": "Den Footprint „{{footprint}}“ gibt es in der Bibliothek nicht.",
+      "exportPack": "Die Fertigungsdaten ließen sich nicht packen: {{detail}}",
+      "locked": "{{reference}} ist gesperrt. Heben Sie die Sperre in den Eigenschaften auf, um es zu ändern.",
+      "invalidText": "Ein Text braucht 1 bis 200 Zeichen und keinen Zeilenumbruch.",
+      "needsArea": "Auf dieser Lage geht nur eine geschlossene Fläche: Rechteck, Kreis oder Fläche.",
+      "noBottomSide": "Die Unterseite gibt es erst ab zwei Kupferlagen.",
+      "textTooFar": "Die Referenz muss innerhalb von 50 mm um das Bauteil bleiben.",
+      "invalidGraphic": "Eine Grafik muss gefüllt sein, auf dem Bestückungsdruck oder dem Außenkupfer liegen und echte Flächen haben.",
+      "graphic": {
+        "unreadable": "Die Datei ist keine lesbare SVG-Grafik.",
+        "empty": "Die SVG-Grafik enthält keine Fläche und keine Linie. Texte müssen in Pfade umgewandelt sein.",
+        "tooLarge": "Die SVG-Grafik ist zu groß oder zu detailreich (höchstens 5 MB und 200 000 Eckpunkte).",
+        "invalidWidth": "Die Breite der Grafik muss zwischen 0,5 und 300 mm liegen.",
+        "io": "{{path}} konnte nicht gelesen werden: {{detail}}"
+      },
+      "notOnCopper": "Auf Kupfer sind als Zeichnung nur Text und Grafiken möglich; für Linien und Flächen gibt es Leiterbahnen und Kupferflächen.",
+      "unknownText": "Dieser Text ist nicht mehr auf der Leiterplatte.",
+      "referenceTaken": "{{reference}} gibt es auf der Leiterplatte schon.",
+      "routeFailed": "Ein Routing-Durchlauf ist unerwartet abgebrochen. Bitte erneut starten."
     },
     "sim": {
       "noGround": "Die Schaltung hat keine Masse. Bitte ein Netz mit dem Namen GND anschließen.",
@@ -171,13 +271,15 @@
       "incomplete": "Bitte zuerst die fehlenden Versorgungsspannungen ergänzen und die Bauteilwerte korrigieren."
     },
     "model": {
-      "unsupportedFormat": "Dieses Dateiformat wird nicht unterstützt. Unterstützt werden STL, OBJ und WRL.",
-      "stepNotSupported": "STEP-Dateien können noch nicht gelesen werden: Es ist noch kein CAD-Kern lizenzrechtlich freigegeben. Bitte das Modell als STL oder WRL exportieren.",
+      "unsupportedFormat": "Dieses Dateiformat wird nicht unterstützt. Unterstützt werden STEP, STL, OBJ und WRL.",
       "invalid": "Die Datei ist beschädigt oder kein gültiges Modell.",
       "empty": "Das Modell enthält keine Dreiecke.",
       "tooLarge": "Das Modell ist zu groß (höchstens 200.000 Dreiecke).",
       "invalidPlacement": "Maßstab und Höhenversatz sind ungültig.",
-      "io": "Die Datei {{path}} konnte nicht gelesen werden: {{detail}}"
+      "io": "Die Datei {{path}} konnte nicht gelesen werden: {{detail}}",
+      "stepTimeout": "Die STEP-Datei ließ sich nicht in 30 Sekunden lesen. Exportieren Sie das Modell als STL oder vereinfachen Sie es.",
+      "stepUnit": "Die Längeneinheit der STEP-Datei ist unbekannt. Unterstützt sind Millimeter, Zentimeter, Meter, Zoll und Fuß.",
+      "outsideFootprint": "Das Modell ragt {{overhang}} mm über den Footprint hinaus. Prüfen Sie Maßstab, Nullpunkt und ob es das richtige Modell ist."
     },
     "ai": {
       "invalidUrl": "Die Adresse des Anbieters ist ungültig.",
@@ -196,7 +298,10 @@
       "tooLarge": "Die Anfrage ist zu groß (höchstens {{limit}} Zeichen). Bitte weniger Daten senden.",
       "noRequest": "Diese Anfrage gilt nicht mehr. Bitte erneut senden.",
       "noProposal": "Es gibt keinen Vorschlag.",
-      "stale": "Der Schaltplan hat sich seit dem Vorschlag geändert. Bitte erneut fragen."
+      "stale": "Der Schaltplan hat sich seit dem Vorschlag geändert. Bitte erneut fragen.",
+      "translateNotAllowed": "Meldungen anderer Programme werden nur übersetzt, wenn Sie es in den Einstellungen erlauben.",
+      "translateTooLong": "Die Meldung ist zu lang für eine Übersetzung.",
+      "translateEmpty": "Der KI-Anbieter hat keine Übersetzung geliefert."
     },
     "storage": {
       "unreachable": "Der Speicher ist nicht erreichbar. Sie können weiterarbeiten, es geht nichts verloren. ({{detail}})",
@@ -262,6 +367,166 @@
       "notFound": "Die Erweiterung {{id}} ist nicht vorhanden.",
       "changed": "Die Dateien der Erweiterung {{id}} haben sich gerade geändert. Bitte neu laden und erneut prüfen.",
       "notTrusted": "Sie haben der Erweiterung {{id}} in dieser Fassung nicht zugestimmt."
+    },
+    "settings": {
+      "invalidDirectory": "Bitte wählen Sie einen vollständigen Ordnerpfad.",
+      "invalidValue": "Dieser Wert ist für „{{key}}“ nicht zulässig.",
+      "unknown": "Die Einstellung „{{key}}“ gibt es nicht."
+    },
+    "designer": {
+      "noName": "Das Bauteil braucht einen Namen.",
+      "noPads": "Der Footprint braucht mindestens ein Pad.",
+      "tooManyPads": "Der Footprint hat zu viele Pads.",
+      "badDimension": "Eine Größe oder ein Abstand ist null, negativ oder zu groß.",
+      "duplicatePad": "Pad {{number}} kommt doppelt vor.",
+      "drillTooLarge": "Die Bohrung von Pad {{number}} ist nicht kleiner als das Pad.",
+      "overlap": "Die Pads {{a}} und {{b}} überlappen sich.",
+      "oddPins": "Diese Vorlage braucht eine passende Anzahl Pins, zweireihig zum Beispiel eine gerade.",
+      "pinWithoutPad": "Pin {{number}} des Symbols hat kein Pad im Footprint.",
+      "noDataDirectory": "Es gibt keinen Datenordner, in dem die eigene Bibliothek liegen kann.",
+      "io": "Auf „{{path}}“ konnte nicht zugegriffen werden: {{detail}}",
+      "unknownLibrary": "Diese Bibliothek gibt es nicht mehr. Bitte wählen Sie eine andere.",
+      "partExists": "In dieser Bibliothek gibt es schon ein Bauteil „{{name}}“.",
+      "nameInOtherLibrary": "Ein Bauteil „{{name}}“ gibt es schon in der Bibliothek „{{library}}“. Bitte wählen Sie einen anderen Namen oder speichern Sie dort.",
+      "symbolNoPins": "Das gezeichnete Symbol hat keinen Pin.",
+      "symbolTooLarge": "Das gezeichnete Symbol hat zu viele Pins oder Formen.",
+      "symbolBadPin": "Pin {{number}} ist ungültig: Nummer fehlt, doppelt oder zu lang, Name zu lang, oder er liegt zu weit außen.",
+      "symbolPinOffGrid": "Pin {{number}} liegt nicht auf dem Raster von 1,27 mm. Leitungen würden ihn nicht treffen.",
+      "symbolBadGraphic": "Form {{index}} des Symbols ist ungültig.",
+      "datasheetPath": "Bitte geben Sie als Datenblatt einen vollständigen Dateipfad oder einen Link mit https:// an.",
+      "footprintInUse": "Der Footprint bleibt, weil diese Symbole ihn verwenden: {{symbols}}",
+      "unknownFootprint": "Den Footprint „{{id}}“ gibt es nicht.",
+      "badKeywords": "Die Stichwörter sind zu lang (höchstens 200 Zeichen) oder enthalten Steuerzeichen.",
+      "badFilter": "Ein Footprint-Filter ist ungültig: höchstens 16 Filter zu je 64 Zeichen, ohne Leerzeichen.",
+      "badGraphic": "Zeichenelement {{index}} ist ungültig.",
+      "graphicTooFar": "Zeichenelement {{index}} liegt weiter als 100 mm vom Ursprung.",
+      "tooManyGraphics": "Der Footprint hat zu viele Zeichenelemente (höchstens 2000).",
+      "footprintExists": "Den Footprint „{{name}}“ gibt es in dieser Bibliothek schon.",
+      "modelPath": "Der Pfad des 3D-Modells muss vollständig sein, mit Laufwerk oder Freigabe."
+    },
+    "sources": {
+      "notAFolder": "„{{path}}“ ist kein vorhandener Ordner.",
+      "known": "„{{path}}“ ist schon eine Quelle.",
+      "unknown": "Diese Quelle gibt es nicht.",
+      "unsupported": "„{{name}}“ lässt sich noch nicht übernehmen: {{reason}}",
+      "unreadable": "„{{name}}“ ließ sich nicht lesen: {{detail}}",
+      "emptyFolder": "„{{path}}“ ist leer. Legen Sie dort eine neue Bibliothek an.",
+      "ownLibrary": "„{{path}}“ ist Ihre eigene TronicCAD-Bibliothek und schon eingetragen."
+    },
+    "import": {
+      "notKicadSchematic": "„{{path}}“ ist kein KiCad-Schaltplan (.kicad_sch).",
+      "kicadFailed": "Der KiCad-Schaltplan ließ sich nicht übernehmen: {{detail}}",
+      "notEasyeda": "„{{path}}“ ist kein Export aus EasyEDA Standard. Dateien aus EasyEDA Pro werden noch nicht gelesen.",
+      "easyedaUnreadable": "Die Datei {{path}} ließ sich nicht lesen: {{detail}}",
+      "easyedaTooLarge": "Die Datei ist zu groß (höchstens 64 MB).",
+      "notEasyedaDocument": "Die Datei ist weder ein Schaltplan noch eine Leiterplatte, sondern ein anderes EasyEDA-Dokument (Art {{kind}}). Exportieren Sie in EasyEDA den Schaltplan oder die Leiterplatte.",
+      "easyedaTwice": "Bitte höchstens einen Schaltplan und eine Leiterplatte wählen.",
+      "easyedaInconsistent": "Die EasyEDA-Datei ließ sich nicht übernehmen: {{detail}}"
+    },
+    "datasheet": {
+      "io": "Die Datei {{path}} ließ sich nicht lesen: {{detail}}",
+      "tooLarge": "Die Datei ist zu groß (höchstens 40 MB).",
+      "unreadable": "Die Datei ist kein lesbares PDF.",
+      "noText": "Das PDF enthält keinen Text, vielleicht ist es eingescannt. Eingescannte Datenblätter werden nicht gelesen.",
+      "noPages": "Bitte mindestens eine Seite wählen.",
+      "tooMuchText": "Die gewählten Seiten sind für eine Anfrage zu lang (höchstens {{limit}} Zeichen).",
+      "none": "Es ist kein Datenblatt geöffnet."
+    },
+    "translation": {
+      "offer": "Diese Meldung enthält Text eines anderen Programms in einer anderen Sprache. Soll TronicCAD solche Meldungen mit dem KI-Anbieter {{provider}} übersetzen? Dabei geht nur der Meldungstext an den Anbieter.",
+      "always": "Immer übersetzen",
+      "never": "Nicht übersetzen",
+      "translating": "Wird übersetzt …",
+      "translated": "Automatisch übersetzt.",
+      "original": "Original anzeigen",
+      "failed": "Übersetzung nicht möglich: {{reason}}"
+    },
+    "profile": {
+      "invalidFile": "Die Datei ist kein gültiges Fertigerprofil: {{detail}}",
+      "unsupportedFormat": "Das Profilformat {{format}} wird nicht unterstützt.",
+      "invalidId": "Die Kennung des Profils darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten.",
+      "missingName": "Das Profil braucht einen Namen und einen Fertiger.",
+      "missingSource": "Das Profil braucht eine Quelle.",
+      "invalidDate": "Das Datum muss die Form JJJJ-MM-TT haben.",
+      "invalidValue": "Der Wert „{{rule}}“ muss eine positive Länge bis 100 mm sein.",
+      "drillRange": "Die kleinste Bohrung ist größer als die größte.",
+      "holeLargerThanPad": "Die Via-Bohrung ist nicht kleiner als das Via.",
+      "belowMinimum": "„{{rule}}“ liegt unter dem Mindestwert desselben Profils.",
+      "invalidLayers": "{{layers}} Kupferlagen werden nicht unterstützt.",
+      "invalidThickness": "Die Plattendicke ist ungültig oder nicht in der Liste des Fertigers.",
+      "unknown": "Das Profil „{{id}}“ gibt es nicht.",
+      "io": "{{path}} ließ sich nicht lesen oder schreiben: {{detail}}"
+    },
+    "step": {
+      "noOutline": "Die Platine hat noch keinen Umriss. Zeichnen Sie ihn, bevor Sie STEP exportieren.",
+      "holeOverlap": "Die Bohrung bei {{x}} / {{y}} mm berührt eine andere Bohrung oder den Rand. Daraus entsteht kein gültiger Körper; der DRC zeigt die Stelle."
+    },
+    "prices": {
+      "noConsent": "Für diesen Anbieter fehlt Ihre Zustimmung.",
+      "noKey": "Für diesen Anbieter fehlt der Schlüssel. Tragen Sie ihn unter „Zugänge“ ein.",
+      "timeout": "Der Anbieter hat nicht rechtzeitig geantwortet.",
+      "network": "Der Anbieter ist nicht erreichbar: {{detail}}",
+      "unauthorized": "Der Anbieter hat den Schlüssel abgelehnt.",
+      "rateLimited": "Zu viele Abfragen. Der Anbieter begrenzt sie; versuchen Sie es später.",
+      "http": "Der Anbieter hat mit Status {{status}} geantwortet.",
+      "invalid": "Die Antwort des Anbieters ließ sich nicht lesen: {{detail}}",
+      "keyStore": "Der Schlüsselspeicher des Betriebssystems ist nicht verfügbar: {{detail}}",
+      "unknownProvider": "Den Anbieter „{{id}}“ gibt es nicht.",
+      "invalidUrl": "Die Adresse „{{url}}“ muss mit https:// beginnen."
+    },
+    "app": {
+      "openLink": "Der Link {{url}} konnte nicht geöffnet werden: {{detail}}"
+    },
+    "package": {
+      "missing": "In der Maßtabelle fehlt {{symbol}}.",
+      "inconsistent": "Bei {{symbol}} stimmen Min, Nenn und Max nicht, oder der Wert ist nicht positiv.",
+      "spanTooSmall": "Die Spannweite über die Anschlüsse muss größer als die Körperbreite sein.",
+      "pinCount": "{{pins}} Anschlüsse passen nicht zu dieser Bauform.",
+      "pitchTooLarge": "Die Anschlüsse passen bei diesem Raster nicht an den Körper.",
+      "leadTooWide": "Die Anschlüsse sind breiter als das Raster.",
+      "padsOverlap": "Mit diesen Maßen würden sich die Pads überlappen."
+    },
+    "frame": {
+      "badLogo": "Das Logo muss eine PNG- oder JPEG-Datei bis 200 KB sein.",
+      "tooMuchText": "Ein Eintrag im Schriftfeld ist zu lang, oder es sind zu viele.",
+      "templateTooLarge": "Das Schriftfeld passt nicht in den Rahmen dieses Blattformats, oder ein Teil liegt außerhalb der Vorlage.",
+      "tooManyItems": "Die Vorlage hat zu viele Linien und Texte.",
+      "badTemplateFile": "Diese Datei ist keine lesbare Schriftfeld-Vorlage: {{detail}}",
+      "io": "Auf „{{path}}“ konnte nicht zugegriffen werden: {{detail}}"
+    },
+    "pdf": {
+      "tooLarge": "Das PDF wäre leer oder zu groß.",
+      "badValue": "Eine Größe oder Lage auf einem Blatt ist nicht darstellbar.",
+      "badImage": "Das Logo ließ sich nicht in das PDF übernehmen.",
+      "font": "Eine Schrift ließ sich nicht in das PDF einbetten."
+    },
+    "share": {
+      "notOwn": "Dieses Bauteil stammt aus „{{origin}}“ und kann nicht geteilt werden. Geteilt werden nur selbst erstellte Bauteile.",
+      "badAttribution": "Der Name für die Nennung ist zu lang oder enthält Steuerzeichen.",
+      "badContact": "Die Kontaktadresse ist keine E-Mail-Adresse.",
+      "tooLarge": "Das Bauteil ist mit 3D-Modell größer als 2 MB.",
+      "badServer": "Die Adresse muss mit https:// beginnen (http:// nur auf diesem Rechner).",
+      "network": "Der Server ist nicht erreichbar: {{detail}}",
+      "timeout": "Der Server hat nicht rechtzeitig geantwortet.",
+      "server": "Der Server hat mit Status {{status}} geantwortet.",
+      "badAnswer": "Die Antwort des Servers ist unlesbar.",
+      "noConsent": "Ohne Zustimmung zur Lizenz wird nichts gesendet.",
+      "disabled": "Teilen ist ausgeschaltet.",
+      "partMissing": "Dieses Bauteil gibt es in der Bibliothek nicht mehr.",
+      "unknownSubmission": "Diese Einreichung ist unbekannt.",
+      "alreadyAccepted": "Eine angenommene Einreichung kann nicht zurückgezogen werden."
+    },
+    "snippet": {
+      "invalidName": "Ein Snippet braucht einen Namen mit 1 bis {{max}} Zeichen ohne Zeilenumbruch.",
+      "invalidDescription": "Die Beschreibung ist länger als {{max}} Zeichen.",
+      "empty": "Es ist nichts markiert.",
+      "tooLarge": "Ein Snippet darf höchstens {{max}} Elemente enthalten.",
+      "unknownSymbol": "Das Symbol {{symbol}} eines Bauteils fehlt im Projekt.",
+      "notASnippet": "„{{file}}“ ist kein Snippet in diesem Ordner.",
+      "unreadable": "Die Datei ist kein lesbares Snippet ({{detail}}).",
+      "newerFormat": "Das Snippet wurde mit einer neueren TronicCAD-Version gespeichert (Format {{version}}).",
+      "noFolder": "Es gibt keinen Snippet-Ordner. Wählen Sie unter Einstellungen → Schaltplan einen Ordner.",
+      "folderMissing": "Der Ordner „{{path}}“ existiert nicht."
     }
   },
   "schematic": {
@@ -300,7 +565,7 @@
     "newLabel": "Neues Netzlabel",
     "labelName": "Name",
     "labelKind": "Art",
-    "labelHint": "Bus-Label schreibst du als D[0..7], die Einzelsignale als D0 bis D7.",
+    "labelHint": "Bus-Label schreiben Sie als D[0..7], die Einzelsignale als D0 bis D7.",
     "labelKinds": {
       "local": "Lokal, gilt auf dieser Seite",
       "global": "Global, gilt auf allen Seiten",
@@ -327,8 +592,16 @@
       "source": "Herkunft",
       "license": "Lizenz",
       "notAssigned": "Nicht zugewiesen",
+      "fittingFootprints": "Passend laut Bibliothek",
       "notReviewed": "Die Pinbelegung wurde nicht gegen ein Datenblatt geprüft. Bitte vor der Fertigung selbst prüfen.",
-      "net": "Netz"
+      "net": "Netz",
+      "datasheetPlaceholder": "https://… oder Pfad zu einer Datei",
+      "datasheetFile": "Datei wählen …",
+      "datasheetOpen": "Datenblatt öffnen",
+      "datasheetFilter": "Datenblatt (PDF)",
+      "changes": "Änderungen gegenüber dem Original",
+      "footprintPreview": "Footprint {{name}}",
+      "resetTexts": "Referenz und Wert zurücksetzen"
     },
     "erc": {
       "notRun": "Der ERC wurde noch nicht ausgeführt.",
@@ -348,7 +621,8 @@
       "pins": "Pins",
       "pinsHint": "Ein Pin je Zeile: Nummer Name Typ Seite. Typen: input, output, bidirectional, tri_state, passive, power_in, power_out, open_collector, open_emitter, not_connected. Seite: left oder right.",
       "badLine": "Zeile {{line}} der Pinliste ist ungültig."
-    }
+    },
+    "emptyHint": "Der Schaltplan ist noch leer. Wählen Sie links ein Bauteil und klicken Sie in die Zeichnung, um es zu platzieren. Mit W zeichnen Sie Leitungen zwischen den Pins."
   },
   "library": {
     "categories": {
@@ -370,7 +644,24 @@
       "logic": "Logikbausteine",
       "supply": "Versorgung",
       "custom": "Eigene Bauteile",
-      "simulation": "Simulation"
+      "simulation": "Simulation",
+      "fromSources": "Im Projekt verwendet",
+      "thyristors": "Thyristoren und Triacs",
+      "crystals": "Quarze",
+      "comparators": "Komparatoren",
+      "drivers": "Treiber",
+      "switches": "Schalter und Taster",
+      "fuses": "Sicherungen",
+      "acoustics": "Summer und Lautsprecher",
+      "motors": "Motoren",
+      "devboards": "Entwicklungsboards",
+      "sources": "Quellen und Generatoren",
+      "filters": "Filter",
+      "protection": "Überspannungsschutz",
+      "lamps": "Lampen",
+      "optoelectronics": "Optoelektronik",
+      "flipflops": "Kippglieder und Zähler",
+      "antennas": "Antennen"
     },
     "parts": {
       "device_resistor": "Widerstand",
@@ -397,7 +688,204 @@
       "display_char_16x2": "Text-LCD 16x2",
       "logic_not": "Inverter",
       "sim_vsource": "Spannungsquelle",
-      "sim_isource": "Stromquelle"
+      "sim_isource": "Stromquelle",
+      "device_trimmer": "Trimmer",
+      "device_thermistor_ntc": "Heißleiter (NTC)",
+      "device_varistor": "Varistor",
+      "device_ferrite_bead": "Ferritperle",
+      "device_photodiode": "Fotodiode",
+      "device_diac": "Diac",
+      "device_thyristor": "Thyristor",
+      "device_triac": "Triac",
+      "device_bridge_rectifier": "Brückengleichrichter",
+      "device_crystal": "Quarz",
+      "switch_push": "Taster",
+      "switch_spst": "Schalter",
+      "switch_spdt": "Umschalter",
+      "switch_reed": "Reedkontakt",
+      "device_fuse": "Sicherung",
+      "device_buzzer": "Summer",
+      "device_speaker": "Lautsprecher",
+      "device_motor_dc": "Gleichstrommotor",
+      "driver_uln2003": "ULN2003, Darlington-Treiber",
+      "logic_74hc595": "74HC595, Schieberegister",
+      "logic_cd4060": "CD4060, Zähler mit Oszillator",
+      "analog_lm324": "LM324, vierfacher OPV",
+      "analog_lm386": "LM386, Audioverstärker",
+      "analog_lm393": "LM393, Doppelkomparator",
+      "devboard_arduino_nano": "Arduino Nano",
+      "devboard_rpi_pico": "Raspberry Pi Pico",
+      "devboard_rpi_gpio": "Raspberry-Pi-GPIO-Leiste",
+      "supply_earth": "Erde",
+      "supply_earth_protective": "Schutzerde (PE)",
+      "supply_earth_functional": "Funktionserde",
+      "supply_chassis": "Masse, Gehäuse",
+      "supply_equipotential": "Potentialausgleich",
+      "device_source_voltage": "Spannungsquelle, ideal",
+      "device_source_current": "Stromquelle, ideal",
+      "device_cell": "Zelle (Primär- oder Sekundärzelle)",
+      "device_battery": "Batterie aus zwei Zellen",
+      "device_signal_generator": "Signalgenerator",
+      "device_sine_generator": "Sinusgenerator",
+      "device_square_generator": "Rechteckgenerator",
+      "device_transformer": "Transformator",
+      "device_current_transformer": "Stromwandler",
+      "device_filter_highpass": "Hochpass",
+      "device_filter_lowpass": "Tiefpass",
+      "device_filter_bandpass": "Bandpass",
+      "device_filter_bandstop": "Bandsperre",
+      "device_filter_allpass": "Allpass",
+      "device_surge_arrester": "Überspannungsableiter",
+      "device_spark_gap": "Funkenstrecke",
+      "device_gas_discharge_tube": "Gasableiter",
+      "device_circuit_breaker": "Leitungsschutzschalter",
+      "device_switch_nc": "Öffner",
+      "device_pushbutton_nc": "Taster, Öffner",
+      "device_limit_switch_no": "Grenzschalter, Schließer",
+      "device_limit_switch_nc": "Grenzschalter, Öffner",
+      "device_switch_delayed": "Schließer, Betätigung verzögert",
+      "device_switch_center_off": "Zweiwegschalter mit Aus-Mittelstellung",
+      "device_switch_changeover_mbb": "Wechsler ohne Unterbrechung",
+      "device_switch_rotary4": "Mehrstellungsschalter, 4 Stellungen",
+      "relay_coil": "Relaisspule",
+      "relay_coil_slow_release": "Relaisspule mit Rückfallverzögerung",
+      "relay_coil_slow_operate": "Relaisspule mit Ansprechverzögerung",
+      "relay_thermal": "Thermorelais",
+      "relay_latching": "Remanenzrelais",
+      "device_resistor_tapped": "Widerstand mit Anzapfung",
+      "device_shunt": "Shunt",
+      "device_resistor_variable": "Widerstand, veränderbar",
+      "device_thermistor_ptc": "Kaltleiter (PTC)",
+      "device_heater": "Heizelement",
+      "device_photoresistor": "Fotowiderstand",
+      "device_capacitor_variable": "Drehkondensator",
+      "device_capacitor_trimmer": "Trimmerkondensator",
+      "device_capacitor_feedthrough": "Durchführungskondensator",
+      "device_lamp": "Leuchte",
+      "device_glow_lamp": "Glimmlampe",
+      "device_fluorescent_lamp": "Leuchtstoffröhre",
+      "device_inductor_tapped": "Induktivität mit Anzapfung",
+      "device_inductor_core": "Induktivität mit Magnetkern",
+      "device_inductor_core_gap": "Induktivität, Kern mit Luftspalt",
+      "device_inductor_variable": "Induktivität, einstellbar",
+      "device_crystal_3pin": "Quarz, drei Elektroden",
+      "device_diode_tunnel": "Tunneldiode",
+      "device_diode_tvs": "Suppressordiode, bidirektional",
+      "device_diode_varactor": "Kapazitätsdiode",
+      "device_diode_backward": "Backwarddiode",
+      "device_diode_temperature": "Diode mit Temperaturabhängigkeit",
+      "device_diode_shockley": "Vierschichtdiode (Shockley)",
+      "device_thyristor_ngate": "Thyristor, gesteuerte Anode",
+      "device_thyristor_gto": "Abschaltthyristor (GTO)",
+      "device_thyristor_tetrode": "Thyristortetrode",
+      "device_phototransistor": "Fototransistor",
+      "device_optocoupler": "Optokoppler",
+      "device_npn_darlington": "NPN-Darlington-Transistor",
+      "device_ujt_n": "Unijunctiontransistor",
+      "device_jfet_n": "Sperrschicht-FET, N-Kanal",
+      "device_jfet_p": "Sperrschicht-FET, P-Kanal",
+      "device_nmos_depletion": "N-Kanal-MOSFET, Verarmungstyp",
+      "device_pmos_depletion": "P-Kanal-MOSFET, Verarmungstyp",
+      "device_igbt_n": "IGBT, N-Kanal",
+      "logic_xnor2": "Äquivalenz (XNOR) mit 2 Eingängen",
+      "logic_buffer": "Treiber (Buffer)",
+      "logic_schmitt_inverter": "Schmitt-Trigger, invertierend",
+      "logic_and3": "UND mit 3 Eingängen",
+      "logic_nand3": "NAND mit 3 Eingängen",
+      "logic_or3": "ODER mit 3 Eingängen",
+      "logic_monoflop": "Monoflop",
+      "logic_astable": "Astabile Kippschaltung",
+      "logic_rs_flipflop": "RS-Flipflop",
+      "logic_d_flipflop": "D-Flipflop",
+      "logic_jk_flipflop": "JK-Flipflop",
+      "logic_counter4": "Dualzähler, 4 Bit",
+      "logic_shift_register4": "Schieberegister, 4 Bit",
+      "analog_opamp_din": "Operationsverstärker nach DIN EN 60617",
+      "analog_amplifier": "Verstärker",
+      "analog_ota": "Transkonduktanzverstärker",
+      "device_microphone": "Mikrofon",
+      "device_microphone_electret": "Elektretmikrofon",
+      "device_headphone": "Kopfhörer",
+      "device_antenna": "Antenne",
+      "device_antenna_dipole": "Dipolantenne"
+    },
+    "groups": {
+      "sources": "Aus Bibliotheksquellen",
+      "own": "Eigene Bibliotheken"
+    },
+    "mount": {
+      "smd": "SMD",
+      "tht": "Bedrahtet (THT)",
+      "mechanical": "Mechanisch"
+    },
+    "sourcesHint": "Dazu {{count}} Teile aus {{names}}. Sie erscheinen beim Suchen, zum Beispiel nach „LM358“ oder „USB“.",
+    "sourcesNone": "Keine Treffer in den Bibliotheksquellen.",
+    "preview": "Vorschau",
+    "previewOf": "Vorschau von {{name}}",
+    "previewHint": "Zeigen Sie auf ein Bauteil, um es hier zu sehen.",
+    "favorites": "Favoriten",
+    "recent": "Zuletzt verwendet",
+    "favorite": "{{name}} zu den Favoriten",
+    "unfavorite": "{{name}} aus den Favoriten entfernen",
+    "browse": "Bibliotheksquellen durchblättern",
+    "browseLoading": "Wird geladen …",
+    "browseFailed": "Die Bibliotheken der Quellen ließen sich nicht lesen.",
+    "listedInFavorites": "{{name}} (Favorit)",
+    "listedInRecent": "{{name}} (zuletzt verwendet)",
+    "builtin": "TronicCAD-Bibliothek · schreibgeschützt",
+    "builtinHint": "Mitgeliefert mit TronicCAD und nicht änderbar. Eigene Bauteile legen Sie im Symboleditor und im Footprinteditor in einer eigenen Bibliothek an.",
+    "designators": {
+      "A": "Baugruppen und Module",
+      "AE": "Antennen",
+      "AT": "Dämpfungsglieder und Isolatoren",
+      "BR": "Brückengleichrichter",
+      "BT": "Batterien und Zellen",
+      "BZ": "Summer",
+      "C": "Kondensatoren",
+      "CN": "Kondensatornetzwerke",
+      "D": "Dioden, LEDs, Thyristoren",
+      "DL": "Verzögerungsleitungen",
+      "DS": "Anzeigen",
+      "F": "Sicherungen und Überspannungsschutz",
+      "FB": "Ferritperlen",
+      "FD": "Passermarken",
+      "FL": "Filter",
+      "G": "Generatoren und Oszillatoren",
+      "GN": "Allgemeine Netzwerke",
+      "H": "Befestigungsmaterial",
+      "HY": "Zirkulatoren und Richtkoppler",
+      "I": "Stromquellen",
+      "J": "Buchsen und Steckverbinder",
+      "JP": "Brücken (Jumper)",
+      "K": "Relais und Schütze",
+      "L": "Spulen, Drosseln, Lampen",
+      "LS": "Lautsprecher und Kopfhörer",
+      "M": "Motoren",
+      "MK": "Mikrofone",
+      "MP": "Mechanische Teile",
+      "P": "Stecker",
+      "PS": "Netzteile",
+      "Q": "Transistoren",
+      "R": "Widerstände",
+      "RN": "Widerstandsnetzwerke",
+      "RT": "Thermistoren",
+      "RV": "Potentiometer und Varistoren",
+      "S": "Schalter",
+      "SW": "Schalter und Taster",
+      "T": "Transformatoren",
+      "TC": "Thermoelemente",
+      "TH": "Thermistoren (NTC, PTC)",
+      "TP": "Testpunkte",
+      "TUN": "Tuner",
+      "U": "Integrierte Schaltungen",
+      "V": "Spannungsquellen und Röhren",
+      "VR": "Spannungsregler",
+      "X": "Fassungen und Halter",
+      "XTAL": "Quarze",
+      "Y": "Quarze und Resonatoren",
+      "Z": "Z-Dioden",
+      "power": "Versorgungssymbole",
+      "other": "Weitere Bauteile"
     }
   },
   "erc": {
@@ -416,6 +904,7 @@
     "bus_entry_not_member": "Leitung am Bus trägt kein passendes Signal-Label.",
     "label_not_connected": "Label {{name}} liegt auf keiner Leitung.",
     "wire_dangling": "Leitungsende ist offen.",
+    "wire_near_pin": "Leitungsende liegt {{distance}} neben einem Pin von {{reference}} und ist nicht verbunden. Leitung bis auf den Pin ziehen.",
     "supply_port_unused": "Versorgungssymbol {{net}} ist nicht angeschlossen.",
     "hierarchical_label_without_block": "Hierarchisches Label {{name}} auf einer Seite ohne Block.",
     "port_not_connected": "Blockanschluss {{name}} ist nicht verbunden.",
@@ -433,7 +922,7 @@
     "discard": "Verwerfen",
     "later": "Später entscheiden",
     "disk": {
-      "changed": "Die Projektdatei wurde seitdem geändert. Beim Speichern wirst du gefragt, bevor sie überschrieben wird.",
+      "changed": "Die Projektdatei wurde seitdem geändert. Beim Speichern werden Sie gefragt, bevor sie überschrieben wird.",
       "missing": "Die Projektdatei existiert nicht mehr. Sie wird beim Speichern neu angelegt."
     }
   },
@@ -447,14 +936,16 @@
     },
     "grid": "Raster",
     "mmValue": "{{value}} mm",
-    "routeHint": "X startet eine Leiterbahn, V setzt dabei ein Via und wechselt die Lage, Esc beendet. Eckpunkte von Umriss und Fläche schließt du mit Enter.",
+    "routeHint": "X startet eine Leiterbahn, V setzt dabei ein Via und wechselt die Lage, Esc beendet. Einen Umriss oder eine Fläche schließen Sie mit Enter, Doppelklick oder einem Klick auf den ersten Punkt.",
     "airwires": "Offene Verbindungen: {{count}}",
     "tool": {
       "select": "Auswählen (S)",
       "route": "Leiterbahn (X)",
       "via": "Via (V)",
-      "outline": "Platinenumriss",
-      "zone": "Kupferfläche"
+      "outline": "Platinenumriss (Linien)",
+      "zone": "Kupferfläche",
+      "rect": "Platinenumriss (Rechteck aufziehen)",
+      "text": "Text"
     },
     "rotate": "Drehen (R)",
     "flip": "Seite wechseln (F)",
@@ -463,7 +954,7 @@
     "sync": "Aus Schaltplan aktualisieren",
     "runDrc": "DRC ausführen",
     "export": "Fertigungsdaten exportieren",
-    "deviations": "Die Platine weicht vom Schaltplan ab ({{count}}). Bitte aktualisieren.",
+    "deviations": "Die Platine weicht vom Schaltplan ab ({{count}}). Einzelheiten anzeigen oder „Aus Schaltplan aktualisieren“.",
     "canvas": "Zeichenfläche der Leiterplatte",
     "tabs": {
       "properties": "Eigenschaften",
@@ -471,7 +962,6 @@
       "rules": "Regeln"
     },
     "properties": {
-      "position": "Position",
       "rotation": "Drehung",
       "side": "Seite",
       "layer": "Lage",
@@ -480,7 +970,13 @@
       "drill": "Bohrung",
       "diameter": "Durchmesser",
       "netLength": "Länge des Netzes",
-      "notReviewed": "Die Maße dieses Footprints sind typische Werte und nicht gegen eine Herstellerzeichnung geprüft."
+      "notReviewed": "Die Maße dieses Footprints sind typische Werte und nicht gegen eine Herstellerzeichnung geprüft.",
+      "swap": "Bauform tauschen",
+      "locked": "Gesperrt",
+      "lockedHint": "Ein gesperrtes Bauteil lässt sich nicht verschieben, drehen oder spiegeln.",
+      "resetReference": "Referenz zurücksetzen",
+      "x": "X (mm)",
+      "y": "Y (mm)"
     },
     "rules": {
       "layerCount": "Kupferlagen",
@@ -496,7 +992,11 @@
       "edge_clearance": "Abstand zum Rand (mm)",
       "mask_margin": "Lötstopp-Rand (mm)",
       "apply": "Übernehmen",
-      "note": "Das sind Voreinstellungen. Bitte vor der Bestellung mit den Vorgaben deines Fertigers vergleichen."
+      "note": "Ohne Fertigerprofil sind das Voreinstellungen. Vergleichen Sie sie vor der Bestellung mit den Vorgaben Ihres Fertigers.",
+      "min_via_drill": "Kleinste Via-Bohrung (mm)",
+      "min_via_annular_ring": "Minimaler Restring an Vias (mm)",
+      "thickness": "Plattendicke",
+      "sameAsGeneral": "wie für Bohrungen allgemein"
     },
     "drc": {
       "notRun": "Der DRC wurde noch nicht ausgeführt.",
@@ -512,7 +1012,9 @@
       "problems": "Nicht vollständig übernommen:",
       "noFootprint": "{{reference}} hat keinen Footprint.",
       "unknownFootprint": "{{reference}}: Footprint {{footprint}} ist unbekannt.",
-      "missingPad": "{{reference}}: Pin {{pin}} hat kein Pad."
+      "missingPad": "{{reference}}: Pin {{pin}} hat kein Pad.",
+      "noOutline": "Die Platine hat noch keinen Umriss. TronicCAD kann einen mit 3 mm Rand um die Bauteile anlegen.",
+      "outlineAround": "Umriss um die Bauteile anlegen"
     },
     "zone": {
       "title": "Neue Kupferfläche",
@@ -520,23 +1022,141 @@
       "layer": "Lage: {{layer}}"
     },
     "exportDialog": {
-      "errorsTitle": "Der DRC meldet Fehler",
-      "errorsBody": "Der DRC meldet {{count}} Fehler. Eine Platine aus diesen Daten funktioniert möglicherweise nicht.",
-      "anyway": "Trotzdem exportieren",
       "doneTitle": "Fertigungsdaten geschrieben",
       "done": "{{count}} Dateien wurden geschrieben.",
-      "check": "Bitte prüfe die Dateien vor einer Bestellung in einem Gerber-Betrachter und mit den Vorgaben deines Fertigers."
+      "check": "Bitte prüfen Sie die Dateien vor einer Bestellung in einem Gerber-Betrachter und mit den Vorgaben Ihres Fertigers.",
+      "formatTitle": "Fertigungsdaten exportieren",
+      "format": "Format",
+      "chooseFolder": "Ordner wählen …",
+      "packed": "Das Archiv {{name}} mit {{count}} Dateien wurde geschrieben.",
+      "package": {
+        "zip": "ZIP-Archiv",
+        "tar-gz": "tar.gz-Archiv",
+        "files": "Einzelne Dateien"
+      },
+      "packageHint": {
+        "zip": "Eine Datei mit allen Gerber-, Bohr- und Bestückungsdaten. Wird von Leiterplattenherstellern angenommen und von Windows, macOS und Linux geöffnet.",
+        "tar-gz": "Eine gepackte Datei, üblich unter macOS und Linux.",
+        "files": "Jede Datei einzeln in den gewählten Ordner."
+      }
     },
     "router": {
       "start": "Autorouter",
       "running": "Autorouter läuft",
       "progress": "{{done}} von {{total}} Verbindungen verlegt.",
-      "result": "Vorschlag: {{done}} von {{total}} Verbindungen, {{vias}} Vias.",
       "cancelled": "Abgebrochen.",
       "timedOut": "Zeitlimit erreicht.",
       "open": "Offen: {{nets}}",
       "accept": "Übernehmen",
-      "discard": "Verwerfen"
+      "discard": "Verwerfen",
+      "proposals": "Routing-Vorschläge",
+      "proposalsHint": "Ein Klick zeigt den Vorschlag auf der Platine. Doppelklick oder „Übernehmen“ setzt ihn als einen Rückgängig-Schritt.",
+      "connections": "{{done}} von {{total}} Verbindungen",
+      "strategy": {
+        "standard": "Ausgewogen",
+        "few_vias": "Wenige Vias",
+        "short_tracks": "Kurze Leiterbahnen",
+        "turned": "Vorzugsrichtungen gedreht",
+        "long_first": "Lange Verbindungen zuerst"
+      },
+      "vias": "Vias: {{count}}"
+    },
+    "showDimensions": "Bemaßung anzeigen",
+    "outlineSize": {
+      "open": "Umriss nach Maß …",
+      "title": "Platinenumriss nach Maß",
+      "width": "Breite (mm)",
+      "height": "Höhe (mm)",
+      "x": "Linke Kante X (mm)",
+      "y": "Obere Kante Y (mm)",
+      "hint": "Breite und Höhe größer als 0 und höchstens {{max}} mm. Komma oder Punkt sind erlaubt."
+    },
+    "realistic": "Realistische Ansicht",
+    "withoutSchematic": "Dieses Projekt hat keinen Schaltplan: Die Netze stehen an den Pads. „Aus Schaltplan aktualisieren“ würde alle Bauteile entfernen.",
+    "deviation": {
+      "noFootprint": "{{reference}}: kein Footprint zugeordnet. Im Schaltplan unter Eigenschaften einen wählen.",
+      "notPlaced": "{{reference}}: noch nicht auf der Platine ({{footprint}}).",
+      "extra": "{{reference}}: steht nicht im Schaltplan.",
+      "value": "{{reference}}: anderer Wert als im Schaltplan.",
+      "net": "{{reference}} Pin {{pin}}: Netz {{actual}} statt {{expected}}.",
+      "netMissing": "{{reference}} Pin {{pin}}: nicht mit {{expected}} verbunden.",
+      "extraNet": "{{reference}} Pad {{pin}}: Netz {{net}}, im Schaltplan offen.",
+      "more": "… und {{count}} weitere."
+    },
+    "emptyHint": {
+      "sync": "Noch keine Bauteile auf der Platine. Holen Sie sie mit „Aus Schaltplan aktualisieren“ aus dem Schaltplan.",
+      "noParts": "Noch keine Bauteile. Zeichnen Sie zuerst den Schaltplan; seine Bauteile übernehmen Sie dann hierher."
+    },
+    "track": {
+      "title": "Neue Leiterbahn",
+      "width": "Breite",
+      "rule": "Wie in den Regeln ({{value}})",
+      "option": "{{value}} – {{amps}} A",
+      "rise": "Zulässige Erwärmung",
+      "riseValue": "{{value}} °C",
+      "current": "Trägt etwa {{amps}} A bei {{rise}} °C Erwärmung.",
+      "outside": "Außerhalb der Tabelle (0,1 bis 10 mm), kein Richtwert.",
+      "belowMin": "Schmaler als die Mindestbreite der Regeln ({{min}}). Die Prüfung meldet das.",
+      "corner": "Ecke",
+      "corners": {
+        "45": "45°",
+        "90": "90°",
+        "arc": "90° mit Bogen"
+      },
+      "basis": "Richtwerte nach IPC-2221 für 35 µm Kupfer auf einer Außenlage, Quelle Multi Circuit Boards. Nur zur groben Abschätzung. Die Taste / wechselt die Ecke."
+    },
+    "draw": {
+      "layers": "Weitere Lagen",
+      "title": "Zeichnen",
+      "kind": "Form",
+      "width": "Linienbreite",
+      "filled": "Gefüllt",
+      "text": "Text",
+      "textTitle": "Text auf der Leiterplatte",
+      "textHeight": "Schrifthöhe",
+      "keepoutHint": "In einer Sperrfläche darf auf keiner Lage Kupfer liegen. Kupferflächen füllen um sie herum, die DRC meldet Bahnen, Vias und Pads darin.",
+      "layer": {
+        "silk_top": "Bestückungsdruck oben",
+        "silk_bottom": "Bestückungsdruck unten",
+        "mask_top": "Lötstopp oben (Öffnung)",
+        "mask_bottom": "Lötstopp unten (Öffnung)",
+        "paste_top": "Lotpaste oben",
+        "paste_bottom": "Lotpaste unten",
+        "mechanical": "Mechanik",
+        "documentation": "Dokumentation",
+        "keepout": "Sperrfläche",
+        "copper_top": "Kupfer oben (Text, Grafik)",
+        "copper_bottom": "Kupfer unten (Text, Grafik)"
+      },
+      "kinds": {
+        "line": "Linie",
+        "rect": "Rechteck",
+        "circle": "Kreis",
+        "polygon": "Fläche",
+        "text": "Text"
+      },
+      "hint": {
+        "line": "Klicken setzt Punkte, Enter, Doppelklick oder Rechtsklick beendet die Linie.",
+        "rect": "Ziehen Sie das Rechteck mit der Maus auf.",
+        "circle": "Ziehen Sie vom Mittelpunkt aus, der Abstand ist der Radius.",
+        "polygon": "Klicken setzt Ecken, Enter, Doppelklick oder ein Klick auf die erste Ecke schließt die Fläche.",
+        "text": "Klicken Sie, wo der Text stehen soll. Er wird an dieser Stelle zentriert."
+      },
+      "maskOpen": "Lötstopp öffnen (blankes Kupfer)",
+      "copperHint": "Text und Grafik im Kupfer haben kein Netz. Die DRC prüft den Abstand zu allem anderen Kupfer, Kupferflächen und Autorouter halten Abstand. Ohne Häkchen liegen sie unter dem Lötstopplack.",
+      "textEditTitle": "Text bearbeiten"
+    },
+    "graphic": {
+      "title": "Grafik einfügen",
+      "file": "SVG-Datei",
+      "noFile": "Keine Datei gewählt",
+      "choose": "Auswählen …",
+      "filter": "SVG-Grafik",
+      "layer": "Lage",
+      "width": "Breite (mm)",
+      "widthRange": "Die Breite muss zwischen {{min}} und {{max}} mm liegen.",
+      "hint": "Flächen und Linien der Grafik werden gefüllt übernommen, Farben nicht. Texte in der SVG müssen in Pfade umgewandelt sein. Nach „Platzieren“ hängt die Grafik an der Maus; ein Klick setzt sie, Esc bricht ab.",
+      "place": "Platzieren"
     }
   },
   "drc": {
@@ -555,7 +1175,9 @@
     "outside_board": "{{reference}} liegt nicht vollständig auf der Platine.",
     "component_overlap": "{{a}} und {{b}} überlappen sich.",
     "invalid_layer": "Kupfer auf Lage {{layer}}, die es nicht gibt.",
-    "unknown_net": "Kupfer im Netz {{net}}, das kein Pad hat."
+    "unknown_net": "Kupfer im Netz {{net}}, das kein Pad hat.",
+    "keepout": "Kupfer des Netzes {{net}} liegt in einer Sperrfläche.",
+    "keepout_zone": "Die Kupferfläche des Netzes {{net}} reicht in eine Sperrfläche. Sie füllt dort nicht."
   },
   "sim": {
     "analysis": "Analyse",
@@ -594,7 +1216,6 @@
     "value": "Wert",
     "traces": "Kurven",
     "db": "Betrag in dB",
-    "unitLabel": "Einheit",
     "plot": "Diagramm der Ergebnisse in {{unit}}",
     "readout": "bei {{x}}: {{values}}",
     "models": "Verwendete Modelle",
@@ -655,22 +1276,47 @@
     "bottom": "Unten",
     "builtin": "Körper",
     "none": "Keins",
-    "imported": "{{name}}",
     "selectHint": "Bauteil wählen, um ein Modell für seinen Footprint zu importieren.",
     "footprint": "Footprint: {{id}}",
     "scale": "Maßstab, mm je Dateieinheit",
     "zOffset": "Höhe über der Platte, mm",
     "importModel": "Modell importieren",
     "removeModel": "Modell entfernen",
-    "importNote": "Gelesen werden STL, OBJ und WRL; bei WRL nur Flächenlisten ohne Transformationen. Bitte die Rechte an importierten Modellen prüfen. Sie werden im Projekt gespeichert.",
+    "importNote": "Gelesen werden STEP, STL, OBJ und WRL; bei WRL nur Flächenlisten ohne Transformationen, bei STEP ohne Farben. Bitte die Rechte an importierten Modellen prüfen. Sie werden im Projekt gespeichert.",
     "thickness": "Plattendicke, mm",
     "clearance": "Abstand zwischen Bauteilen, mm",
     "maxTop": "Höhengrenze oben, mm",
     "maxBottom": "Höhengrenze unten, mm",
     "noLimit": "Keine Grenze",
     "apply": "Übernehmen",
-    "bodiesNote": "Eingebaute Körper zeigen typische Formen, nicht die genaue Kontur eines bestimmten Herstellerbauteils.",
-    "footprintNote": "Ein Modell gilt für alle Bauteile mit diesem Footprint."
+    "bodiesNote": "Körper zeigen typische Formen nach Bauform, nicht die genaue Kontur eines bestimmten Herstellerbauteils. Bedrahtete Widerstände tragen die Farbringe ihres Werts.",
+    "provisionalOutline": "Die Leiterplatte hat noch keinen Umriss. Gezeigt wird eine vorläufige Platte um die Bauteile.",
+    "footprintNote": "Ein Modell gilt für alle Bauteile mit diesem Footprint.",
+    "step": {
+      "export": "Als STEP exportieren …",
+      "filter": "STEP-Datei",
+      "written": "Geschrieben: {{file}} mit {{parts}} Bauteilen und {{holes}} Bohrungen.",
+      "modelBoxes": "Teile mit importiertem Modell (Anzahl: {{models}}) stehen als Hüllquader darin."
+    },
+    "kicadModels": {
+      "load": "3D-Modelle aus KiCad laden",
+      "result": "Geladen: {{loaded}} Modelle. Ohne Modell geblieben: {{missing}}."
+    },
+    "colorCode": {
+      "label": "Farbcode",
+      "black": "schwarz",
+      "brown": "braun",
+      "red": "rot",
+      "orange": "orange",
+      "yellow": "gelb",
+      "green": "grün",
+      "blue": "blau",
+      "violet": "violett",
+      "grey": "grau",
+      "white": "weiß",
+      "gold": "gold",
+      "silver": "silber"
+    }
   },
   "ai": {
     "note": "Antworten eines Modells können falsch sein. Bitte Pinbelegungen, Grenzwerte und Bauteilempfehlungen am Datenblatt prüfen.",
@@ -698,7 +1344,9 @@
       "locality": {
         "local": "Lokal: Die Daten bleiben auf diesem Rechner.",
         "external": "Extern: Die Daten verlassen diesen Rechner, nur mit Ihrer Zustimmung."
-      }
+      },
+      "current": "Modell {{model}} bei {{url}}",
+      "change": "In den Einstellungen ändern"
     },
     "key": {
       "title": "API-Schlüssel",
@@ -749,7 +1397,7 @@
       "noProvider": "Um ein Modell zu fragen, bitte einen Anbieter einstellen. Die Regelanalyse oben funktioniert auch ohne.",
       "answerLabel": "Antwort des Modells, ungeprüft",
       "youLabel": "Sie",
-      "waiting": "Warte auf die Antwort …",
+      "waiting": "Warten auf die Antwort …",
       "truncated": "Die Antwort hat die Längengrenze erreicht und ist unvollständig.",
       "refused": "Das Modell oder sein Anbieter hat die Antwort abgelehnt.",
       "usage": "{{seconds}} s, {{input}} Tokens gesendet, {{output}} Tokens erhalten.",
@@ -914,11 +1562,12 @@
       "done": "Der Konflikt ist gelöst."
     },
     "merged": "zusammengeführt: {{here}} von hier, {{there}} von dort",
-    "mergedDeviations": "Schaltplan und Leiterplatte unterscheiden sich jetzt an {{count}} Stellen. Bitte im Modul Leiterplatte prüfen."
+    "mergedDeviations": "Schaltplan und Leiterplatte unterscheiden sich jetzt an {{count}} Stellen. Bitte im Modul Leiterplatte prüfen.",
+    "manage": "Speicherziele in den Einstellungen verwalten"
   },
   "team": {
     "title": "Team",
-    "noCloud": "Teams brauchen eine TronicCAD-Cloud oder einen Teamserver. Bitte unter Cloud hinzufügen.",
+    "noCloud": "Teams brauchen eine TronicCAD-Cloud oder einen Teamserver. Melden Sie sich unter Einstellungen, Team an.",
     "server": "Server",
     "team": "Team",
     "yourRole": "Ihre Rolle: {{role}}",
@@ -1013,12 +1662,14 @@
       "share_remove": "Freigabe beendet"
     },
     "assign": "Bereiche zuweisen",
-    "assignHint": "Mitarbeiter können nur ändern, was ihnen zugewiesen ist."
+    "assignHint": "Mitarbeiter können nur ändern, was ihnen zugewiesen ist.",
+    "openSettings": "Einstellungen öffnen"
   },
   "update": {
     "title": "Updates",
     "version": "Version {{version}}",
     "notConfigured": "In diese Fassung ist kein Update-Server eingebaut. Sie sucht nicht nach Updates.",
+    "downloadPage": "Neue Versionen auf GitHub …",
     "channel": "Kanal",
     "channelHint": "Beta und Developer sind weniger geprüft. Ein Wechsel geht nie auf eine ältere Version zurück.",
     "automatic": "Täglich automatisch nach Updates suchen",
@@ -1065,7 +1716,7 @@
     "copy": "Kopieren",
     "copied": "Kopiert",
     "notices": "Lizenzhinweise der verwendeten Fremdkomponenten liegen im Programmordner in THIRD_PARTY_NOTICES.md.",
-    "thirdParty": "Fremdkomponenten",
+    "thirdParty": "Lizenzen und Open-Source-Komponenten",
     "openSource": "TronicCAD ist freie Software unter der Apache-Lizenz 2.0.",
     "thirdPartyAbout": "TronicCAD enthält und nutzt die folgenden Fremdprogramme und Quelltexte. Sie stehen unter ihren eigenen Lizenzen.",
     "ownLicense": "Lizenz von TronicCAD",
@@ -1084,7 +1735,44 @@
       "builtin": "Eingebaut, Einstellungen",
       "optional_ai": "Optional, von Ihnen installiert",
       "selfhost": "Optional, beim Selbsthosting"
-    }
+    },
+    "shortcuts": {
+      "title": "Tastenkürzel",
+      "group": {
+        "general": "Überall",
+        "schematic": "Schaltplan",
+        "pcb": "Leiterplatte"
+      },
+      "action": {
+        "new": "Neues Projekt",
+        "open": "Projekt öffnen",
+        "save": "Speichern",
+        "saveAs": "Speichern unter",
+        "undo": "Rückgängig",
+        "redo": "Wiederholen",
+        "cancel": "Werkzeug oder Dialog abbrechen",
+        "select": "Auswählen",
+        "wire": "Leitung zeichnen",
+        "bus": "Bus zeichnen",
+        "label": "Netzlabel setzen",
+        "noConnect": "Nicht-verbunden-Markierung",
+        "junction": "Verbindungsstelle",
+        "rotate": "Auswahl drehen",
+        "mirror": "Auswahl spiegeln",
+        "clipboard": "Kopieren, Ausschneiden, Einfügen",
+        "selectAll": "Alles auswählen",
+        "fit": "Alles anzeigen",
+        "route": "Leiterbahn verlegen",
+        "via": "Via setzen, beim Verlegen Lage wechseln",
+        "flip": "Bauteil auf die andere Seite",
+        "close": "Umriss oder Fläche schließen"
+      }
+    },
+    "libraries": "Bauteilbibliotheken",
+    "librariesAbout": "Bauteile, die Sie verwenden, tragen ihre Herkunft und Lizenz im Projekt mit sich. Die eingebaute Bibliothek steht unter derselben Lizenz wie TronicCAD.",
+    "builtinLibrary": "TronicCAD-Bibliothek (mitgeliefert)",
+    "kicadLicense": "Die KiCad-Bibliotheken stehen unter CC-BY-SA 4.0 mit einer Ausnahme für damit erstellte Entwürfe. Den genauen Wortlaut veröffentlicht das KiCad-Projekt unter kicad.org/libraries/license. TronicCAD liefert diese Bibliotheken nicht mit, sie werden aus Ihrer KiCad-Installation gelesen.",
+    "disclaimer": "Haftungsbeschränkung"
   },
   "extensions": {
     "title": "Erweiterungen",
@@ -1106,5 +1794,1235 @@
     "confirm": "Ja, vertrauen",
     "cancel": "Abbrechen",
     "saved": "Gespeichert: {{files}} in {{folder}}"
+  },
+  "menu": {
+    "label": "Menü",
+    "file": "Datei",
+    "edit": "Bearbeiten",
+    "tools": "Werkzeuge",
+    "help": "Hilfe",
+    "quit": "Beenden",
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einfügen",
+    "selectAll": "Alles auswählen",
+    "rotate": "Drehen",
+    "delete": "Löschen",
+    "settings": "Einstellungen …",
+    "handbook": "Handbuch",
+    "updates": "Nach Updates suchen …",
+    "licenses": "Lizenzen und Open-Source-Komponenten",
+    "about": "Über TronicCAD",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "designer": "Symboleditor",
+    "importKicad": "KiCad-Projekt importieren …",
+    "importEasyeda": "EasyEDA-Projekt importieren …",
+    "archive": "Projekt archivieren …",
+    "restoreArchive": "Archiv wiederherstellen …",
+    "fabExport": "Fertigungsdaten exportieren …",
+    "readiness": "Prüfliste „bestellbereit“ …",
+    "gerber": "Gerber-Ansicht …",
+    "stepExport": "STEP exportieren …",
+    "bom": "Stückliste und Preise …",
+    "frame": "Zeichnungsrahmen …",
+    "pdf": "Schaltplan als PDF exportieren …",
+    "print": "Schaltplan drucken …",
+    "projectDetails": "Projektdetails",
+    "insertGraphic": "Grafik einfügen …",
+    "snippetSave": "Markierte Bauteile als Snippet speichern …",
+    "snippetInsert": "Snippet einfügen …",
+    "snippets": "Snippets verwalten …",
+    "footprintEditor": "Footprinteditor"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "section": {
+      "general": "Allgemein",
+      "projects": "Projekte",
+      "updates": "Updates",
+      "libraries": "Bibliotheken",
+      "profile": "Benutzerdaten",
+      "ai": "KI-Anbieter",
+      "cloud": "Cloud-Speicher",
+      "team": "Team",
+      "share": "Teilen",
+      "schematic": "Schaltplaneditor",
+      "pcb": "Leiterplatteneditor"
+    },
+    "language": "Sprache",
+    "theme": {
+      "label": "Erscheinungsbild",
+      "system": "Wie das System",
+      "dark": "Dunkel",
+      "light": "Hell",
+      "hint": "Gilt für Menüs, Leisten und Dialoge. Die Zeichenflächen von Schaltplan und Leiterplatte bleiben dunkel."
+    },
+    "projectsDirectory": "Standardordner für neue Projekte",
+    "reset": "Zurücksetzen",
+    "saveOnSwitch": {
+      "label": "Beim Verlassen von Schaltplan, Leiterplatte, 3D-Ansicht oder KI-Assistent mit ungespeicherten Änderungen",
+      "auto": "Automatisch speichern",
+      "ask": "Nachfragen",
+      "off": "Nichts tun"
+    },
+    "autosaveHint": "Unabhängig davon sichert TronicCAD alle 30 Sekunden eine Kopie zur Wiederherstellung nach einem Absturz.",
+    "translate": {
+      "label": "Meldungen anderer Programme übersetzen",
+      "ask": "Beim ersten Mal fragen",
+      "yes": "Mit dem KI-Anbieter übersetzen",
+      "no": "Nicht übersetzen",
+      "hint": "Fehlermeldungen anderer Programme und des KI-Anbieters kommen oft auf Englisch. Zum Übersetzen geht nur der Text der Meldung an den eingestellten KI-Anbieter, keine Projektdaten."
+    },
+    "toolLabels": {
+      "label": "Werkzeuge im Schaltplan und auf der Leiterplatte",
+      "icons": "Nur Symbole",
+      "text": "Symbole mit Namen",
+      "hint": "Das Tastenkürzel steht im Hinweis, wenn Sie mit der Maus auf ein Werkzeug zeigen."
+    },
+    "ai": {
+      "hint": "Der hier gewählte Anbieter gilt im ganzen Programm: im KI-Assistenten, beim Bauteil aus dem Datenblatt und beim Übersetzen von Meldungen."
+    },
+    "cloud": {
+      "hint": "Speicherziele für Synchronisation und Sicherung. Sie gelten für alle Projekte, verknüpft wird im Projekt unter Cloud."
+    },
+    "team": {
+      "hint": "Anmeldung bei einer TronicCAD-Cloud oder einem Teamserver. Teams, Mitglieder und Freigaben verwalten Sie danach im Projekt unter Team.",
+      "accounts": "Angemeldete Server",
+      "none": "Noch bei keinem Server angemeldet."
+    },
+    "profile": {
+      "hint": "Alle Angaben sind freiwillig und bleiben auf diesem Rechner. Sie sind für das Schriftfeld von Zeichenblättern gedacht und werden nicht weitergegeben.",
+      "company": "Firma",
+      "firstName": "Vorname",
+      "lastName": "Name",
+      "street": "Straße und Hausnummer",
+      "postalCode": "Postleitzahl",
+      "city": "Ort",
+      "country": "Land",
+      "email": "E-Mail",
+      "phone": "Telefon",
+      "save": "Speichern",
+      "saved": "Gespeichert.",
+      "department": "Abteilung"
+    },
+    "editor": {
+      "frameTitle": "Zeichnungsrahmen für neue Projekte",
+      "frame": "Zeichnungsrahmen",
+      "noFrame": "Kein Rahmen",
+      "editFrame": "Bearbeiten …",
+      "frameHint": "Neue Projekte beginnen auf {{size}} in diesem Rahmen. Ersteller, Abteilung, Eigentümer, Titel und Datum kommen beim Anlegen aus den Benutzerdaten.",
+      "noFrameHint": "Neue Projekte beginnen ohne Rahmen.",
+      "grid": "Raster",
+      "unit": "Einheit",
+      "units": {
+        "mil": "mil (Tausendstel Zoll)",
+        "mm": "Millimeter"
+      },
+      "size": "Rastergröße",
+      "offGrid": "Die Pins der Symbole liegen auf 50 mil. Mit diesem Raster können Pins neben dem Raster liegen und Leitungen sie verfehlen.",
+      "crosshair": "Fadenkreuz",
+      "crosshairs": {
+        "small": "Kleines Fadenkreuz",
+        "full": "Fensterfüllendes Fadenkreuz"
+      },
+      "crosshairAlways": "Fadenkreuz immer anzeigen",
+      "crosshairHint": "Ohne Haken erscheint das Fadenkreuz nur beim Zeichnen, sonst zeigt ein kleines Zeigerkreuz den Rasterpunkt."
+    }
+  },
+  "about": {
+    "title": "Über TronicCAD",
+    "summary": "TronicCAD ist ein freies Programm für Schaltpläne, Leiterplatten, Simulation und 3D-Ansicht.",
+    "version": "Version",
+    "license": "Lizenz",
+    "licenseValue": "Apache-Lizenz 2.0",
+    "copyright": "Urheberrecht",
+    "website": "Webseite",
+    "warranty": "Ohne Gewährleistung, soweit gesetzlich zulässig. Einzelheiten stehen in der Lizenz.",
+    "licenses": "Lizenzen und Open-Source-Komponenten"
+  },
+  "keys": {
+    "ctrl": "Strg",
+    "delete": "Entf"
+  },
+  "designer": {
+    "title": "Symboleditor",
+    "footprint": "Footprint",
+    "badModel": "Bitte Maßstab und Höhenversatz des 3D-Modells prüfen.",
+    "saved": "„{{name}}“ ist in der Bibliothek „{{library}}“ gespeichert.",
+    "save": "In Bibliothek speichern",
+    "preview": "Vorschau",
+    "tight": "Diese Pads liegen enger als 0,2 mm: {{pairs}}",
+    "reviewNote": "Prüfen Sie die Maße gegen das Datenblatt, bevor Sie Platinen bestellen.",
+    "noParts": "Noch keine eigenen Bauteile.",
+    "pads": {
+      "title": "Pads",
+      "number": "Nr.",
+      "x": "X (mm)",
+      "y": "Y (mm)",
+      "width": "Breite",
+      "height": "Höhe",
+      "shape": "Form",
+      "drill": "Bohrung",
+      "add": "Pad hinzufügen",
+      "remove": "Pad {{number}} entfernen"
+    },
+    "shapes": {
+      "rect": "Rechteck",
+      "round": "Rund",
+      "oblong": "Langloch"
+    },
+    "body": {
+      "title": "Körper",
+      "width": "Breite (mm)",
+      "length": "Länge (mm)",
+      "height": "Höhe (mm)",
+      "color": "Farbe"
+    },
+    "colors": {
+      "black": "Schwarz",
+      "beige": "Beige",
+      "blue": "Blau",
+      "red": "Rot",
+      "green": "Grün",
+      "silver": "Silber"
+    },
+    "model": {
+      "title": "3D-Modell (optional)",
+      "none": "Kein Modell gewählt",
+      "scale": "Maßstab",
+      "zOffset": "Höhenversatz (mm)"
+    },
+    "datasheet": {
+      "start": "Aus Datenblatt vorschlagen (KI) …",
+      "noProvider": "Dafür braucht es einen KI-Anbieter. Richten Sie ihn im Modul „KI-Assistent“ ein; ein lokaler Server hält das Datenblatt auf diesem Rechner.",
+      "pagesTitle": "Datenblatt {{name}}: Seiten wählen",
+      "pagesHint": "Der Text wurde auf diesem Rechner gelesen. Nur die gewählten Seiten gehen an das Modell. Vorgewählt sind die erste Seite, die Seiten zu den Pins und die Zeichnungen des Gehäuses, wenn das Datenblatt nur eines zeigt.",
+      "pages": "Seiten",
+      "page": "Seite {{number}}",
+      "emptyPage": "(kein Text, vielleicht ein Bild)",
+      "total": "Gewählt: {{count}} von höchstens {{limit}} Zeichen",
+      "prepare": "Weiter: Inhalt ansehen",
+      "consentTitle": "Datenblatt an externen Anbieter senden?",
+      "waiting": "Das Modell liest das Datenblatt",
+      "waitingHint": "Modell {{model}}. Das kann bei lokalen Modellen einige Minuten dauern.",
+      "banner": "KI-Vorschlag aus dem Datenblatt, ungeprüft",
+      "bannerHint": "Modell {{model}} über {{origin}}. Das Modell kann Pins, Maße und Namen erfinden oder vertauschen. Vergleichen Sie jeden Wert mit dem Datenblatt, besonders Pinbelegung und Pad-Maße.",
+      "uncertain": "Unsicher laut Modell",
+      "problems": "Nicht übernommen",
+      "noPart": "Die Antwort enthielt keinen lesbaren Bauteilvorschlag. Die Antwort des Modells:",
+      "checked": "Ich habe alle Werte mit dem Datenblatt verglichen.",
+      "mustCheck": "Bitte bestätigen Sie zuerst, dass Sie den Vorschlag mit dem Datenblatt verglichen haben.",
+      "discard": "Vorschlag verwerfen",
+      "answer": "Antwort des Modells",
+      "problem": {
+        "pinWithoutNumber": "Pin ohne Nummer: {{detail}}",
+        "pinTwice": "Pinnummer doppelt: {{detail}}",
+        "pinKind": "Unbekannte Pinart, als passiv übernommen: {{detail}}",
+        "footprintInvalid": "Footprint-Vorlage ungültig: {{detail}}",
+        "footprintField": "Footprint-Angabe fehlt oder ist ungültig: {{detail}}",
+        "padField": "Pad mit fehlender oder ungültiger Angabe: {{detail}}",
+        "noFootprint": "Kein Footprint vorgeschlagen",
+        "noBody": "Keine Gehäusemaße vorgeschlagen",
+        "pinWithoutPad": "Pins ohne Pad: {{detail}}",
+        "noPins": "Keine Pins vorgeschlagen",
+        "drillOnSmd": "Bohrungen bei einem SMD-Gehäuse ({{detail}}): Das Modell hat vermutlich Gehäuse verwechselt"
+      },
+      "chars": "{{count}} Zeichen",
+      "choosePackage": "Das Datenblatt zeigt mehrere Gehäuse ({{families}}). Wählen Sie die Zeichnungen und das Lötflächenbild Ihres Gehäuses dazu. Mit allen zusammen vertauscht das Modell leicht die Maße.",
+      "topicPins": "Pins",
+      "topicPackage": "Gehäuse",
+      "topicPackageNamed": "Gehäuse {{name}}",
+      "cut": "Der Server hat diese Anfrage womöglich abgeschnitten: Das Modell sah dann nur einen Teil des Datenblatts, vielleicht nicht einmal den Auftrag. Wählen Sie weniger Seiten oder erhöhen Sie den Kontext im Server.",
+      "cutKnown": "Der Server hat diese Anfrage womöglich abgeschnitten: Das Modell sah dann nur einen Teil des Datenblatts, vielleicht nicht einmal den Auftrag. Kontext des Modells: {{limit}} Tokens. Wählen Sie weniger Seiten oder erhöhen Sie bei Ollama OLLAMA_CONTEXT_LENGTH."
+    },
+    "library": {
+      "title": "Speichern in",
+      "label": "Bibliothek",
+      "new": "Neue Bibliothek …"
+    },
+    "replace": {
+      "title": "Bauteil ersetzen?",
+      "text": "In der Bibliothek „{{library}}“ gibt es schon ein Bauteil „{{name}}“. Projekte, die es verwenden, behalten ihre Kopie.",
+      "confirm": "Ersetzen",
+      "footprint": "In der Bibliothek „{{library}}“ gibt es schon einen Footprint „{{name}}“. Symbole, die ihn verwenden, bekommen den neuen."
+    },
+    "symbol": {
+      "title": "Symbol",
+      "tools": "Zeichenwerkzeuge",
+      "canvas": "Symbol zeichnen",
+      "tool": {
+        "select": "Auswählen",
+        "line": "Linie",
+        "rect": "Rechteck",
+        "circle": "Kreis",
+        "arc": "Bogen",
+        "polygon": "Fläche",
+        "text": "Text",
+        "pin": "Pin",
+        "origin": "Ursprung"
+      },
+      "delete": "Löschen",
+      "newText": "Text",
+      "hint": {
+        "select": "Klicken wählt, Ziehen verschiebt, Entf löscht, R dreht, X spiegelt. Mausrad zoomt, Pos1 zeigt alles.",
+        "line": "Klicken setzt Punkte, Enter, Doppelklick oder Rechtsklick beendet die Linie.",
+        "rect": "Erst eine Ecke, dann die gegenüberliegende anklicken.",
+        "circle": "Erst den Mittelpunkt, dann einen Punkt auf dem Kreis anklicken.",
+        "arc": "Mittelpunkt, Anfang und Ende des Bogens nacheinander anklicken.",
+        "polygon": "Klicken setzt Ecken, Enter, Doppelklick oder ein Klick auf die erste Ecke schließt die Fläche.",
+        "text": "Klicken setzt einen Text, den Sie rechts ändern.",
+        "pin": "Klicken setzt einen Pin auf das Raster. Nummer, Name, Art und Richtung ändern Sie unten.",
+        "origin": "Klicken setzt den Ursprung des Symbols auf diesen Rasterpunkt."
+      },
+      "pin": "Pin",
+      "pinNumber": "Nummer",
+      "pinName": "Name",
+      "pinKind": "Art",
+      "pinDirection": "Richtung",
+      "pinLength": "Länge",
+      "directions": {
+        "right": "Nach rechts (Pin links)",
+        "left": "Nach links (Pin rechts)",
+        "up": "Nach oben (Pin unten)",
+        "down": "Nach unten (Pin oben)"
+      },
+      "hideName": "Name ausblenden",
+      "hideNumber": "Nummer ausblenden",
+      "shape": "Form",
+      "text": "Text",
+      "textSize": "Schriftgröße",
+      "filled": "Gefüllt",
+      "startAngle": "Anfang (Grad)",
+      "endAngle": "Ende (Grad)",
+      "shapeHint": "Verschieben Sie die Form mit dem Werkzeug Auswählen.",
+      "problem": {
+        "noPins": "Das Symbol braucht mindestens einen Pin.",
+        "duplicate": "Pin {{number}} gibt es zweimal.",
+        "offGrid": "Pin {{number}} liegt nicht auf dem Raster.",
+        "noNumber": "Ein Pin hat keine Nummer."
+      },
+      "kinds": {
+        "input": "Eingang",
+        "output": "Ausgang",
+        "bidirectional": "Bidirektional",
+        "tri_state": "Tri-State",
+        "passive": "Passiv",
+        "power_in": "Versorgung Eingang",
+        "power_out": "Versorgung Ausgang",
+        "open_collector": "Open Collector",
+        "open_emitter": "Open Emitter",
+        "not_connected": "Nicht verbunden",
+        "supply_port": "Versorgungsanschluss"
+      },
+      "rotate": "Drehen",
+      "mirror": "Spiegeln",
+      "fit": "Alles zeigen",
+      "arrange": "Als Kasten anordnen",
+      "pinStyle": "Grafikstil",
+      "styles": {
+        "line": "Linie",
+        "inverted": "Invertiert",
+        "clock": "Takt",
+        "inverted_clock": "Invertierter Takt",
+        "input_low": "Eingang aktiv-low",
+        "output_low": "Ausgang aktiv-low",
+        "falling_edge": "Fallende Flanke",
+        "non_logic": "Nicht-logisch"
+      }
+    },
+    "pinouts": {
+      "start": "Pinbelegung aus Datenblatt lesen (ohne KI) …",
+      "reading": "Lese Pinbilder …",
+      "none": "In diesem Datenblatt wurde kein Pinbild mit lesbarem Text gefunden. Eingescannte Bilder lassen sich nicht lesen.",
+      "footprint": "Footprint {{name}}",
+      "noFootprint": "kein passender Footprint, bitte von Hand wählen",
+      "check": "Die Pins wurden aus den Bildern gelesen. Prüfen Sie Namen und Arten mit dem Datenblatt, bevor Sie Platinen bestellen.",
+      "saved": "Gespeichert in „{{library}}“: {{names}}.",
+      "skipped": "Ohne passenden Footprint übersprungen: {{titles}}.",
+      "existing": "Gibt es schon, nicht ersetzt: {{names}}.",
+      "found": "Gefundene Gehäuse: {{count}}.",
+      "loadedWithFootprint": "Symbol und Footprint „{{footprint}}“ übernommen. Prüfen Sie beides mit dem Datenblatt und speichern Sie."
+    },
+    "copy": {
+      "title": "Kopie eines Symbols",
+      "hint": "Ein Symbol der TronicCAD-Bibliothek oder einer KiCad-Quelle als Kopie laden, ändern und unter neuem Namen in einer eigenen Bibliothek speichern. Das Original bleibt unverändert.",
+      "part": "Symbol",
+      "load": "Als Kopie laden",
+      "name": "{{name}} (eigen)",
+      "loaded": "„{{name}}“ ist als Kopie geladen. Speichern Sie es unter neuem Namen in einer eigenen Bibliothek."
+    },
+    "datasheetFile": {
+      "browse": "Durchsuchen …",
+      "copied": "Datenblatt in die Bibliothek kopiert: {{path}}",
+      "known": "Dieses Datenblatt liegt schon in der Bibliothek und wurde nicht noch einmal kopiert: {{path}}"
+    },
+    "progress": {
+      "text": "Datenblatt wird gelesen …",
+      "drawings": "Pinbilder suchen: Seite {{done}} von {{total}}",
+      "tables": "Maßtabellen suchen: Seite {{done}} von {{total}}"
+    },
+    "review": {
+      "title": "Prüfliste aus dem Datenblatt",
+      "hint": "Prüfen Sie jedes Bauteil gegen das Datenblatt. Erst die als geprüft markierten gehen in die Bibliothek. Übernommene, entfernte und in den Symboleditor geladene Bauteile verschwinden aus der Liste; es bleibt nur, was noch zu prüfen ist.",
+      "name": "Name",
+      "status": {
+        "open": "offen",
+        "checked": "geprüft"
+      },
+      "packages": "{{titles}} · Seite {{pages}}",
+      "merged": "{{count}} gleiche Gehäuse zusammengefasst",
+      "symbolOf": "Symbol von {{name}}",
+      "footprintOf": "Footprint von {{name}}",
+      "bodyOf": "3D-Schaubild von {{name}}",
+      "loading": "Footprint wird erzeugt …",
+      "pins": "Pins ({{count}})",
+      "checked": "Geprüft",
+      "edit": "Im Symboleditor bearbeiten",
+      "remove": "Entfernen",
+      "discard": "Prüfliste verwerfen",
+      "save": "Geprüfte in die Bibliothek übernehmen ({{count}})",
+      "unnamed": "Bauteil"
+    },
+    "dimensions": {
+      "title": "Maße aus dem Datenblatt (mm)",
+      "source": "Gelesen von Seite {{page}}: {{title}}",
+      "typed": "Von Hand eingetragen.",
+      "inches": "in inch gedruckt, in mm umgerechnet",
+      "unitAssumed": "Die Tabelle nennt keine Einheit; die Werte wurden als Millimeter gelesen. Bitte prüfen.",
+      "symbol": "Maß",
+      "min": "Min",
+      "nom": "Nenn",
+      "max": "Max",
+      "cell": "{{symbol}} {{column}}",
+      "density": "Platz für die Pads (IPC-7351)",
+      "densities": {
+        "most": "Viel (Stufe A)",
+        "nominal": "Normal (Stufe B)",
+        "least": "Wenig (Stufe C)"
+      },
+      "hint": "Aus diesen Maßen entstehen Footprint und 3D-Modell: Pads nach IPC-7351, Körper, Beinchen und Pin-1-Markierung nach Herstellerangabe. Rot markierte Maße fehlen oder stehen in falscher Reihenfolge; dann lässt sich das Bauteil nicht abhaken.",
+      "incomplete": "Es fehlen Maße, oder Min, Nenn und Max stehen in falscher Reihenfolge.",
+      "none": "Keine Maßtabelle zu diesem Gehäuse gefunden; der Footprint kommt aus der Vorlage.",
+      "enter": "Maße eintragen",
+      "meaning": {
+        "A": "Gesamthöhe",
+        "A1": "Abstand Unterseite zur Platine",
+        "b": "Breite eines Anschlusses (bei BGA: Kugeldurchmesser)",
+        "c": "Dicke eines Anschlusses",
+        "D": "Körperlänge",
+        "D2": "Länge des freiliegenden Pads",
+        "E": "Spannweite über die Anschlüsse (bei QFN, DFN und BGA: Körperbreite)",
+        "E1": "Körperbreite",
+        "E2": "Breite des freiliegenden Pads",
+        "e": "Raster",
+        "eA": "Reihenabstand",
+        "L": "Länge des Fußes (bei DIP: Stift unter der Auflage)"
+      }
+    },
+    "previewSymbol": "Symbol",
+    "previewFootprint": "Footprint",
+    "preview3d": "3D",
+    "properties": "Eigenschaften",
+    "saveBoth": "Symbol und Footprint speichern",
+    "footprintName": "Der Footprint braucht einen Namen.",
+    "list": {
+      "title": "Symbole",
+      "new": "Neues Symbol",
+      "search": "Suchen …",
+      "facts": "{{pins}} Pins",
+      "remove": "„{{name}}“ löschen"
+    },
+    "import": {
+      "title": "Aus Datenblatt"
+    },
+    "fields": {
+      "value": "Wert",
+      "description": "Beschreibung",
+      "keywords": "Stichwörter",
+      "filters": "Footprint-Filter",
+      "filtersHint": "Mehrere Filter mit Leerzeichen trennen. * steht für beliebig viele Zeichen, ? für eines oder keines. Die Footprint-Zuweisung zeigt dann nur passende Footprints.",
+      "footprint": "Footprint",
+      "noFootprint": "Kennung, z. B. chip:0805 oder own:Name",
+      "editFootprint": "Im Footprinteditor öffnen",
+      "footprintUnknown": "Dieser Footprint ist nicht bekannt. Prüfen Sie die Kennung."
+    },
+    "pending": {
+      "title": "Footprint aus dem Datenblatt",
+      "hint": "Wird beim Speichern zusammen mit dem Symbol in die Zielbibliothek geschrieben, mit dem 3D-Modell, wenn eines gewählt ist. Name und Modellpfad lassen sich vorher ändern.",
+      "name": "Name des Footprints",
+      "model": "3D-Modell (Datei)",
+      "noModel": "Kein Modell: die 3D-Ansicht zeigt den Körper",
+      "chooseModel": "Modell wählen …",
+      "discard": "Footprint verwerfen"
+    },
+    "paths": {
+      "footprint": "Footprint-Datei",
+      "model": "3D-Modell",
+      "bodyOnly": "kein Modell, Körper aus den Maßen"
+    },
+    "leave": {
+      "title": "Änderungen verwerfen?",
+      "text": "Die Änderungen sind noch nicht gespeichert.",
+      "discard": "Verwerfen"
+    },
+    "pinTable": {
+      "open": "Pin-Tabelle",
+      "title": "Pin-Tabelle",
+      "hint": "Alle Pins auf einen Blick. Änderungen gelten erst mit „Übernehmen“.",
+      "x": "X (mm)",
+      "y": "Y (mm)",
+      "nameShown": "Name sichtbar",
+      "numberShown": "Nummer sichtbar",
+      "remove": "Pin {{number}} entfernen",
+      "add": "Pin hinzufügen",
+      "apply": "Übernehmen",
+      "count": "{{count}} Pins",
+      "noNumber": "Zeile {{row}}: Der Pin hat keine Nummer.",
+      "badPosition": "Zeile {{row}}: Die Position ist keine Zahl.",
+      "grouped": "Nach Name gruppieren",
+      "groups": "Pins nach Name",
+      "numbers": "Nummern",
+      "mixed": "verschieden"
+    }
+  },
+  "sources": {
+    "title": "Bibliotheksquellen",
+    "intro": "Fügen Sie Ordner mit Bauteilbibliotheken hinzu: eigene TronicCAD-Bibliotheken oder Bibliotheken anderer Programme, zum Beispiel KiCad (.kicad_sym und .pretty). Fremde Bibliotheken liest TronicCAD nur und verändert sie nicht. In TronicCAD-Bibliotheken speichern der Symboleditor und der Footprinteditor. Ein verwendetes Teil wird als Kopie ins Projekt übernommen, mit Herkunft, Lizenz und den Änderungen gegenüber dem Original.",
+    "found": "KiCad gefunden: {{path}}",
+    "addFound": "Als Quelle hinzufügen",
+    "addFolder": "Ordner hinzufügen …",
+    "none": "Noch keine Bibliotheksquellen.",
+    "reindex": "Neu einlesen",
+    "remove": "Entfernen",
+    "counts": "{{usable}} von {{symbols}} Symbolen und {{usableFootprints}} von {{footprints}} Footprints nutzbar.",
+    "notUsable": "Nicht nutzbar sind vorerst Teile ohne Pins oder Pads, etwa Logos, Maßstäbe und reine Zeichnungen. Diese Dateien sind lesbar und werden nicht verändert.",
+    "unreadable": "{{count}} Dateien nicht lesbar.",
+    "license": "Lizenz: {{license}}",
+    "status": {
+      "indexing": "Wird eingelesen …",
+      "ready": "Bereit",
+      "missing": "Ordner fehlt",
+      "new": "Noch nicht eingelesen"
+    },
+    "skipped": {
+      "powerSymbol": "Versorgungssymbol, noch nicht unterstützt",
+      "noPins": "ohne Pins",
+      "pinNumberTwice": "Pinnummer doppelt",
+      "pinAtAnAngle": "schräger Pin",
+      "unknownUnit": "unbekannte Einheit",
+      "parentSymbolMissing": "Grundsymbol fehlt",
+      "noName": "ohne Namen"
+    },
+    "changes": {
+      "coordinates": "Einheiten und Y-Richtung umgerechnet",
+      "bezier": "Bézierkurven als Linienzug durch ihre Stützpunkte",
+      "deMorgan": "Alternative De-Morgan-Darstellung weggelassen",
+      "offGrid": "Pins liegen nicht auf dem 1,27-mm-Raster",
+      "unitsSideBySide": "Mehrere Einheiten nebeneinander in einem Symbol",
+      "roundrect": "Pads mit abgerundeten Ecken als Rechteck",
+      "padAngle": "Schräg gedrehte Pads achsparallel angenähert",
+      "customPad": "Pads mit eigener Form als Rechteck angenähert",
+      "slot": "Langlochbohrungen als runde Bohrung",
+      "bottomPad": "Pads nur auf der Unterseite weggelassen",
+      "model": "3D-Modell nicht übernommen, einfacher Körper",
+      "stackedPins": "Mehrere Pins mit gleicher Nummer zu einem zusammengefasst (in KiCad ein Pad)",
+      "aiProposal": "Aus einem Datenblatt von einem KI-Modell vorgeschlagen und vom Benutzer geprüft"
+    },
+    "kind": {
+      "kicad": "KiCad, nur lesen",
+      "tronic": "TronicCAD-Bibliothek"
+    },
+    "reread": "Neu lesen",
+    "licenseNotSet": "Lizenz: nicht angegeben. Sie kann in tronic-library.json eingetragen werden."
+  },
+  "import": {
+    "title": "KiCad-Projekt importiert",
+    "summary": "Bauteile: {{parts}} · Blätter: {{sheets}} · gelesene Dateien: {{files}}. Die KiCad-Dateien wurden nicht verändert.",
+    "notesTitle": "Angepasst oder weggelassen",
+    "footprintHint": "Neben dem Schaltplan lag keine Leiterplatte (.kicad_pcb). Die Footprints verweisen auf KiCad-Bibliotheken. Damit sie auf die Leiterplatte kommen, fügen Sie Ihre KiCad-Installation unter Einstellungen > Bibliotheken hinzu.",
+    "notes": {
+      "powerSymbol": "Versorgungssymbole als Versorgungsanschluss übernommen: {{count}}",
+      "powerFlag": "PWR_FLAG-Markierungen weggelassen (nur für die elektrische Prüfung in KiCad): {{count}}",
+      "hiddenPowerPin": "Unsichtbare Versorgungspins über ein globales Label mit ihrem Netz verbunden: {{count}}",
+      "unitsParked": "Bauteile mit mehreren Einheiten rechts neben dem Plan zusammengefasst, über Labels verbunden: {{count}}",
+      "wireSplit": "Leitungen an Labels oder Pins geteilt: {{count}}",
+      "slantedWire": "Schräge Leitungen rechtwinklig geführt, ohne fremde Punkte zu berühren: {{count}}",
+      "busEntry": "Buseinträge weggelassen (die Verbindung läuft über die Labels): {{count}}",
+      "drawing": "Texte und Zeichnungen weggelassen: {{count}}",
+      "directive": "Netzklassen- und Regelmarkierungen weggelassen: {{count}}",
+      "symbolMissing": "Symbole ohne lesbare Definition weggelassen, etwa Montagelöcher ohne Pins: {{count}}",
+      "symbolUnreadable": "Symboldefinitionen nicht lesbar: {{count}}",
+      "sheetUnreadable": "Unterpläne nicht lesbar: {{count}}",
+      "boardLayerCount": "Anzahl der Kupferlagen angepasst (TronicCAD kennt 1, 2, 4, 6 oder 8)",
+      "boardLayerDropped": "{{count}} Leiterbahnen oder Flächen auf Lagen, die TronicCAD nicht hat, weggelassen",
+      "boardFootprintUnreadable": "{{count}} Footprints nicht lesbar und weggelassen",
+      "boardNoPads": "{{count}} Footprints ohne Pads weggelassen, etwa Logos",
+      "boardPartAngle": "{{count}} Bauteile mit schrägem Winkel: Die Pads liegen richtig, ihre Form folgt dem nächsten rechten Winkel",
+      "boardFootprintVariant": "{{count}} Footprints kommen in abgewandelter Form mehrfach vor und wurden getrennt übernommen",
+      "boardArcTrack": "{{count}} gebogene Leiterbahnen in gerade Stücke zerlegt",
+      "boardTrackUnreadable": "{{count}} Leiterbahnen oder Durchkontaktierungen nicht lesbar",
+      "boardBlindVia": "{{count}} Blind-, Buried- oder Microvias als durchgehende Durchkontaktierung übernommen",
+      "boardRuleArea": "{{count}} Sperrflächen und Regelbereiche weggelassen",
+      "boardTeardrop": "{{count}} Teardrops (Verbreiterungen an Pads) weggelassen",
+      "boardZoneWithoutNet": "{{count}} Kupferflächen ohne Netz weggelassen",
+      "boardZonePart": "{{count}} Kupferflächen aus mehreren Teilen: nur der erste Teil übernommen",
+      "boardZoneUnreadable": "{{count}} Kupferflächen mit ungültigem Umriss weggelassen",
+      "boardOpenOutline": "Der Platinenumriss ist nicht überall geschlossen; offene Stücke weggelassen",
+      "boardNoOutline": "Kein geschlossener Platinenumriss gefunden",
+      "boardCutout": "{{count}} Ausschnitte im Umriss weggelassen (TronicCAD kennt nur einen äußeren Umriss)",
+      "boardDrawing": "{{count}} Texte, Bemaßungen und Zeichnungen der Leiterplatte weggelassen",
+      "boardRules": "Entwurfsregeln aus der KiCad-Projektdatei übernommen",
+      "boardOnly": "{{count}} Bauteile nur auf der Leiterplatte, nicht im Schaltplan. Achtung: „Aus Schaltplan aktualisieren“ entfernt sie.",
+      "boardNetDiffers": "{{count}} Pads haben im übernommenen Schaltplan ein anderes Netz als auf der importierten Leiterplatte. Bitte mit der Entwurfsprüfung kontrollieren.",
+      "boardUnreadable": "Die Leiterplatte (.kicad_pcb) ließ sich nicht lesen und wurde weggelassen",
+      "slantedWireTouches": "Schräge Leitungen, die sich nicht frei rechtwinklig führen ließen; bitte prüfen: {{count}}",
+      "stackedPin": "Pins mit doppelter Nummer über Labels verbunden (ein Pad auf der Platine): {{count}}",
+      "labelOnPowerNet": "Lokale Labels mit dem Namen eines Versorgungsnetzes auf demselben Blatt mit diesem verbunden: {{count}}",
+      "notOnBoard": "Bauteile mit „nicht auf der Platine“ ohne Footprint übernommen: {{count}}",
+      "busMemberJoined": "Signale von Gruppen- und umbenannten Vektorbussen rechts neben dem Plan über Labels verbunden: {{count}}",
+      "boardWithoutSchematic": "{{count}} Bauteile ohne Schaltplan übernommen",
+      "boardSolidRegion": "{{count}} Kupferstücke als Kupferfläche übernommen: TronicCAD füllt sie mit Abstand zu fremden Netzen, EasyEDA vollständig",
+      "boardCopperNetFound": "{{count}} Kupferstücke ohne Netz haben das Netz bekommen, das sie berühren",
+      "boardCopperWithoutNet": "{{count}} Kupferstücke ohne Netz weggelassen, weil sie kein oder mehrere Netze berühren",
+      "boardMaskOpening": "{{count}} Lötstopp- oder Pastenöffnungen ohne Pad weggelassen",
+      "boardFreePad": "{{count}} einzelne Pads außerhalb von Bauteilen weggelassen",
+      "boardUnknownShape": "{{count}} unbekannte Formen weggelassen",
+      "padUnreadable": "{{count}} Pads nicht lesbar und weggelassen",
+      "padPolygon": "{{count}} Pads mit freier Form als Rechteck um die Form übernommen",
+      "padWithoutDrill": "{{count}} durchkontaktierte Pads ohne Bohrung",
+      "padSlot": "{{count}} Langlöcher als runde Bohrung übernommen",
+      "schematicSymbolVariant": "{{count}} Symbole kommen in abgewandelter Form mehrfach vor und wurden getrennt übernommen",
+      "schematicImage": "{{count}} Bilder in Symbolen weggelassen",
+      "schematicUnknownShape": "{{count}} unbekannte Schaltplan-Elemente weggelassen",
+      "schematicPinUnreadable": "{{count}} Pins nicht lesbar und weggelassen",
+      "schematicPartUnreadable": "{{count}} Bauteile nicht lesbar und weggelassen",
+      "schematicPartAngle": "{{count}} Bauteile mit schrägem Winkel: Die Pins liegen richtig, das Symbol folgt dem nächsten rechten Winkel",
+      "schematicNoPins": "{{count}} Teile ohne Pins weggelassen, etwa der Zeichnungsrahmen oder Logos",
+      "schematicPinRepeated": "{{count}} doppelte Pinnummern umbenannt (mit #2 usw.)",
+      "schematicSubPart": "{{count}} Einheiten von Bauteilen mit mehreren Einheiten (etwa U1.1) als eigene Bauteile übernommen",
+      "schematicFlagUnreadable": "{{count}} Netzsymbole nicht lesbar und weggelassen",
+      "schematicNetPort": "{{count}} Netzports als globale Labels übernommen",
+      "schematicWireUnreadable": "{{count}} Leitungen nicht lesbar und weggelassen",
+      "schematicLabelUnreadable": "{{count}} Netzlabels nicht lesbar und weggelassen"
+    },
+    "boardSummary": "Leiterplatte: {{parts}} Bauteile, {{tracks}} Leiterbahnstücke, {{vias}} Durchkontaktierungen, {{zones}} Kupferflächen.",
+    "boardHint": "Die Footprints stammen aus der Leiterplatten-Datei. Für Bauteile, die in KiCad noch nicht platziert waren, fügen Sie Ihre KiCad-Installation unter Einstellungen > Bibliotheken hinzu.",
+    "easyedaTitle": "EasyEDA-Projekt importiert",
+    "easyedaSummary": "Die Leiterplatte wurde als neues Projekt übernommen. Die EasyEDA-Datei wurde nicht verändert.",
+    "easyedaHint": "Es gibt keinen Schaltplan: Die Netze stehen an den Pads der Leiterplatte. „Aus Schaltplan aktualisieren“ würde deshalb alle Bauteile entfernen. Wählen Sie beim Import den Schaltplan-Export mit aus, dann werden beide verbunden.",
+    "easyedaSchematicSummary": "Bauteile: {{parts}} · Blätter: {{sheets}} · gelesene Dateien: {{files}}. Die EasyEDA-Dateien wurden nicht verändert.",
+    "easyedaSchematicHint": "Es wurde keine Leiterplatte mit ausgewählt, die Bauteile haben deshalb noch keine Footprints. Wählen Sie beim Import Schaltplan und Leiterplatte zusammen aus (mit gedrückter Strg-Taste).",
+    "easyedaBothHint": "Schaltplan und Leiterplatte sind verbunden: Die Bauteile haben die Footprints der Leiterplatte, und die Leiterplatte trägt die Netznamen des Schaltplans."
+  },
+  "archive": {
+    "archivedTitle": "Projekt archiviert",
+    "archivedSummary": "Das Archiv enthält das Projekt und {{count}} verknüpfte Dateien.",
+    "archivedHint": "Das Archiv enthält das Projekt so, wie es gerade im Editor steht, auch mit ungespeicherten Änderungen. Die Projektdatei selbst wurde nicht gespeichert und nicht verändert.",
+    "restoredTitle": "Archiv wiederhergestellt",
+    "restoredSummary": "Das Projekt und {{count}} verknüpfte Dateien wurden geprüft und in einen eigenen Ordner entpackt.",
+    "restoredHint": "Die Verweise auf mitgelieferte Dateien zeigen jetzt auf die entpackten Dateien. Das Archiv wurde nicht verändert.",
+    "missingTitle": "Nicht gefundene Dateien: {{count}}",
+    "kind": {
+      "datasheet": "Datenblatt",
+      "model": "3D-Modell"
+    }
+  },
+  "footprintChooser": {
+    "change": "Footprint ändern, aktuell {{name}}",
+    "search": "Footprint suchen",
+    "placeholder": "Suchen, z. B. 0805 oder SOIC-8",
+    "filters": "Filter",
+    "all": "Alle",
+    "onlyFitting": "Nur passende ({{count}} Pins)",
+    "builtin": "TronicCAD",
+    "sources": "Bibliotheksquellen",
+    "padsDiffer": "Pads weichen ab",
+    "searchHint": "Ab zwei Zeichen werden auch die Footprints der Bibliotheksquellen durchsucht.",
+    "pads": "Pads: {{count}}",
+    "count": "Treffer: {{count}}"
+  },
+  "readiness": {
+    "title": "Prüfliste „bestellbereit“",
+    "allGreen": "Alles grün. Die Platine ist bereit für die Bestellung.",
+    "open": "Punkte mit Fehlern: {{errors}} · mit Warnungen: {{warnings}}",
+    "findings": "Fundstellen: {{count}}",
+    "status": {
+      "ok": "in Ordnung",
+      "warning": "Warnung",
+      "error": "Fehler"
+    },
+    "checks": {
+      "erc": "Elektrische Regeln (ERC)",
+      "sync": "Schaltplan und Leiterplatte stimmen überein",
+      "footprints": "Jedes Bauteil hat einen Footprint",
+      "outline": "Geschlossener Umriss",
+      "unrouted": "Keine offenen Verbindungen",
+      "drc": "Designregeln (DRC)",
+      "drills": "Bohrungen und Restringe",
+      "silkscreen": "Bestückungsdruck nicht auf Pads",
+      "values": "Jedes Bauteil hat einen Wert"
+    },
+    "silkOnPad": "Bestückungsdruck von {{reference}} liegt auf Pad {{pad}} von {{padOf}}",
+    "missingValue": "{{reference}} hat keinen Wert; die Stückliste sagt nicht, was zu kaufen ist",
+    "jumpBoard": "Auf der Leiterplatte zeigen",
+    "jumpSchematic": "Im Schaltplan zeigen",
+    "recheck": "Erneut prüfen",
+    "export": "Exportieren",
+    "exportAnyway": "Trotzdem exportieren",
+    "exportNote": "Wer trotzdem exportiert, findet die offenen Punkte im Fertigungspaket in der Datei „…-readiness.json“.",
+    "profile": "Regeln nach dem Fertigerprofil „{{name}}“, Stand {{retrieved}}.",
+    "noProfile": "Regeln ohne Fertigerprofil: Voreinstellungen oder von Hand gesetzt.",
+    "profileChanged": "Danach von Hand geändert."
+  },
+  "gerberView": {
+    "title": "Gerber-Ansicht",
+    "open": "Gerber-Ansicht …",
+    "intro": "Die Fertigungsdateien, wie der Export sie schreibt, von TronicCAD selbst wieder gelesen. Gezeigt wird der Inhalt der Dateien, nicht die Leiterplatte.",
+    "loading": "Dateien werden erzeugt und gelesen …",
+    "layers": "Lagen",
+    "tools": "Werkzeuge der Ansicht",
+    "viewFrom": "Ansicht",
+    "from": {
+      "top": "Von oben",
+      "bottom": "Von unten"
+    },
+    "measure": "Messen",
+    "measureHint": "Zwei Punkte anklicken. Esc beginnt neu.",
+    "distance": "Abstand {{d}} mm (X {{dx}}, Y {{dy}})",
+    "fit": "Einpassen",
+    "mismatchesTitle": "Abgleich mit der Leiterplatte",
+    "noMismatch": "Die Dateien enthalten alle Pads, Vias, Bohrungen und Umrissecken der Leiterplatte.",
+    "mismatch": {
+      "missing_pad": "Pad {{pad}} von {{reference}} fehlt in {{file}}",
+      "missing_via": "Via im Netz {{net}} fehlt in {{file}}",
+      "missing_hole": "Bohrung {{diameter}} mm fehlt in {{file}}",
+      "missing_outline_corner": "Eine Ecke des Umrisses fehlt in {{file}}",
+      "missing_file": "Eine Datei fehlt"
+    },
+    "side": {
+      "top": "oben",
+      "inner": "innen",
+      "bottom": "unten"
+    },
+    "kind": {
+      "copper": "Kupfer L{{number}} ({{side}})",
+      "mask": "Lötstopp {{side}}",
+      "silk": "Bestückungsdruck {{side}}",
+      "paste": "Lotpaste {{side}}",
+      "outline": "Umriss",
+      "drillPlated": "Bohrungen, durchkontaktiert",
+      "drillNonPlated": "Bohrungen, nicht durchkontaktiert",
+      "other": "Sonstige Datei"
+    },
+    "errors": {
+      "truncated": "Die Datei endet vorzeitig (Zeile {{line}}).",
+      "afterEnd": "Nach dem Dateiende steht noch etwas (Zeile {{line}}).",
+      "unknownCommand": "Unbekannter Befehl in Zeile {{line}}: {{detail}}",
+      "unsupported": "Wird nicht unterstützt, Zeile {{line}}: {{detail}}",
+      "missingAperture": "Blende nicht definiert, Zeile {{line}}: {{detail}}",
+      "badAperture": "Fehlerhafte Blende in Zeile {{line}}: {{detail}}",
+      "badFormat": "Fehlerhafte Zahlenformat-Angabe in Zeile {{line}}: {{detail}}",
+      "badNumber": "Fehlerhafte Zahl in Zeile {{line}}: {{detail}}",
+      "noFormat": "Koordinaten vor der Formatangabe (Zeile {{line}}).",
+      "noUnit": "Koordinaten vor der Einheit (Zeile {{line}}).",
+      "openRegion": "Eine Fläche ist nicht abgeschlossen (Zeile {{line}}).",
+      "flashInRegion": "Blitz innerhalb einer Fläche (Zeile {{line}}).",
+      "missingTool": "Bohrer nicht definiert, Zeile {{line}}: {{detail}}",
+      "badTool": "Fehlerhafte Bohrerangabe in Zeile {{line}}: {{detail}}"
+    }
+  },
+  "profiles": {
+    "title": "Fertigerprofil",
+    "builtin": "Mitgeliefert",
+    "own": "Eigene",
+    "noOwn": "Noch keine eigenen Profile.",
+    "broken": "{{file}} ließ sich nicht lesen:",
+    "choose": "Wählen Sie links ein Profil, um zu sehen, was es ändert.",
+    "manufacturer": "Fertiger",
+    "source": "Quelle",
+    "retrieved": "Stand",
+    "notReviewed": "Die Werte wurden aus der Quelle übernommen, aber noch nicht von einer Person gegen sie geprüft.",
+    "notReviewedShort": "Werte noch nicht von einer Person gegen die Quelle geprüft.",
+    "authoritative": "Maßgeblich sind die Angaben des Fertigers. Sie können sich ändern; prüfen Sie sie vor der Bestellung.",
+    "noChange": "Das Profil ändert an dieser Platine nichts.",
+    "rule": "Regel",
+    "old": "Bisher",
+    "new": "Neu",
+    "basis": "Grundlage",
+    "adjusted": "angehoben, damit neue Bahnen und Vias die Grenzen einhalten",
+    "notStated": "Ohne Angabe des Fertigers, bleiben wie bisher: {{rules}}",
+    "sameAsGeneral": "wie allgemein",
+    "import": "Importieren …",
+    "export": "Exportieren …",
+    "saveOwn": "Aktuelle Regeln als Profil …",
+    "delete": "Löschen",
+    "confirmDelete": "Wirklich löschen?",
+    "apply": "Anwenden",
+    "fileFilter": "Fertigerprofil",
+    "saveOwnHint": "Speichert Regeln, Lagenzahl und Plattendicke dieser Platine als eigenes Profil. Es gilt für alle Projekte und lässt sich als Datei weitergeben.",
+    "save": "Speichern",
+    "fields": {
+      "name": "Name",
+      "manufacturer": "Fertiger",
+      "source": "Quelle (Webadresse oder Notiz)"
+    },
+    "current": "Fertigerprofil",
+    "none": "keines, Voreinstellungen",
+    "open": "Fertigerprofil wählen …",
+    "changed": "Die Regeln wurden nach dem Anwenden von Hand geändert.",
+    "update": "Für dieses Profil gibt es neuere Werte (Stand {{revision}}). Wenden Sie es erneut an, um sie zu übernehmen.",
+    "missing": "Dieses Profil ist nicht mehr vorhanden. Die Regeln bleiben, wie sie sind."
+  },
+  "prices": {
+    "title": "Stückliste und Preise",
+    "boards": "Anzahl Platinen",
+    "setUp": "{{name}} einrichten",
+    "ask": "Bei {{name}} abfragen",
+    "asking": "Frage {{name}} …",
+    "revoke": "Zustimmung zurückziehen",
+    "access": "Zugänge …",
+    "empty": "Der Schaltplan hat noch keine Bauteile.",
+    "columns": {
+      "references": "Bauteile",
+      "value": "Wert",
+      "partNumber": "Hersteller und Teilenummer",
+      "quantity": "Menge"
+    },
+    "manufacturer": "Hersteller für {{references}}",
+    "partNumber": "Teilenummer für {{references}}",
+    "manufacturerPlaceholder": "Hersteller",
+    "partNumberPlaceholder": "Teilenummer",
+    "noPartNumber": "ohne Teilenummer",
+    "notFound": "nicht im Angebot",
+    "noPrice": "kein Preis",
+    "each": "({{ordered}} × {{price}})",
+    "stock": "Lager: {{stock}}",
+    "stockUnknown": "Lager unbekannt",
+    "leadTime": "Lieferzeit {{time}}",
+    "total": "Summe für {{boards}} Platinen",
+    "missing": "ohne Preis: {{missing}}",
+    "mixed": "verschiedene Währungen",
+    "note": "Preise sind Angaben der Händler zum Abrufzeitpunkt, ohne Versand und Zoll. Maßgeblich sind die Angaben des Händlers bei der Bestellung.",
+    "attribution": {
+      "mouser": "Preise und Bestand von Mouser Electronics.",
+      "digikey": "Preise und Bestand von Digi-Key Electronics.",
+      "tme": "powered by TME.eu · Data no guarantee of data accuracy",
+      "own": "Preise und Bestand aus der eigenen Quelle „{{name}}“."
+    },
+    "consentTitle": "Teilenummern an {{name}} senden?",
+    "consentWhat": "Für die Abfrage sendet TronicCAD an {{name}} nur diese Teilenummern mit den Mengen:",
+    "consentNot": "Projektname, Ihr Name, Netze und Schaltplan gehen nicht hinaus. Die Antworten speichert TronicCAD einen Tag lang auf diesem Rechner.",
+    "terms": {
+      "mouser": "Es gelten die Nutzungsbedingungen der Mouser Search API für Ihren eigenen Schlüssel.",
+      "digikey": "Es gelten die API-Bedingungen von Digi-Key für Ihre eigene App-Registrierung. Digi-Key wird als Quelle genannt.",
+      "tme": "Es gelten die Bedingungen der TME API für Ihr eigenes Konto. Beim Zurückziehen werden die gespeicherten Daten gelöscht.",
+      "own": "Die Daten gehen an die Adresse, die Sie für „{{name}}“ eingetragen haben."
+    },
+    "consentRevoke": "Die Zustimmung gilt nur für diesen Anbieter und lässt sich jederzeit zurückziehen; dann löscht TronicCAD dessen gespeicherte Antworten.",
+    "consentAgree": "Zustimmen und abfragen",
+    "fields": {
+      "key": "API-Schlüssel",
+      "client_id": "Client-ID",
+      "client_secret": "Client-Secret",
+      "token": "Token",
+      "secret": "Anwendungs-Secret",
+      "digikey_account_id": "Kontonummer (Account-ID)",
+      "digikey_site": "Land (z. B. DE)",
+      "digikey_currency": "Währung (z. B. EUR)",
+      "tme_country": "Land (z. B. DE)",
+      "tme_currency": "Währung (z. B. EUR)",
+      "name": "Name",
+      "url": "Adresse (https://…)"
+    },
+    "stored": "gespeichert",
+    "ownSources": "Eigene Quellen",
+    "ownHint": "Ein eigener Server, der TronicCADs Preisschnittstelle spricht, zum Beispiel eine Firmendatenbank. Das Format steht im Handbuch.",
+    "removeSource": "Quelle entfernen",
+    "addSource": "Quelle hinzufügen",
+    "keysNote": "Schlüssel legen Sie selbst beim Händler an. TronicCAD speichert sie im Schlüsselspeicher des Betriebssystems und zeigt sie nicht wieder an. Ein leeres Feld lässt den gespeicherten Schlüssel stehen.",
+    "saveAccess": "Zugänge speichern"
+  },
+  "donate": {
+    "label": "Auf Ko-Fi unterstützen",
+    "hint": "Öffnet ko-fi.com im Browser"
+  },
+  "libraries": {
+    "own": {
+      "title": "Eigene Bibliothek (Standard)",
+      "label": "Eigene Bibliothek",
+      "noPath": "Kein Ordner verfügbar.",
+      "counts": "Symbole: {{symbols}} · Footprints: {{footprints}}",
+      "notYet": "Der Ordner wird mit dem ersten gespeicherten Bauteil angelegt.",
+      "migrated": "{{count}} Bauteile wurden aus der bisherigen Bibliotheksdatei übernommen. Sie bleibt als Sicherung erhalten: {{file}}",
+      "change": "Ordner ändern …",
+      "useDefault": "Standardordner verwenden",
+      "previousKept": "Der bisherige Ordner enthält Bauteile und bleibt als Bibliotheksquelle eingetragen: {{path}}"
+    },
+    "openFolder": "Ordner öffnen",
+    "create": "Neue Bibliothek anlegen …",
+    "created": "Bibliothek angelegt und unter Einstellungen → Bibliotheken eingetragen: {{path}}",
+    "setup": {
+      "title": "Als TronicCAD-Bibliothek einrichten?",
+      "empty": "Der Ordner „{{path}}“ ist leer oder neu.",
+      "other": "Der Ordner „{{path}}“ enthält schon andere Dateien.",
+      "creates": "TronicCAD legt dort an:",
+      "kept": "Die vorhandenen Dateien bleiben unverändert. Liegen dort Bibliotheken anderer Programme in Unterordnern, fügen Sie den Ordner besser nur zum Lesen hinzu.",
+      "readOnly": "Nur lesen",
+      "confirm": "Einrichten"
+    }
+  },
+  "frame": {
+    "title": "Zeichnungsrahmen und Schriftfeld",
+    "loading": "Rahmen wird geladen …",
+    "size": "Blattformat",
+    "orientation": "Ausrichtung",
+    "landscape": "Quer",
+    "portrait": "Hoch",
+    "series": {
+      "iso": "ISO 216 (Rahmen nach ISO 5457)",
+      "ansi": "ANSI (ASME Y14.1)",
+      "arch": "ARCH"
+    },
+    "sizes": {
+      "a4": "A4 (210 × 297 mm)",
+      "a3": "A3 (297 × 420 mm)",
+      "a2": "A2 (420 × 594 mm)",
+      "a1": "A1 (594 × 841 mm)",
+      "a0": "A0 (841 × 1189 mm)",
+      "ansi_a": "ANSI A (8,5 × 11 in)",
+      "ansi_b": "ANSI B (11 × 17 in)",
+      "ansi_c": "ANSI C (17 × 22 in)",
+      "ansi_d": "ANSI D (22 × 34 in)",
+      "ansi_e": "ANSI E (34 × 44 in)",
+      "arch_a": "ARCH A (9 × 12 in)",
+      "arch_b": "ARCH B (12 × 18 in)",
+      "arch_c": "ARCH C (18 × 24 in)",
+      "arch_d": "ARCH D (24 × 36 in)",
+      "arch_e": "ARCH E (36 × 48 in)",
+      "arch_e1": "ARCH E1 (30 × 42 in)"
+    },
+    "template": "Schriftfeld-Vorlage",
+    "builtinTemplate": "Vorlage {{name}}",
+    "ownTemplate": "Eigene Vorlage",
+    "editTemplate": "Vorlage bearbeiten …",
+    "ownFormat": "Blatt „{{name}}“ bekommt ein eigenes Format",
+    "preview": "Vorschau des Rahmens",
+    "values": "Schriftfeld",
+    "required": "Nach ISO 7200 gehören diese Felder ins Schriftfeld: {{fields}}. Sie können sie auch später ausfüllen.",
+    "logo": {
+      "title": "Logo",
+      "choose": "Logo wählen …",
+      "remove": "Logo entfernen",
+      "hint": "PNG oder JPEG bis 200 KB; es wird in der Projektdatei gespeichert.",
+      "filter": "Bilder"
+    },
+    "remove": "Rahmen entfernen",
+    "cancel": "Abbrechen",
+    "apply": "Übernehmen",
+    "fields": {
+      "title": "Titel",
+      "subtitle": "Ergänzender Titel",
+      "number": "Sachnummer",
+      "revision": "Revision",
+      "date": "Ausgabedatum",
+      "owner": "Rechtlicher Eigentümer",
+      "department": "Abteilung",
+      "creator": "Ersteller",
+      "approved": "Freigabe",
+      "document_type": "Dokumentart",
+      "status": "Dokumentstatus",
+      "language": "Sprache",
+      "sheet": "Blatt",
+      "of": "von",
+      "sheet_name": "Blattname",
+      "created_with": "Erstellt mit"
+    },
+    "output": {
+      "untitled": "Schaltplan",
+      "pdfFilter": "PDF-Dokument",
+      "written": "PDF gespeichert: {{path}} ({{pages}} Seiten).",
+      "spilled": "Auf diesen Blättern reicht die Zeichnung über das Papier hinaus: {{sheets}}.",
+      "dismiss": "Schließen",
+      "bookmark": "Blatt {{number}}: {{name}}"
+    },
+    "editor": {
+      "title": "Schriftfeld-Vorlage bearbeiten",
+      "hint": "Linien ziehen, Texte setzen und die Fläche für das Logo aufziehen. Texte können Platzhalter wie {title} enthalten; {label.title} steht für den Feldnamen in der Sprache des Programms. Punkte rasten auf 0,5 mm ein; Entf löscht das Gewählte.",
+      "tools": "Werkzeuge der Vorlage",
+      "tool": {
+        "select": "Auswählen",
+        "line": "Linie",
+        "text": "Text",
+        "logo": "Logo-Fläche"
+      },
+      "remove": "Gewähltes löschen",
+      "canvas": "Schriftfeld-Vorlage",
+      "logoArea": "Logo",
+      "name": "Name der Vorlage",
+      "width": "Breite (mm)",
+      "height": "Höhe (mm)",
+      "text": "Text",
+      "placeholder": "Platzhalter einsetzen",
+      "textHeight": "Schrifthöhe",
+      "align": "Ausrichtung",
+      "aligns": {
+        "start": "Links",
+        "middle": "Mitte",
+        "end": "Rechts"
+      },
+      "bold": "Fett",
+      "textBox": "Breite etwa {{width}} mm",
+      "fileFilter": "TronicCAD-Schriftfeld",
+      "saved": "Vorlage gespeichert: {{path}}",
+      "loaded": "Vorlage geladen.",
+      "load": "Aus Datei laden …",
+      "save": "Als Datei speichern …",
+      "done": "Vorlage übernehmen"
+    },
+    "defaultTitle": "Zeichnungsrahmen für neue Projekte",
+    "fromProfile": "Ersteller, Abteilung, Eigentümer und Titel kommen beim Anlegen aus den Benutzerdaten.",
+    "fromProfileDefault": "Ersteller, Abteilung, Eigentümer, Titel und Datum füllt das Programm für jedes neue Projekt aus den Benutzerdaten.",
+    "variables": "Variablen in Werten: {{list}}",
+    "refill": "Aus Benutzerdaten neu füllen",
+    "noDefault": "Neue Projekte ohne Rahmen"
+  },
+  "share": {
+    "loading": "Wird geladen …",
+    "intro": "Teilen Sie eigene Bauteile mit allen. Nach der Prüfung kommen angenommene Bauteile mit einem Update in die TronicCAD-Bibliothek. Geteilt wird unter der Lizenz CC BY-SA 4.0. Nichts wird ohne Ihren Klick auf „Senden“ übertragen.",
+    "server": {
+      "title": "Server",
+      "address": "Adresse",
+      "enabled": "Teilen einschalten",
+      "save": "Adresse speichern",
+      "hint": "Voreingestellt ist {{address}}. Die Seite dafür entsteht gerade; bis dahin kann das Senden fehlschlagen."
+    },
+    "part": {
+      "title": "Bauteil",
+      "choose": "Eigenes Bauteil",
+      "none": "Es gibt noch keine eigenen Bauteile. Legen Sie eines im Symboleditor an.",
+      "symbol": "Symbol des Bauteils",
+      "footprint": "Footprint des Bauteils",
+      "ownModel": "Das 3D-Modell habe ich selbst erstellt und darf es teilen"
+    },
+    "contents": {
+      "symbol": "Symbol „{{name}}“ mit {{pins}} Pins",
+      "footprint": "Footprint mit {{pads}} Pads und {{bodies}} Körperteilen",
+      "noFootprint": "Kein Footprint",
+      "model": "3D-Modell {{name}}",
+      "noModel": "Kein 3D-Modell",
+      "modelLeftOut": "Das 3D-Modell bleibt hier, solange Sie nicht bestätigen, dass Sie es selbst erstellt haben.",
+      "datasheet": "Datenblatt-Link {{link}}",
+      "noDatasheet": "Kein Datenblatt-Link",
+      "datasheetLeftOut": "Die Datenblatt-Datei auf diesem Rechner wird nicht gesendet.",
+      "size": "Größe etwa {{size}} KB"
+    },
+    "credit": {
+      "title": "Nennung",
+      "anonymous": "Anonym teilen (genannt wird „TronicCAD-Gemeinschaft“)",
+      "name": "Name für die Nennung",
+      "contact": "E-Mail für Rückfragen (freiwillig)",
+      "hint": "Die E-Mail sehen nur die Prüfer; sie wird nicht veröffentlicht."
+    },
+    "consent": "Ich stelle dieses Bauteil unter die Lizenz CC BY-SA 4.0 und habe die Rechte daran.",
+    "recipient": "Empfänger: {{address}}",
+    "off": "Teilen ist ausgeschaltet. Schalten Sie es oben ein, um zu senden.",
+    "send": "Senden",
+    "sent": "„{{name}}“ wurde eingereicht.",
+    "list": {
+      "title": "Ihre Einreichungen",
+      "empty": "Noch keine Einreichungen.",
+      "refresh": "Stand abfragen",
+      "withdraw": "Zurückziehen"
+    },
+    "status": {
+      "submitted": "eingereicht",
+      "in_review": "in Prüfung",
+      "accepted": "angenommen",
+      "rejected": "abgelehnt",
+      "withdrawn": "zurückgezogen"
+    }
+  },
+  "grid": {
+    "coords": "Raster {{grid}} · X {{x}} · Y {{y}}"
+  },
+  "snippet": {
+    "contextMenu": "Kontextmenü des Schaltplans",
+    "saveTitle": "Markierte Bauteile als Snippet speichern",
+    "selectedCount": "Markierte Elemente: {{count}}",
+    "name": "Name",
+    "description": "Beschreibung",
+    "save": "Speichern",
+    "saved": "Snippet „{{name}}“ gespeichert.",
+    "panelTitle": "Snippet einfügen",
+    "search": "Snippets durchsuchen",
+    "none": "Noch keine Snippets. Markieren Sie im Schaltplan Bauteile und wählen Sie im Kontextmenü „Markierte Bauteile als Snippet speichern“.",
+    "noMatch": "Kein Snippet passt zur Suche.",
+    "placeHint": "„{{name}}“ hängt an der Maus: Klicken zum Platzieren, Esc oder rechte Maustaste bricht ab.",
+    "unreadableFiles": "Nicht lesbare Dateien im Ordner ({{count}}): {{files}}",
+    "info": {
+      "created": "Erstellt",
+      "program": "Programm",
+      "content": "Inhalt",
+      "counts": "{{parts}} Bauteile, {{wires}} Leitungen, {{labels}} Labels",
+      "references": "Referenzen",
+      "file": "Datei",
+      "unknown": "unbekannt"
+    },
+    "manageTitle": "Snippets verwalten",
+    "new": "Neu aus Markierung",
+    "newHint": "Markieren Sie im Schaltplan Bauteile, um daraus ein neues Snippet anzulegen.",
+    "chooseOne": "Wählen Sie links ein Snippet aus.",
+    "applyChanges": "Änderungen speichern",
+    "delete": "Löschen",
+    "confirmDelete": "Snippet „{{name}}“ löschen? Die Datei wird aus dem Ordner entfernt.",
+    "folder": "Snippet-Ordner",
+    "folderDefault": "(Standard)",
+    "chooseFolder": "Ordner wählen …",
+    "resetFolder": "Standardordner"
+  },
+  "footprintEditor": {
+    "title": "Footprinteditor",
+    "list": "Footprints",
+    "new": "Neuer Footprint",
+    "copyTitle": "Kopie von …",
+    "copyHint": "Jeder Footprint der TronicCAD-Bibliothek, der eigenen Bibliotheken oder der KiCad-Quellen lässt sich als Kopie laden. Das Original bleibt unverändert.",
+    "copyId": "Footprint (Kennung)",
+    "none": "Noch keine eigenen Footprints.",
+    "facts": "{{pads}} Pads · {{mount}}",
+    "copied": "„{{name}}“ ist als Kopie geladen. Speichern Sie unter neuem Namen.",
+    "tools": "Zeichenwerkzeuge",
+    "canvas": "Footprint zeichnen",
+    "grid": "Raster",
+    "layer": "Lage",
+    "padNumbers": "Padnummern",
+    "newText": "Text",
+    "measured": "Abstand {{distance}} mm (X {{dx}}, Y {{dy}})",
+    "tool": {
+      "select": "Auswählen",
+      "pad": "Pad",
+      "line": "Linie",
+      "rect": "Rechteck",
+      "circle": "Kreis",
+      "arc": "Bogen",
+      "polygon": "Fläche",
+      "text": "Text",
+      "origin": "Ursprung",
+      "measure": "Messen"
+    },
+    "hint": {
+      "select": "Klicken wählt, Ziehen verschiebt, Entf löscht, R dreht, X spiegelt. Mausrad zoomt, die mittlere Maustaste verschiebt die Ansicht.",
+      "pad": "Klicken setzt ein Pad der gewählten Montageart. Die Nummer zählt weiter.",
+      "line": "Klicken setzt Punkte, Enter, Doppelklick oder Rechtsklick beendet die Linie.",
+      "rect": "Erst eine Ecke, dann die gegenüberliegende anklicken.",
+      "circle": "Erst den Mittelpunkt, dann einen Punkt auf dem Kreis anklicken.",
+      "arc": "Mittelpunkt, Anfang und Ende des Bogens nacheinander anklicken.",
+      "polygon": "Klicken setzt Ecken, Enter, Doppelklick oder ein Klick auf die erste Ecke schließt die Fläche.",
+      "text": "Klicken setzt einen Text auf der gewählten Lage. Den Text ändern Sie rechts.",
+      "origin": "Klicken setzt den Ursprung des Footprints auf diesen Rasterpunkt.",
+      "measure": "Zwei Punkte anklicken, um ihren Abstand zu messen."
+    },
+    "layers": {
+      "silk": "Bestückungsdruck",
+      "fab": "Fertigung",
+      "courtyard": "Sperrfläche"
+    },
+    "properties": "Footprint",
+    "name": "Name",
+    "mountLabel": "Montage",
+    "mount": {
+      "smd": "SMD",
+      "tht": "THT",
+      "mechanical": "Mechanisch"
+    },
+    "group": "Bauteilgruppe",
+    "groupHint": "Die Bauteilgruppe ergibt sich aus Anzahl, Anordnung und Abstand der Pads.",
+    "groups": {
+      "two_pad": "Zwei Pads (Chip, SOD)",
+      "sot": "SOT",
+      "soic": "SOIC/SSOP",
+      "qfp": "QFP",
+      "qfn": "QFN",
+      "bga": "BGA",
+      "axial": "Axial",
+      "radial": "Radial",
+      "dip": "DIP",
+      "header": "Stiftleiste",
+      "to": "TO",
+      "other": "Sonstige"
+    },
+    "pad": "Pad",
+    "padKind": "Art",
+    "padKinds": {
+      "smd": "SMD",
+      "tht": "THT (durchkontaktiert)",
+      "npth": "Bohrung ohne Kupfer"
+    },
+    "graphic": "Zeichnung",
+    "width": "Strichbreite (mm)",
+    "radius": "Radius (mm)",
+    "textHeight": "Texthöhe (mm)",
+    "padTable": "Pad-Tabelle ({{count}})",
+    "shapedBody": "Der 3D-Körper mit Anschlüssen bleibt erhalten, solange Sie seine Maße nicht ändern.",
+    "ownColor": "eigene Farbe",
+    "save": "Footprint speichern",
+    "saved": "Footprint „{{name}}“ ist in „{{library}}“ gespeichert.",
+    "convert": {
+      "title": "Pads umstellen?",
+      "smd": "Auf SMD umstellen: Sollen die Bohrungen der vorhandenen Pads entfernt werden?",
+      "tht": "Auf THT umstellen: Sollen die vorhandenen Pads eine Bohrung bekommen (60 % der kleineren Seite)?",
+      "keep": "Nur neue Pads",
+      "confirm": "Pads umstellen"
+    },
+    "problem": {
+      "noPads": "Der Footprint braucht mindestens ein Pad.",
+      "noNumber": "Mindestens ein Pad braucht eine Nummer.",
+      "duplicate": "Pad {{number}} gibt es zweimal.",
+      "badSize": "Pad {{number}} braucht Breite und Höhe.",
+      "drillTooLarge": "Die Bohrung von Pad {{number}} ist nicht kleiner als das Pad."
+    }
+  },
+  "assign": {
+    "title": "Footprints zuweisen",
+    "summary": "{{parts}} Bauteile, {{without}} ohne Footprint, {{changes}} Änderungen",
+    "auto": "Automatisch zuweisen",
+    "remove": "Zuweisung entfernen",
+    "discard": "Verwerfen",
+    "apply": "Übernehmen ({{count}})",
+    "applied": "{{count}} Zuweisungen in den Schaltplan übernommen. Rückgängig nimmt sie in einem Schritt zurück.",
+    "libraries": "Bibliotheken",
+    "allLibraries": "Alle Bibliotheken",
+    "builtin": "TronicCAD",
+    "parts": "Bauteile",
+    "loading": "Wird geladen …",
+    "noParts": "Der Schaltplan hat keine Bauteile, die einen Footprint brauchen.",
+    "reference": "Referenz",
+    "value": "Wert",
+    "symbol": "Symbol",
+    "footprint": "Footprint",
+    "fromSymbol": "{{id}} (vom Symbol)",
+    "none": "fehlt",
+    "footprints": "Passende Footprints",
+    "filter": {
+      "symbol": "Filter des Symbols",
+      "pins": "Padzahl = {{count}}",
+      "library": "Nur gewählte Bibliothek",
+      "text": "Suchen …"
+    },
+    "symbolFilters": "Filter des Symbols: {{filters}}",
+    "doubleClick": "Doppelklick weist zu",
+    "pads": "{{count}} Pads",
+    "more": "Gezeigt: {{shown}} von {{count}}. Engen Sie die Suche ein.",
+    "noneFitting": "Kein Footprint passt zu den Filtern.",
+    "preview": "Vorschau",
+    "library": "Bibliothek",
+    "padCount": "Pads",
+    "assign": "{{reference}} zuweisen",
+    "choose": "Wählen Sie rechts einen Footprint, um ihn hier zu sehen. Ein Doppelklick weist ihn dem gewählten Bauteil zu.",
+    "leave": {
+      "title": "Zuweisungen verwerfen?",
+      "text": "Die Footprint-Zuweisung hat Änderungen, die noch nicht im Schaltplan sind.",
+      "discard": "Verwerfen"
+    }
   }
 }

@@ -24,6 +24,7 @@ impl Bench {
                 at: Point::grid(x, y),
                 rotation: Default::default(),
                 mirror: false,
+                footprint: None,
             })
             .unwrap()
             .created[0]
@@ -303,6 +304,42 @@ fn finds_a_dangling_wire() {
 }
 
 #[test]
+fn names_the_pin_a_wire_end_just_misses() {
+    // As drawn on a 1 mm grid: the pin lies on 50 mil, the end 0.08 mm beside it.
+    let mut b = Bench::new();
+    let part = b.place("device:resistor", 0, 0);
+    let pin = b.pin(part, "1");
+    let end = Point {
+        x: pin.x - 80_000,
+        y: pin.y,
+    };
+    b.wire(
+        end,
+        Point {
+            x: pin.x - 10_000_000,
+            y: pin.y,
+        },
+    );
+    let violations = check(b.0.doc());
+    let near: Vec<_> = violations
+        .iter()
+        .filter(|v| v.code == "wire_near_pin")
+        .collect();
+    assert_eq!(near.len(), 1, "{violations:?}");
+    assert_eq!(near[0].at, end);
+    assert_eq!(
+        near[0].params.get("distance_nm").map(String::as_str),
+        Some("80000")
+    );
+    assert!(near[0].params.contains_key("reference"));
+    assert!(!violations
+        .iter()
+        .any(|v| v.code == "wire_dangling" && v.at == end));
+    // The far end, nowhere near a pin, stays an open end.
+    assert!(b.has("wire_dangling"));
+}
+
+#[test]
 fn finds_an_unused_supply_symbol() {
     let mut b = Bench::new();
     b.place("supply:gnd", 0, 0);
@@ -400,6 +437,7 @@ fn finds_duplicate_references_across_sheets() {
             at: Point::grid(0, 0),
             rotation: Default::default(),
             mirror: false,
+            footprint: None,
         })
         .unwrap()
         .created[0];

@@ -10,7 +10,7 @@ Ergebnisse stehen nur im generierten [reports/QUALITY_REPORT.md](reports/QUALITY
 | Integration, echtes Dateisystem | `cargo test` | `crates/tronic-project/tests` | Eingerichtet |
 | UI, Backend gestubbt | vitest, Testing Library | `apps/desktop/src/*.test.tsx` | Eingerichtet |
 | Übersetzung | vitest | `apps/desktop/src/i18n/locales.test.ts` | Eingerichtet |
-| End-to-End, echte Anwendung | playwright-core über CDP | `apps/desktop/e2e/smoke.mjs`, `schematic.mjs`, `recovery.mjs`, `pcb.mjs`, `router.mjs`, `sim3d.mjs`, `ai.mjs`, `cloud.mjs`, `team.mjs` | Eingerichtet, nur Windows |
+| End-to-End, echte Anwendung | playwright-core über CDP | `apps/desktop/e2e/*.mjs`, gemeinsame Hilfen in `lib.mjs`; unter Linux `linux.mjs` über WebDriver, unter macOS der Starttest `macos.mjs` | Eingerichtet, vollständig nur Windows |
 | Regression | Jeder behobene Fehler bekommt einen Test | überall | Eingerichtet |
 | Performance | Messlauf mit 10 000 Objekten | `apps/desktop/e2e/schematic.mjs`, [reports/PERFORMANCE.md](reports/PERFORMANCE.md) | Messung vorhanden, ohne Grenzwert in der CI |
 | Speicher | geplant: Langlauf mit Speicherprofil | - | **Nicht eingerichtet** |
@@ -34,7 +34,7 @@ Der Schaltplan-Test `schematic.mjs` zeichnet mit echten Mausklicks und Tastendr�
 
 Der Absturz-Test `recovery.mjs` beendet die echte Anwendung hart per `taskkill /F` und startet sie neu, einmal wartet er auf den echten 30-Sekunden-Zeitgeber. Das Verhalten bei zwei gleichzeitig laufenden Anwendungen ist nur auf Rust-Ebene getestet. Ein echter Stromausfall wurde nicht geprüft.
 
-Der Platinen-Test `pcb.mjs` legt den Schaltplan über das Backend an, weil das schon `schematic.mjs` abdeckt. Umriss, Platzieren, Drehen, Routing über Vias, Kupferfläche, Regeln und Export bedient er mit Maus und Tastatur. Für den Messlauf erzeugt er die große Platine über das Backend. Das Parsen der exportierten Dateien läuft nur, wenn `TRONICCAD_VERIFY_PYTHON` gesetzt ist.
+Der Platinen-Test `pcb.mjs` legt den Schaltplan über das Backend an, weil das schon `schematic.mjs` abdeckt. Umriss, Platzieren, Drehen, Routing über Vias, Kupferfläche, Regeln und Export bedient er mit Maus und Tastatur. Für den Messlauf erzeugt er die große Platine über das Backend. Das Parsen der exportierten Dateien läuft nur, wenn `TRONICCAD_VERIFY_PYTHON` gesetzt ist. Die STEP-Dateien liest `scripts/step_crosscheck.py` mit FreeCAD zurück, wenn `TRONICCAD_FREECAD` auf `freecadcmd` zeigt.
 
 Der Router-Test `router.mjs` baut einen echten 555-Blinker vom Schaltplan an. Die Platzierung setzt er über das Backend, den Router bedient er über die Oberfläche. Der Router-Benchmark (`cargo run --release -p tronic-router --example route_bench`) läuft nicht in der CI, weil er mehrere Minuten dauert.
 

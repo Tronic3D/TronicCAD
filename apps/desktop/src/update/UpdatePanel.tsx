@@ -89,7 +89,14 @@ export function UpdatePanel(props: { onChanged: () => void }) {
         <p data-testid="update-version" className="license-edition">
           {t("update.version", { version: status.version })}
         </p>
-        {!status.configured && <p className="sim-warning">{t("update.notConfigured")}</p>}
+        {!status.configured && (
+          <>
+            <p className="sim-warning">{t("update.notConfigured")}</p>
+            <button type="button" onClick={() => void run(() => backend.openDownloadPage(i18n.language))}>
+              {t("update.downloadPage")}
+            </button>
+          </>
+        )}
         <label className="field">
           <span>{t("update.channel")}</span>
           <select

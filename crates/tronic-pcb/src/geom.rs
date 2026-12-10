@@ -235,6 +235,16 @@ pub fn in_polygons(p: P, contours: &[Vec<[f64; 2]>]) -> bool {
     inside
 }
 
+/// Removes repeated points, as a double click or closing on the first point
+/// produces, so that they are not taken for a crossing.
+pub fn clean_polygon(mut points: Vec<Point>) -> Vec<Point> {
+    points.dedup();
+    while points.len() > 1 && points.first() == points.last() {
+        points.pop();
+    }
+    points
+}
+
 /// Whether a closed polygon crosses itself or is degenerate.
 pub fn polygon_is_invalid(points: &[Point]) -> bool {
     if points.len() < 3 {
@@ -383,6 +393,22 @@ mod tests {
         assert!(polygon_is_invalid(&bow_tie));
         assert!(polygon_is_invalid(&[p(0, 0), p(1, 1)]));
         assert!(polygon_is_invalid(&[p(0, 0), p(5, 0), p(10, 0)]));
+    }
+
+    #[test]
+    fn repeated_points_are_not_a_crossing() {
+        let square = vec![p(0, 0), p(10, 0), p(10, 10), p(0, 10)];
+        // A double click on the last corner, and closing on the first.
+        let clicked = vec![p(0, 0), p(10, 0), p(10, 10), p(0, 10), p(0, 10), p(0, 0)];
+        assert!(polygon_is_invalid(&clicked));
+        assert_eq!(clean_polygon(clicked), square);
+        assert_eq!(clean_polygon(vec![p(0, 0), p(0, 0)]), vec![p(0, 0)]);
+        assert!(polygon_is_invalid(&clean_polygon(vec![
+            p(0, 0),
+            p(10, 0),
+            p(10, 0),
+            p(0, 0)
+        ])));
     }
 
     #[test]

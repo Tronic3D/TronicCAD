@@ -1,3 +1,4 @@
+import { DrawLayer, drawingPoints } from "./drawings";
 // Pure geometry of the board editor. Lengths in nanometres, the camera in
 // pixels per millimetre.
 import { BoardView, PadView, Point } from "./types";
@@ -38,21 +39,7 @@ export function snapTo(p: Point, grid: number): Point {
   return { x: Math.round(p.x / grid) * grid, y: Math.round(p.y / grid) * grid };
 }
 
-/** The way from a point to a target: straight, then 45 degrees. */
-export function route45(from: Point, to: Point): Point[] {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (dx === 0 && dy === 0) return [];
-  const adx = Math.abs(dx);
-  const ady = Math.abs(dy);
-  if (adx === 0 || ady === 0 || adx === ady) return [to];
-  if (adx > ady) {
-    return [{ x: from.x + Math.sign(dx) * (adx - ady), y: from.y }, to];
-  }
-  return [{ x: from.x, y: from.y + Math.sign(dy) * (ady - adx) }, to];
-}
-
-function distanceToSegment(p: Point, a: Point, b: Point): number {
+export function distanceToSegment(p: Point, a: Point, b: Point): number {
   const abx = b.x - a.x;
   const aby = b.y - a.y;
   const length = abx * abx + aby * aby;
@@ -109,19 +96,35 @@ export function copperAt(
   return null;
 }
 
-export interface LayerVisibility {
+/** What is switched on in the layer list. Absent drawing layers mean all of them. */
+export interface LayersShown {
   copper: ReadonlySet<number>;
+  draw?: ReadonlySet<DrawLayer>;
 }
 
-/** The element under a point. Small things win over large ones. */
+/** A part shows, and can be picked, while the silkscreen of its side is on. */
+export function footprintShown(footprint: { bottom: boolean }, draw?: ReadonlySet<DrawLayer>): boolean {
+  return !draw || draw.has(footprint.bottom ? "silk_bottom" : "silk_top");
+}
+
+/** A pad follows its copper layer; a through-hole pad shows while any copper layer is on. */
+export function padShown(pad: { layer: number | null }, copper: ReadonlySet<number>): boolean {
+  return pad.layer === null ? copper.size > 0 : copper.has(pad.layer);
+}
+
+/** The element under a point. Small things win over large ones. Hidden layers are not picked. */
 export function hitElement(
   board: BoardView,
   p: Point,
   tolerance: number,
   visibleLayers: ReadonlySet<number>,
+  drawShown?: ReadonlySet<DrawLayer>,
+  zones = true,
 ): number | null {
-  for (const via of board.vias) {
-    if (Math.hypot(via.at.x - p.x, via.at.y - p.y) <= via.diameter / 2 + tolerance) return via.id;
+  if (visibleLayers.size > 0) {
+    for (const via of board.vias) {
+      if (Math.hypot(via.at.x - p.x, via.at.y - p.y) <= via.diameter / 2 + tolerance) return via.id;
+    }
   }
   for (const track of board.tracks) {
     if (visibleLayers.has(track.layer) && distanceToSegment(p, track.a, track.b) <= track.width / 2 + tolerance) {
@@ -129,23 +132,63 @@ export function hitElement(
     }
   }
   for (const footprint of board.footprints) {
+    if (!footprintShown(footprint, drawShown)) continue;
     const [min, max] = footprint.courtyard;
     if (p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y) return footprint.id;
   }
-  for (const zone of board.zones) {
-    if (visibleLayers.has(zone.layer) && pointInPolygon(p, zone.outline)) return zone.id;
-  }
-  return null;
+  return zones ? zoneAt(board, p, visibleLayers) : null;
 }
 
-export function elementsInBox(board: BoardView, min: Point, max: Point): number[] {
+/** Area of a polygon, without sign. */
+export function polygonArea(points: Point[]): number {
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i] as Point;
+    const b = points[(i + 1) % points.length] as Point;
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(sum) / 2;
+}
+
+/**
+ * The copper zone under a point. Zones may lie over each other, on one layer
+ * or on several: the one on the active layer comes first, then the smallest,
+ * then the newest, so that every zone can be reached.
+ */
+export function zoneAt(board: BoardView, p: Point, visibleLayers: ReadonlySet<number>, activeLayer?: number): number | null {
+  const hits = board.zones.filter((zone) => visibleLayers.has(zone.layer) && pointInPolygon(p, zone.outline));
+  hits.sort(
+    (a, b) =>
+      Number(b.layer === activeLayer) - Number(a.layer === activeLayer) ||
+      polygonArea(a.outline) - polygonArea(b.outline) ||
+      b.id - a.id,
+  );
+  return hits[0]?.id ?? null;
+}
+
+/** Everything lying completely in the box, leaving out what is hidden. */
+export function elementsInBox(board: BoardView, min: Point, max: Point, shown?: LayersShown): number[] {
   const inside = (p: Point) => p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y;
+  const copper = (layer: number) => !shown || shown.copper.has(layer);
   return [
-    ...board.footprints.filter((f) => f.courtyard.every(inside)),
-    ...board.tracks.filter((t) => inside(t.a) && inside(t.b)),
-    ...board.vias.filter((v) => inside(v.at)),
-    ...board.zones.filter((z) => z.outline.every(inside)),
+    ...board.footprints.filter((f) => footprintShown(f, shown?.draw) && f.courtyard.every(inside)),
+    ...board.tracks.filter((t) => copper(t.layer) && inside(t.a) && inside(t.b)),
+    ...board.vias.filter((v) => (!shown || shown.copper.size > 0) && inside(v.at)),
+    ...board.zones.filter((z) => copper(z.layer) && z.outline.every(inside)),
+    ...board.drawings.filter((d) => (!shown?.draw || shown.draw.has(d.layer)) && drawingPoints(d).every(inside)),
   ].map((element) => element.id);
+}
+
+/** Elements on layers that are switched off, to drop them from the selection. */
+export function hiddenIds(board: BoardView, shown: LayersShown): Set<number> {
+  const copper = (layer: number) => shown.copper.has(layer);
+  return new Set([
+    ...board.footprints.filter((f) => !footprintShown(f, shown.draw)).map((f) => f.id),
+    ...board.tracks.filter((t) => !copper(t.layer)).map((t) => t.id),
+    ...(shown.copper.size > 0 ? [] : board.vias.map((v) => v.id)),
+    ...board.zones.filter((z) => !copper(z.layer)).map((z) => z.id),
+    ...board.drawings.filter((d) => shown.draw && !shown.draw.has(d.layer)).map((d) => d.id),
+  ]);
 }
 
 export function boardBounds(board: BoardView): { min: Point; max: Point } | null {
@@ -180,4 +223,19 @@ export function parseMm(text: string): number | null {
   const value = Number(text.trim().replace(",", "."));
   if (!Number.isFinite(value) || value < 0 || text.trim() === "") return null;
   return fromMm(value);
+}
+
+/** The corners of an axis-aligned rectangle, or null if it has no area. */
+export function rectangle(a: Point, b: Point): Point[] | null {
+  if (a.x === b.x || a.y === b.y) return null;
+  const x0 = Math.min(a.x, b.x);
+  const x1 = Math.max(a.x, b.x);
+  const y0 = Math.min(a.y, b.y);
+  const y1 = Math.max(a.y, b.y);
+  return [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ];
 }

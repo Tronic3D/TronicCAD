@@ -1,6 +1,8 @@
 // Draws what is visible on one face of the board into a canvas, used as a texture.
 import { BoardView, PadView, Point } from "../pcb/types";
 import { MM } from "../pcb/geometry";
+import { Drawing, paintDrawing } from "../pcb/drawings";
+import { FONT } from "../pcb/render";
 
 const MASK = "#0d5a3a";
 const COPPER_UNDER_MASK = "#1b7a52";
@@ -10,6 +12,21 @@ const HOLE = "#15181a";
 
 const MAX_SIZE = 4096;
 const PIXELS_PER_MM = 24;
+
+/**
+ * Text, graphics and lines on one face, as they show on the finished board:
+ * copper under the mask, or bare copper where the mask is opened, and the
+ * silkscreen on top.
+ */
+export function faceDrawings(drawings: Drawing[], bottom: boolean): { copper: Drawing[]; bare: Drawing[]; silk: Drawing[] } {
+  const copperLayer = bottom ? "copper_bottom" : "copper_top";
+  const copper = drawings.filter((item) => item.layer === copperLayer);
+  return {
+    copper: copper.filter((item) => !item.mask_open),
+    bare: copper.filter((item) => item.mask_open === true),
+    silk: drawings.filter((item) => item.layer === (bottom ? "silk_bottom" : "silk_top")),
+  };
+}
 
 export interface FaceRect {
   minX: number;
@@ -84,6 +101,10 @@ export function paintFace(board: BoardView, rect: FaceRect, bottom: boolean): HT
     ctx.stroke();
   }
 
+  const drawn = faceDrawings(board.drawings, bottom);
+  for (const drawing of drawn.copper) paintDrawing(ctx, drawing, COPPER_UNDER_MASK, FONT);
+  for (const drawing of drawn.bare) paintDrawing(ctx, drawing, PAD, FONT);
+
   ctx.fillStyle = PAD;
   for (const via of board.vias) {
     ctx.beginPath();
@@ -111,6 +132,7 @@ export function paintFace(board: BoardView, rect: FaceRect, bottom: boolean): HT
     }
     ctx.stroke();
   }
+  for (const drawing of drawn.silk) paintDrawing(ctx, drawing, SILK, FONT);
 
   ctx.fillStyle = HOLE;
   for (const via of board.vias) {

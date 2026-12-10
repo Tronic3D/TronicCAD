@@ -4,14 +4,14 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
 
 const PORT = 9336;
 const GRID = 1_270_000;
 const dataDir = useIsolatedData();
 const root = mkdtempSync(join(tmpdir(), "troniccad-rec-"));
 mkdirSync(artifacts, { recursive: true });
-const projectPath = join(root, "Größe 电路.tronic");
+const projectPath = join(root, "Größe 电路", "Original", "Original.tronic");
 const problems = [];
 const results = [];
 
@@ -59,11 +59,12 @@ let exitCode = 0;
 try {
   await step("the timer saves unsaved work without touching the project file", async () => {
     await selectLanguage(page, "de-DE");
-    await answerDialogsWith(page, projectPath);
+    await answerDialogsWith(page, projectFolder(projectPath));
     await page.getByRole("button", { name: /Neues Projekt/ }).click();
     await page.getByLabel("Projektname").fill("Original");
     await page.getByRole("button", { name: "Auswählen …" }).click();
-    await page.getByText(projectPath).waitFor();
+    await page.getByText(projectFolder(projectPath), { exact: true }).waitFor();
+    await page.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await page.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(page, "Projekt angelegt");
     const before = readFileSync(projectPath, "utf8");

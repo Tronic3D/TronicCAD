@@ -25,6 +25,15 @@ Das Programm ist **nicht digital signiert**. Windows zeigt daher „Der Computer
 
 3. Starten Sie die Datei, wählen Sie „Weitere Informationen“ und dann „Trotzdem ausführen“. Es sind keine Administratorrechte nötig.
 
+## Aktualisieren unter Windows
+
+Haben Sie schon eine Beta installiert, nehmen Sie `TronicCAD-*-update-setup.exe`. Es ist dieselbe Datei wie das normale Setup, mit derselben Prüfsumme, und ersetzt die alte Beta im selben Ordner.
+
+1. Speichern Sie Ihre Arbeit und schließen Sie TronicCAD.
+2. Prüfen und starten Sie die Datei wie oben beschrieben.
+
+Einstellungen und Projekte bleiben erhalten, die alte Beta muss nicht vorher deinstalliert werden. Geprüft ist das von Beta 8 auf Beta 9. Zurück zur alten Beta geht es nur, indem Sie deren Setup installieren.
+
 ## Installieren unter Linux
 
 Debian und Ubuntu, geprüft nur auf Ubuntu 26.04 in WSL:
@@ -70,6 +79,15 @@ The program is **not digitally signed**. Windows therefore shows “Windows prot
    ```
 
 3. Start the file, choose “More info” and then “Run anyway”. No administrator rights are needed.
+
+## Updating on Windows
+
+If you already have a beta installed, use `TronicCAD-*-update-setup.exe`. It is the same file as the normal setup, with the same checksum, and replaces the old beta in the same folder.
+
+1. Save your work and close TronicCAD.
+2. Check and start the file as described above.
+
+Settings and projects stay, and the old beta does not have to be uninstalled first. This was checked from Beta 8 to Beta 9. Going back to the old beta only works by installing its setup.
 
 ## Installing on Linux
 

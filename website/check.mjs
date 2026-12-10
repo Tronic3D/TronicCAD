@@ -97,7 +97,7 @@ server.close();
 for (const text of Object.values(content)) {
   for (const name of ["index.html", "handbook.html"]) {
     const html = readFileSync(join(dist, text.dir, name), "utf8");
-    if (/C:\\Users|127\.0\.0\.1/.test(html)) problems.push(`${text.dir}/${name} names something local`);
+    if (/wlfma|C:\\Users|127\.0\.0\.1/.test(html)) problems.push(`${text.dir}/${name} names something local`);
     if (/[€$]\s?\d/.test(html)) problems.push(`${text.dir}/${name} names a price`);
   }
 }

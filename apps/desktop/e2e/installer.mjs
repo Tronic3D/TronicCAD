@@ -15,7 +15,7 @@ const root = mkdtempSync(join(tmpdir(), "troniccad-installer-"));
 const target = join(root, "installiert");
 const program = join(target, "troniccad.exe");
 process.env.TRONICCAD_BIN = program;
-const { artifacts, assert, cleanUp, launch, selectLanguage, useIsolatedData, wait } = await import("./lib.mjs");
+const { artifacts, assert, cleanUp, launch, selectLanguage, useIsolatedData, wait, openUpdates } = await import("./lib.mjs");
 
 mkdirSync(artifacts, { recursive: true });
 const UNINSTALL_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TronicCAD";
@@ -127,11 +127,11 @@ try {
     await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("update_check"));
     await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("update_download"));
     const before = hash(program);
-    await page.getByRole("navigation").getByRole("button", { name: /^Updates/ }).click();
+    await openUpdates(page);
     await page.getByRole("button", { name: /Installieren|Herunterladen/ }).first().waitFor();
     await page.reload();
     await page.waitForSelector(".toolbar");
-    await page.getByRole("navigation").getByRole("button", { name: /^Updates/ }).click();
+    await openUpdates(page);
     await page.getByRole("button", { name: "Installieren und neu starten" }).click();
     await browser.close().catch(() => {});
     let reached = false;

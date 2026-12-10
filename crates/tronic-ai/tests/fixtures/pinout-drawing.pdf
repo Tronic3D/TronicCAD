@@ -1,0 +1,90 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 2613 >>
+stream
+BT /F1 14 Tf 1 0 0 1 60 800 Tm (TST8051 Data Sheet) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 780 Tm (1. Pin Configuration) Tj ET
+BT /F1 6 Tf 1 0 0 1 120 700 Tm (1) Tj ET
+BT /F1 6 Tf 1 0 0 1 92 700 Tm (VCC) Tj ET
+BT /F1 6 Tf 1 0 0 1 40 700 Tm (\(AIN0\)) Tj ET
+BT /F1 6 Tf 1 0 0 1 120 688 Tm (2) Tj ET
+BT /F1 6 Tf 1 0 0 1 92 688 Tm (RX) Tj ET
+BT /F1 6 Tf 1 0 0 1 40 688 Tm (\(PCINT1/RXD\)) Tj ET
+BT /F1 6 Tf 1 0 0 1 120 676 Tm (3) Tj ET
+BT /F1 6 Tf 1 0 0 1 92 676 Tm (TX) Tj ET
+BT /F1 6 Tf 1 0 0 1 40 676 Tm (\(PCINT2/TXD\)) Tj ET
+BT /F1 6 Tf 1 0 0 1 120 664 Tm (4) Tj ET
+BT /F1 6 Tf 1 0 0 1 92 664 Tm (GND) Tj ET
+BT /F1 6 Tf 1 0 0 1 160 664 Tm (5) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 664 Tm (SCK) Tj ET
+BT /F1 6 Tf 1 0 0 1 160 676 Tm (6) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 676 Tm (MISO) Tj ET
+BT /F1 6 Tf 1 0 0 1 205 676 Tm (\(DO\)) Tj ET
+BT /F1 6 Tf 1 0 0 1 160 688 Tm (7) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 688 Tm (MOSI) Tj ET
+BT /F1 6 Tf 1 0 0 1 205 688 Tm (\(DI\)) Tj ET
+BT /F1 6 Tf 1 0 0 1 160 700 Tm (8) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 700 Tm (RESET) Tj ET
+BT /F1 6 Tf 1 0 0 1 205 700 Tm (\(PB5\)) Tj ET
+BT /F1 7 Tf 1 0 0 1 125 640 Tm (8 PDIP) Tj ET
+BT /F1 6 Tf 1 0 0 1 398 695 Tm (1) Tj ET
+BT /F1 6 Tf 1 0 0 1 376 695 Tm (P1) Tj ET
+BT /F1 6 Tf 0 1 -1 0 405 658 Tm (5) Tj ET
+BT /F1 6 Tf 0 1 -1 0 405 632 Tm (B1) Tj ET
+BT /F1 6 Tf 1 0 0 1 442 665 Tm (9) Tj ET
+BT /F1 6 Tf 1 0 0 1 454 665 Tm (R1) Tj ET
+BT /F1 6 Tf 0 1 -1 0 435 702 Tm (13) Tj ET
+BT /F1 6 Tf 0 1 -1 0 435 712 Tm (T1) Tj ET
+BT /F1 6 Tf 1 0 0 1 398 685 Tm (2) Tj ET
+BT /F1 6 Tf 1 0 0 1 376 685 Tm (P2) Tj ET
+BT /F1 6 Tf 0 1 -1 0 415 658 Tm (6) Tj ET
+BT /F1 6 Tf 0 1 -1 0 415 632 Tm (B2) Tj ET
+BT /F1 6 Tf 1 0 0 1 442 675 Tm (10) Tj ET
+BT /F1 6 Tf 1 0 0 1 454 675 Tm (R2) Tj ET
+BT /F1 6 Tf 0 1 -1 0 425 702 Tm (14) Tj ET
+BT /F1 6 Tf 0 1 -1 0 425 712 Tm (T2) Tj ET
+BT /F1 6 Tf 1 0 0 1 398 675 Tm (3) Tj ET
+BT /F1 6 Tf 1 0 0 1 376 675 Tm (P3) Tj ET
+BT /F1 6 Tf 0 1 -1 0 425 658 Tm (7) Tj ET
+BT /F1 6 Tf 0 1 -1 0 425 632 Tm (B3) Tj ET
+BT /F1 6 Tf 1 0 0 1 442 685 Tm (11) Tj ET
+BT /F1 6 Tf 1 0 0 1 454 685 Tm (R3) Tj ET
+BT /F1 6 Tf 0 1 -1 0 415 702 Tm (15) Tj ET
+BT /F1 6 Tf 0 1 -1 0 415 712 Tm (T3) Tj ET
+BT /F1 6 Tf 1 0 0 1 398 665 Tm (4) Tj ET
+BT /F1 6 Tf 1 0 0 1 376 665 Tm (P4) Tj ET
+BT /F1 6 Tf 0 1 -1 0 435 658 Tm (8) Tj ET
+BT /F1 6 Tf 0 1 -1 0 435 632 Tm (B4) Tj ET
+BT /F1 6 Tf 1 0 0 1 442 695 Tm (12) Tj ET
+BT /F1 6 Tf 1 0 0 1 454 695 Tm (R4) Tj ET
+BT /F1 6 Tf 0 1 -1 0 405 702 Tm (16) Tj ET
+BT /F1 6 Tf 0 1 -1 0 405 712 Tm (T4) Tj ET
+BT /F1 7 Tf 1 0 0 1 395 610 Tm (16 Top View) Tj ET
+BT /F1 6 Tf 1 0 0 1 360 595 Tm (NOTE: Bottom pad should be soldered to ground.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000002906 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+3003
+%%EOF

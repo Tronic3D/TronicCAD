@@ -91,6 +91,46 @@ impl Mesh {
         }
     }
 
+    /// Adds the triangles of another mesh.
+    pub fn append(&mut self, other: &Mesh) {
+        self.positions.extend_from_slice(&other.positions);
+        self.normals.extend_from_slice(&other.normals);
+    }
+
+    /// A cylinder lying along X (`axis` 0) or Y (`axis` 1) from `from` to
+    /// `to`; `center` holds the other horizontal coordinate and Z.
+    pub fn rod(&mut self, axis: usize, center: [f32; 2], radius: f32, from: f32, to: f32) {
+        const SIDES: usize = 24;
+        let at = |along: f32, i: usize| -> [f32; 3] {
+            let angle = std::f32::consts::TAU * (i % SIDES) as f32 / SIDES as f32;
+            let (across, up) = (
+                center[0] + radius * angle.cos(),
+                center[1] + radius * angle.sin(),
+            );
+            if axis == 0 {
+                [along, across, up]
+            } else {
+                [across, along, up]
+            }
+        };
+        let middle = |along: f32| -> [f32; 3] {
+            if axis == 0 {
+                [along, center[0], center[1]]
+            } else {
+                [center[0], along, center[1]]
+            }
+        };
+        // Along Y, (across, along, up) keeps the turning sense that makes the
+        // faces point outwards; along X it is mirrored, so the corners swap.
+        let flip = axis == 0;
+        for i in 0..SIDES {
+            let (p, q) = if flip { (i + 1, i) } else { (i, i + 1) };
+            self.quad(at(from, p), at(to, p), at(to, q), at(from, q));
+            self.triangle(middle(to), at(to, q), at(to, p));
+            self.triangle(middle(from), at(from, p), at(from, q));
+        }
+    }
+
     /// (min, max) of all corners.
     pub fn bounds(&self) -> Option<(V3, V3)> {
         let (first, rest) = self.positions.as_chunks::<3>().0.split_first()?;
@@ -164,6 +204,42 @@ pub fn triangulate(polygon: &[[f32; 2]]) -> Vec<[usize; 3]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every face of a closed body around `center` faces away from it.
+    fn faces_outwards(mesh: &Mesh, center: V3) {
+        for (corners, normals) in mesh
+            .positions
+            .as_chunks::<9>()
+            .0
+            .iter()
+            .zip(mesh.normals.as_chunks::<9>().0)
+        {
+            let middle: Vec<f32> = (0..3)
+                .map(|axis| {
+                    (corners[axis] + corners[3 + axis] + corners[6 + axis]) / 3.0 - center[axis]
+                })
+                .collect();
+            let facing: f32 = (0..3).map(|axis| middle[axis] * normals[axis]).sum();
+            assert!(facing > 0.0, "inward face at {middle:?}");
+        }
+    }
+
+    #[test]
+    fn lying_cylinders_face_outwards_along_both_axes() {
+        for axis in 0..2 {
+            let mut mesh = Mesh::default();
+            mesh.rod(axis, [5.0, 2.0], 1.0, -3.0, 3.0);
+            let center = if axis == 0 {
+                [0.0, 5.0, 2.0]
+            } else {
+                [5.0, 0.0, 2.0]
+            };
+            faces_outwards(&mesh, center);
+        }
+        let mut standing = Mesh::default();
+        standing.cylinder([1.0, 1.0], 1.0, 0.0, 4.0);
+        faces_outwards(&standing, [1.0, 1.0, 2.0]);
+    }
 
     fn area(polygon: &[[f32; 2]], triangles: &[[usize; 3]]) -> f32 {
         triangles

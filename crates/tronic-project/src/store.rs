@@ -16,7 +16,7 @@ use crate::ProjectError;
 /// arbitrary huge files by mistake.
 pub const MAX_FILE_BYTES: u64 = 512 * 1024 * 1024;
 
-fn io_error(path: &Path, source: std::io::Error) -> ProjectError {
+pub(crate) fn io_error(path: &Path, source: std::io::Error) -> ProjectError {
     ProjectError::Io {
         path: path.to_owned(),
         source,

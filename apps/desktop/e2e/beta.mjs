@@ -23,9 +23,9 @@ const dataDir = useIsolatedData();
 process.env.WEBVIEW2_USER_DATA_FOLDER = join(root, "webview");
 process.env.TRONICCAD_KEYRING_SERVICE = `TronicCAD-e2e-beta-${process.pid}`;
 const problems = [];
-const setup = readdirSync(directory).find((name) => name.endsWith("-setup.exe"));
-assert(setup, "there is an installer");
 const build = JSON.parse(readFileSync(join(directory, "build-windows.json"), "utf8"));
+const setup = readdirSync(directory).find((name) => name === build.file);
+assert(setup, "there is an installer");
 
 let app;
 let failed = false;
@@ -36,6 +36,10 @@ function check(name, condition, detail = "") {
 try {
   const installer = readFileSync(join(directory, setup));
   check("checksum matches", createHash("sha256").update(installer).digest("hex") === build.sha256);
+  if (build.update) {
+    const update = readFileSync(join(directory, build.update));
+    check("the update installer is the same file", createHash("sha256").update(update).digest("hex") === build.sha256);
+  }
   execFileSync(join(directory, setup), ["/S", `/D=${target}`], { stdio: "ignore" });
   check("installed", existsSync(process.env.TRONICCAD_BIN));
   check("third-party notices are installed", existsSync(join(target, "THIRD_PARTY_NOTICES.md")));

@@ -5,7 +5,7 @@
 //! clearance plus half the new copper's width, measured exactly.
 
 use std::collections::BTreeMap;
-use tronic_pcb::copper::pad_shape;
+use tronic_pcb::copper::{copper_drawings, pad_shape, CopperDrawing};
 use tronic_pcb::geom::in_polygons;
 use tronic_pcb::{Board, Shape, MM};
 use tronic_schematic::Point;
@@ -112,6 +112,16 @@ impl RouteGrid {
             let owner = nets.get(&via.net).map_or(BLOCKED, |n| n + 1);
             grid.mark_shape(&Shape::circle(via.at, via.diameter), owner, None);
             grid.mark_hole(via.at, via.drill);
+        }
+        // Text and graphics in copper have no net: nothing may touch them.
+        for drawing in copper_drawings(board) {
+            let layer = Some(drawing.layer);
+            for shape in drawing.strokes.iter().copied().chain(drawing.edges()) {
+                grid.mark_shape(&shape, BLOCKED, layer);
+            }
+            if !drawing.areas.is_empty() {
+                grid.mark_covered(&drawing);
+            }
         }
         // Zones are not obstacles: their filling gives way to new tracks.
         Some(grid)
@@ -257,6 +267,22 @@ impl RouteGrid {
                             mark(&mut self.tracks[index], owner);
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /// Grid points inside a graphic in copper: no track on its layer, no via.
+    fn mark_covered(&mut self, drawing: &CopperDrawing) {
+        let nodes: Vec<(usize, usize)> = self.nodes_near(drawing.bounds(), 0.0).collect();
+        for (x, y) in nodes {
+            let p = self.position(x, y);
+            if drawing.covers((p.x as f64, p.y as f64)) {
+                let node = y * self.width + x;
+                self.vias[node] = BLOCKED;
+                if (drawing.layer as usize) < self.layers {
+                    let index = self.index(drawing.layer as usize, node);
+                    self.tracks[index] = BLOCKED;
                 }
             }
         }

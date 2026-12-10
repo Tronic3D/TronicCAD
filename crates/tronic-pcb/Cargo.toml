@@ -12,6 +12,7 @@ tronic-schematic.workspace = true
 i_overlay = "9"
 serde.workspace = true
 thiserror.workspace = true
+usvg = { version = "0.50.0", default-features = false }
 
 [dev-dependencies]
 serde_json.workspace = true

@@ -6,14 +6,15 @@ import { errorMessage, formatDate } from "../components/format";
 import { Choice, Comparison, LinkView, Mode, Target, TargetKind, Version } from "./types";
 
 type NewKind = TargetKind["kind"];
-const KINDS: NewKind[] = ["folder", "web_dav", "s3", "cloud"];
+/** Kinds set up under Settings, Cloud storage; the TronicCAD cloud is set up under Settings, Team. */
+export const STORAGE_KINDS: NewKind[] = ["folder", "web_dav", "s3"];
 
 const bytes = (value: number, language: string) =>
   value < 1024 * 1024
     ? new Intl.NumberFormat(language, { style: "unit", unit: "kilobyte", maximumFractionDigits: 1 }).format(value / 1024)
     : new Intl.NumberFormat(language, { style: "unit", unit: "megabyte", maximumFractionDigits: 2 }).format(value / 1024 / 1024);
 
-function describe(target: Target): string {
+export function describe(target: Target): string {
   switch (target.kind) {
     case "folder":
       return target.path;
@@ -47,9 +48,13 @@ function Field(props: { label: string; value: string; secret?: boolean; onChange
   );
 }
 
-function AddTarget(props: { onAdded: (targets: Target[]) => void; onFailure: (message: string | null) => void }) {
+export function AddTarget(props: {
+  kinds: NewKind[];
+  onAdded: (targets: Target[]) => void;
+  onFailure: (message: string | null) => void;
+}) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<NewKind>("folder");
+  const [kind, setKind] = useState<NewKind>(props.kinds[0] ?? "folder");
   const [form, setForm] = useState({ name: "", path: "", url: "", user: "", secret: "", bucket: "", region: "", accessKey: "", invitation: "" });
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,16 +89,18 @@ function AddTarget(props: { onAdded: (targets: Target[]) => void; onFailure: (me
   return (
     <form onSubmit={(event) => void submit(event)}>
       <h3>{t("cloud.add.title")}</h3>
-      <label className="field">
-        <span>{t("cloud.add.kind")}</span>
-        <select value={kind} onChange={(event) => setKind(event.target.value as NewKind)}>
-          {KINDS.map((item) => (
-            <option key={item} value={item}>
-              {t(`cloud.kinds.${item}`)}
-            </option>
-          ))}
-        </select>
-      </label>
+      {props.kinds.length > 1 && (
+        <label className="field">
+          <span>{t("cloud.add.kind")}</span>
+          <select value={kind} onChange={(event) => setKind(event.target.value as NewKind)}>
+            {props.kinds.map((item) => (
+              <option key={item} value={item}>
+                {t(`cloud.kinds.${item}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <Field label={t("cloud.add.name")} value={form.name} onChange={set("name")} />
       {kind === "folder" && (
         <>
@@ -182,6 +189,7 @@ export function CloudPanel(props: {
   project: ProjectView;
   onProject: (view: ProjectView) => void;
   onError: (error: unknown) => void;
+  onOpenSettings: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { project, onProject, onError } = props;
@@ -302,17 +310,6 @@ export function CloudPanel(props: {
                     {t("cloud.link")}
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      setTargets(await backend.cloud.removeTarget(target.id));
-                    })
-                  }
-                >
-                  {t("cloud.remove")}
-                </button>
               </div>
             </li>
           ))}
@@ -324,15 +321,10 @@ export function CloudPanel(props: {
             <option value="backup">{t("cloud.modes.backup")}</option>
           </select>
         </label>
-        <AddTarget onAdded={setTargets} onFailure={setFailure} />
-        <label className="field">
-          <span>{t("cloud.device")}</span>
-          <input
-            value={device}
-            onChange={(event) => setDevice(event.target.value)}
-            onBlur={() => void backend.cloud.setDevice(device).catch((error) => setFailure(errorMessage(t, error)))}
-          />
-        </label>
+        <p className="muted hint">{t("cloud.device")}: {device}</p>
+        <button type="button" onClick={props.onOpenSettings}>
+          {t("cloud.manage")}
+        </button>
       </aside>
 
       <div className="sim-results">

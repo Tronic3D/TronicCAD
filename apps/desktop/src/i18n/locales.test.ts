@@ -78,7 +78,7 @@ describe("translation use", () => {
   });
 
   it("translates every error code the backend can send", () => {
-    const backend = ["src-tauri/src/error.rs", "src-tauri/src/lib.rs", "src-tauri/src/pcb.rs", "src-tauri/src/update.rs", "src-tauri/src/extensions.rs"]
+    const backend = ["src-tauri/src/error.rs", "src-tauri/src/lib.rs", "src-tauri/src/pcb.rs", "src-tauri/src/update.rs", "src-tauri/src/extensions.rs", "src-tauri/src/frame.rs", "src-tauri/src/share.rs"]
       .map((path) => readFileSync(path, "utf8"))
       .join("\n");
     const codes = [...backend.matchAll(/CommandError::new\("([\w.]+)"\)|Self::new\("([\w.]+)"\)/g)];
@@ -87,6 +87,21 @@ describe("translation use", () => {
       const code = match[1] ?? match[2];
       expect(reference, code).toHaveProperty([`errors.${code}`]);
     }
+  });
+
+  it("translates every note of the KiCad and EasyEDA imports", () => {
+    const sources = [
+      ...["board.rs", "schematic.rs", "symbols.rs", "footprints.rs"].map((file) => `../../crates/tronic-kicad/src/${file}`),
+      ...["board.rs", "schematic.rs", "project.rs"].map((file) => `../../crates/tronic-easyeda/src/${file}`),
+      "src-tauri/src/lib.rs",
+    ]
+      .map((path) => readFileSync(path, "utf8"))
+      .join("\n");
+    const keys = new Set(
+      [...sources.matchAll(/notes\.(?:add|insert)\(\s*"(\w+)"/g), ...sources.matchAll(/=> "(board\w+)"/g)].map((match) => match[1]),
+    );
+    expect(keys.size).toBeGreaterThan(30);
+    for (const key of keys) expect(reference, key).toHaveProperty([`import.notes.${key}`]);
   });
 
   it("translates every ERC rule", () => {
@@ -103,11 +118,48 @@ describe("translation use", () => {
     for (const code of codes) expect(reference, code).toHaveProperty([`drc.${code}`]);
   });
 
+  it("translates every error of a manufacturer profile and every rule of its preview", () => {
+    const source = readFileSync("../../crates/tronic-profiles/src/lib.rs", "utf8");
+    const codes = new Set([...source.matchAll(/=> "profile\.([A-Za-z]+)"/g)].map((match) => match[1]!));
+    expect(codes.size).toBe(12);
+    for (const code of codes) expect(reference, code).toHaveProperty(["errors", "profile", code]);
+    const keys = source.match(/pub const RULE_KEYS[^=]*= \[([^\]]+)\]/)?.[1] ?? "";
+    const rules = [...keys.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]!);
+    expect(rules.length).toBe(13);
+    for (const rule of [...rules, "thickness"]) expect(reference, rule).toHaveProperty(["pcb", "rules", rule]);
+  });
+
+  it("translates every error of the price queries", () => {
+    const source = readFileSync("../../crates/tronic-prices/src/lib.rs", "utf8");
+    const codes = new Set([...source.matchAll(/=> "prices\.([A-Za-z]+)"/g)].map((match) => match[1]!));
+    expect(codes.size).toBe(8);
+    for (const code of codes) expect(reference, code).toHaveProperty(["errors", "prices", code]);
+  });
+
+  it("translates every error of the STEP writer", () => {
+    const source = readFileSync("../../crates/tronic-step/src/lib.rs", "utf8");
+    const codes = new Set([...source.matchAll(/=> "step\.([A-Za-z]+)"/g)].map((match) => match[1]!));
+    expect(codes.size).toBe(2);
+    for (const code of codes) expect(reference, code).toHaveProperty(["errors", "step", code]);
+  });
+
+  it("translates every error of the Gerber and Excellon reader and every mismatch", () => {
+    const reader = ["gerber.rs", "excellon.rs", "lib.rs"]
+      .map((file) => readFileSync(`../../crates/tronic-gerber/src/${file}`, "utf8"))
+      .join("\n");
+    const errors = new Set([...reader.matchAll(/ReadError::new\("([A-Za-z]+)"/g)].map((match) => match[1]));
+    expect(errors.size).toBeGreaterThan(10);
+    for (const code of errors) expect(reference, code).toHaveProperty([`gerberView.errors.${code}`]);
+    const mismatches = new Set([...reader.matchAll(/mismatch\(\s*"([a-z_]+)"/g)].map((match) => match[1]));
+    expect(mismatches.size).toBe(5);
+    for (const code of mismatches) expect(reference, code).toHaveProperty([`gerberView.mismatch.${code}`]);
+  });
+
   it("translates every library category", () => {
     const source = readFileSync("../../crates/tronic-library/src/builtin.rs", "utf8");
     const block = source.slice(source.indexOf("CATEGORIES"), source.indexOf("];"));
     const names = [...block.matchAll(/"([a-z]+)"/g)].map((match) => match[1]);
-    expect(names.length).toBe(18);
+    expect(names.length).toBe(34);
     for (const name of names) {
       expect(reference, name).toHaveProperty([`library.categories.${name}`]);
       expect(CATEGORY_ORDER).toContain(name);
@@ -119,6 +171,11 @@ describe("translation use", () => {
     const source = readFileSync("../../crates/tronic-library/src/builtin.rs", "utf8");
     const ids = [...source.matchAll(/"((?:device|mcu|cpu|relay|sensor|display):\w+)"/g)].map((m) => m[1] as string);
     expect(ids.length).toBeGreaterThan(15);
+    // The circuit symbols after DIN EN 60617 all have names in every language.
+    const iec = readFileSync("../../crates/tronic-library/src/iec.rs", "utf8");
+    const symbols = [...iec.matchAll(/"((?:device|relay|logic|analog|supply):\w+)"/g)].map((m) => m[1] as string);
+    expect(symbols.length).toBeGreaterThan(80);
+    ids.push(...symbols);
     for (const id of ids) {
       expect(reference, id).toHaveProperty([`library.parts.${id.replace(":", "_")}`]);
     }
@@ -172,6 +229,22 @@ describe("handbook", () => {
     }
   });
 
+  it("has a picture in every language for each captioned section, and only for those", () => {
+    const folder = join(__dirname, "../help/images");
+    const sections = handbook as Record<string, { id: string; image?: string }[]>;
+    const captioned = (language: string) => (sections[language] ?? []).filter((section) => section.image).map((section) => section.id);
+    expect(captioned("de-DE").length).toBeGreaterThan(5);
+    for (const language of languages) {
+      expect(captioned(language), language).toEqual(captioned("de-DE"));
+      const pictures = readdirSync(join(folder, language)).map((file) => file.replace(/\.jpg$/, ""));
+      // Steps of a guide name their own pictures, or one of a section.
+      const steps = (language: string) =>
+        (handbook as Record<string, { steps?: { image?: string }[] }[]>)[language]?.flatMap((section) => section.steps ?? []).flatMap((step) => (step.image ? [step.image] : [])) ?? [];
+      expect(steps(language), language).toEqual(steps("de-DE"));
+      expect(pictures.sort(), language).toEqual([...new Set([...captioned(language), ...steps(language)])].sort());
+    }
+  });
+
   it("warns in every language where a wrong result could cost money", () => {
     for (const language of languages) {
       const sections = (handbook as Record<string, { id: string; text: string[] }[]>)[language] ?? [];
@@ -180,5 +253,27 @@ describe("handbook", () => {
         expect(text, `${language} ${id}`).toContain("**");
       }
     }
+  });
+});
+
+describe("library groups", () => {
+  it("name every reference designator, power symbols and the rest", async () => {
+    const { DESIGNATORS } = await import("../schematic/designators");
+    const names = (deDE as { library: { designators: Record<string, string> } }).library.designators;
+    expect(Object.keys(names).sort()).toEqual([...DESIGNATORS, "power", "other"].sort());
+  });
+});
+
+describe("German form of address", () => {
+  // The German texts address the user as "Sie", never as "du".
+  const informal = /\b(du|dich|dir|dein|deine|deinen|deinem|deiner|deines)\b|\bBitte (gib|wähle|prüfe|starte|speichere|aktualisiere|öffne|klicke|lege)\b/i;
+  const sections = (handbook as Record<string, { title: string; text: string[] }[]>)["de-DE"] ?? [];
+  const texts = [
+    ...Object.entries(flatten(deDE)),
+    ...sections.flatMap((section, i) => [section.title, ...section.text].map((text, j) => [`handbook ${i}.${j}`, text] as const)),
+  ];
+
+  it("uses Sie throughout", () => {
+    expect(texts.filter(([, text]) => informal.test(text))).toEqual([]);
   });
 });

@@ -90,6 +90,24 @@ impl From<ProjectError> for CommandError {
             ProjectError::InvalidContent { path, detail } => Self::new("project.invalidContent")
                 .with_path(&path)
                 .with("detail", detail),
+            ProjectError::InvalidArchive { path, detail } => Self::new("project.invalidArchive")
+                .with_path(&path)
+                .with("detail", detail),
+            ProjectError::InvalidFileName { name } => {
+                Self::new("project.invalidFileName").with("name", name)
+            }
+        }
+    }
+}
+
+impl From<tronic_schematic::FrameError> for CommandError {
+    fn from(error: tronic_schematic::FrameError) -> Self {
+        use tronic_schematic::FrameError;
+        match error {
+            FrameError::BadLogo => Self::new("frame.badLogo"),
+            FrameError::TooMuchText => Self::new("frame.tooMuchText"),
+            FrameError::TemplateTooLarge => Self::new("frame.templateTooLarge"),
+            FrameError::TooManyItems => Self::new("frame.tooManyItems"),
         }
     }
 }
@@ -109,6 +127,9 @@ impl From<EditError> for CommandError {
             EditError::SheetHasBlock => Self::new("schematic.sheetHasBlock"),
             EditError::DuplicateSheetName => Self::new("schematic.duplicateSheetName"),
             EditError::NothingToRestore => Self::new("schematic.nothingToRestore"),
+            EditError::InvalidLink => Self::new("schematic.invalidLink"),
+            EditError::TextTooFar => Self::new("schematic.textTooFar"),
+            EditError::Frame(error) => error.into(),
         }
     }
 }
@@ -133,7 +154,8 @@ impl From<ImportError> for CommandError {
     fn from(error: ImportError) -> Self {
         match error {
             ImportError::UnsupportedFormat => Self::new("model.unsupportedFormat"),
-            ImportError::StepNotSupported => Self::new("model.stepNotSupported"),
+            ImportError::StepTimeout => Self::new("model.stepTimeout"),
+            ImportError::StepUnit => Self::new("model.stepUnit"),
             ImportError::Invalid => Self::new("model.invalid"),
             ImportError::Empty => Self::new("model.empty"),
             ImportError::TooLarge => Self::new("model.tooLarge"),
@@ -197,6 +219,16 @@ impl From<RouteError> for CommandError {
         match error {
             RouteError::NoOutline => Self::new("pcb.noOutline"),
             RouteError::BoardTooLarge => Self::new("pcb.boardTooLarge"),
+            RouteError::Failed => Self::new("pcb.routeFailed"),
+        }
+    }
+}
+
+impl From<tronic_project::PartEditError> for CommandError {
+    fn from(error: tronic_project::PartEditError) -> Self {
+        match error {
+            tronic_project::PartEditError::Schematic(error) => error.into(),
+            tronic_project::PartEditError::Board(error) => error.into(),
         }
     }
 }
@@ -215,6 +247,83 @@ impl From<PcbError> for CommandError {
             PcbError::InvalidPolygon => Self::new("pcb.invalidPolygon"),
             PcbError::UnknownFootprint => Self::new("pcb.unknownFootprint"),
             PcbError::NothingToRestore => Self::new("schematic.nothingToRestore"),
+            PcbError::Locked(reference) => Self::new("pcb.locked").with("reference", reference),
+            PcbError::InvalidText => Self::new("pcb.invalidText"),
+            PcbError::InvalidGraphic => Self::new("pcb.invalidGraphic"),
+            PcbError::NotOnCopper => Self::new("pcb.notOnCopper"),
+            PcbError::NeedsArea => Self::new("pcb.needsArea"),
+            PcbError::NoBottomSide => Self::new("pcb.noBottomSide"),
+            PcbError::TextTooFar => Self::new("pcb.textTooFar"),
+            PcbError::UnknownText => Self::new("pcb.unknownText"),
+            PcbError::ReferenceTaken(reference) => {
+                Self::new("pcb.referenceTaken").with("reference", reference)
+            }
+        }
+    }
+}
+
+impl From<tronic_pcb::GraphicError> for CommandError {
+    fn from(error: tronic_pcb::GraphicError) -> Self {
+        use tronic_pcb::GraphicError;
+        match error {
+            GraphicError::Unreadable => Self::new("pcb.graphic.unreadable"),
+            GraphicError::Empty => Self::new("pcb.graphic.empty"),
+            GraphicError::TooLarge => Self::new("pcb.graphic.tooLarge"),
+            GraphicError::InvalidWidth => Self::new("pcb.graphic.invalidWidth"),
+        }
+    }
+}
+
+impl From<tronic_project::snippet::SnippetError> for CommandError {
+    fn from(error: tronic_project::snippet::SnippetError) -> Self {
+        use tronic_project::snippet::{SnippetError, MAX_DESCRIPTION, MAX_ELEMENTS, MAX_NAME};
+        match error {
+            SnippetError::InvalidName => Self::new("snippet.invalidName").with("max", MAX_NAME),
+            SnippetError::InvalidDescription => {
+                Self::new("snippet.invalidDescription").with("max", MAX_DESCRIPTION)
+            }
+            SnippetError::Empty => Self::new("snippet.empty"),
+            SnippetError::TooLarge => Self::new("snippet.tooLarge").with("max", MAX_ELEMENTS),
+            SnippetError::UnknownSymbol(symbol) => {
+                Self::new("snippet.unknownSymbol").with("symbol", symbol)
+            }
+            SnippetError::NotASnippet(file) => Self::new("snippet.notASnippet").with("file", file),
+            SnippetError::Unreadable(detail) => {
+                Self::new("snippet.unreadable").with("detail", detail)
+            }
+            SnippetError::NewerFormat(version) => {
+                Self::new("snippet.newerFormat").with("version", version)
+            }
+            SnippetError::Project(error) => error.into(),
+        }
+    }
+}
+
+impl From<tronic_project::library_folder::FolderError> for CommandError {
+    fn from(error: tronic_project::library_folder::FolderError) -> Self {
+        use tronic_project::library_folder::FolderError;
+        match error {
+            FolderError::Io { path, detail } => Self::new("library.io")
+                .with("path", path.display())
+                .with("detail", detail),
+            FolderError::NotALibrary { path } => {
+                Self::new("library.notALibraryFolder").with("path", path.display())
+            }
+            FolderError::UnsupportedVersion {
+                found, supported, ..
+            } => Self::new("library.folderVersion")
+                .with("found", found)
+                .with("supported", supported),
+            FolderError::KicadFolder { path } => {
+                Self::new("library.kicadFolder").with("path", path.display())
+            }
+            FolderError::Locked { path } => {
+                Self::new("library.locked").with("path", path.display())
+            }
+            FolderError::InvalidPart { detail } => Self::invalid_library(&detail),
+            FolderError::UnusableFile { path, limit } => Self::new("library.unusableFile")
+                .with("path", path.display())
+                .with("megabytes", limit / (1024 * 1024)),
         }
     }
 }
@@ -228,7 +337,56 @@ impl From<LibraryError> for CommandError {
                     .with("found", found)
                     .with("supported", supported)
             }
-            LibraryError::InvalidSymbol(detail) => Self::invalid_library(&detail),
+            LibraryError::InvalidSymbol(detail) | LibraryError::InvalidFootprint(detail) => {
+                Self::invalid_library(&detail)
+            }
+        }
+    }
+}
+
+impl From<tronic_library::DesignError> for CommandError {
+    fn from(error: tronic_library::DesignError) -> Self {
+        use tronic_library::DesignError;
+        match error {
+            DesignError::NoName => Self::new("designer.noName"),
+            DesignError::NoPads => Self::new("designer.noPads"),
+            DesignError::TooManyPads => Self::new("designer.tooManyPads"),
+            DesignError::BadDimension => Self::new("designer.badDimension"),
+            DesignError::DuplicatePad { number } => {
+                Self::new("designer.duplicatePad").with("number", number)
+            }
+            DesignError::DrillTooLarge { number } => {
+                Self::new("designer.drillTooLarge").with("number", number)
+            }
+            DesignError::Overlap { a, b } => {
+                Self::new("designer.overlap").with("a", a).with("b", b)
+            }
+            DesignError::OddPins => Self::new("designer.oddPins"),
+            DesignError::Package { error } => error.into(),
+            DesignError::Graphic { index } => {
+                Self::new("designer.badGraphic").with("index", index + 1)
+            }
+            DesignError::GraphicTooFar { index } => {
+                Self::new("designer.graphicTooFar").with("index", index + 1)
+            }
+            DesignError::TooManyGraphics => Self::new("designer.tooManyGraphics"),
+        }
+    }
+}
+
+impl From<tronic_library::PackageError> for CommandError {
+    fn from(error: tronic_library::PackageError) -> Self {
+        use tronic_library::PackageError;
+        match error {
+            PackageError::Missing { symbol } => Self::new("package.missing").with("symbol", symbol),
+            PackageError::Inconsistent { symbol } => {
+                Self::new("package.inconsistent").with("symbol", symbol)
+            }
+            PackageError::SpanTooSmall => Self::new("package.spanTooSmall"),
+            PackageError::PinCount { pins } => Self::new("package.pinCount").with("pins", pins),
+            PackageError::PitchTooLarge => Self::new("package.pitchTooLarge"),
+            PackageError::LeadTooWide => Self::new("package.leadTooWide"),
+            PackageError::PadsOverlap => Self::new("package.padsOverlap"),
         }
     }
 }

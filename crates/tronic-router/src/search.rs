@@ -44,6 +44,27 @@ pub struct Connection<'a> {
 pub struct SearchLimits<'a> {
     pub deadline: Instant,
     pub cancel: &'a AtomicBool,
+    pub costs: Costs,
+}
+
+/// What a route pays for vias and for running against a layer's preferred
+/// direction. Different costs give different, equally valid routings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Costs {
+    pub via: u32,
+    pub off_direction: u32,
+    /// The first layer prefers vertical runs instead of horizontal ones.
+    pub vertical_first: bool,
+}
+
+impl Default for Costs {
+    fn default() -> Self {
+        Self {
+            via: VIA_COST,
+            off_direction: OFF_DIRECTION,
+            vertical_first: false,
+        }
+    }
 }
 
 /// A place on the grid where a route may begin or end.
@@ -236,10 +257,10 @@ pub fn find_path(
                 STRAIGHT
             };
             if grid.layers > 1 {
-                let horizontal_layer = layer % 2 == 0;
+                let horizontal_layer = (layer % 2 == 0) != limits.costs.vertical_first;
                 let off = (horizontal_layer && *dx == 0) || (!horizontal_layer && *dy == 0);
                 if off {
-                    step += OFF_DIRECTION;
+                    step += limits.costs.off_direction;
                 }
             }
             relax(
@@ -255,7 +276,7 @@ pub fn find_path(
                     relax(
                         key(node, other, NO_DIRECTION, grid),
                         node,
-                        VIA_COST,
+                        limits.costs.via,
                         &mut heap,
                     );
                 }

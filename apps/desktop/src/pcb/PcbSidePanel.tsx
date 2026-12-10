@@ -1,11 +1,16 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { backend, FootprintEntry, PartEdit, PartView } from "../api/backend";
+import { ComponentProperties } from "../schematic/SidePanel";
+import { EditCommand } from "../schematic/types";
 import { fromMm, MM, parseMm, toMm } from "./geometry";
-import { BoardView, DesignRules, DrcViolation, PcbCommand } from "./types";
+import { BoardView, DesignRules, DrcViolation, PcbCommand, PcbView } from "./types";
+import { ProfileDialog } from "../profiles/ProfileDialog";
+import type { ProfileStatus } from "../profiles/types";
 
 type Tab = "properties" | "drc" | "rules";
 
-const RULE_KEYS: (keyof DesignRules)[] = [
+const RULE_KEYS = [
   "min_clearance",
   "min_track_width",
   "track_width",
@@ -14,15 +19,186 @@ const RULE_KEYS: (keyof DesignRules)[] = [
   "min_drill",
   "max_drill",
   "min_annular_ring",
+  "min_via_drill",
+  "min_via_annular_ring",
   "min_hole_spacing",
   "edge_clearance",
   "mask_margin",
-];
+] as const;
+
+type RuleKey = (typeof RULE_KEYS)[number];
+
+/** Empty means: vias follow the general rule. */
+const OPTIONAL: ReadonlySet<RuleKey> = new Set(["min_via_drill", "min_via_annular_ring"]);
+
+/** The board's manufacturer profile, and the way to choose one. */
+function ProfileLine(props: { board: BoardView; onView: (view: PcbView) => void; onError: (error: unknown) => void }) {
+  const { t } = useTranslation();
+  const { onError } = props;
+  const [status, setStatus] = useState<ProfileStatus | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    backend.profiles
+      .list()
+      .then((list) => active && setStatus(list.status))
+      .catch(() => active && setStatus(null));
+    return () => {
+      active = false;
+    };
+  }, [props.board.rules, props.board.copper_layers]);
+  return (
+    <section className="profile-line" aria-label={t("profiles.current")}>
+      <p>
+        <strong>{t("profiles.current")}:</strong>{" "}
+        {status ? `${status.applied.name} (${status.applied.retrieved})` : t("profiles.none")}
+      </p>
+      {status?.changed && <p className="review-note">{t("profiles.changed")}</p>}
+      {status?.update !== null && status?.update !== undefined && (
+        <p className="review-note">{t("profiles.update", { revision: status.update })}</p>
+      )}
+      {status?.missing && <p className="review-note">{t("profiles.missing")}</p>}
+      {status && !status.applied.reviewed && <p className="muted">{t("profiles.notReviewedShort")}</p>}
+      <button type="button" onClick={() => setOpen(true)}>
+        {t("profiles.open")}
+      </button>
+      {open && <ProfileDialog onView={props.onView} onError={onError} onClose={() => setOpen(false)} />}
+    </section>
+  );
+}
+
+/** Another package for a placed part: only those with a pad for each pin.
+ * `current` is the name of the footprint the part has now. */
+function FootprintSwap(props: { reference: string; current: string; onSwap: (footprint: string) => void }) {
+  const { t } = useTranslation();
+  const [choices, setChoices] = useState<FootprintEntry[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    backend.pcb
+      .footprintAlternatives(props.reference)
+      .then((found) => active && setChoices(found))
+      .catch(() => active && setChoices([]));
+    return () => {
+      active = false;
+    };
+  }, [props.reference, props.current]);
+  if (!choices || choices.length < 2) return null;
+  const mounts: FootprintEntry["mount"][] = ["smd", "tht", "mechanical"];
+  return (
+    <label className="field">
+      <span>{t("pcb.properties.swap")}</span>
+      <select
+        value={choices.find((choice) => choice.name === props.current)?.id ?? ""}
+        onChange={(event) => props.onSwap(event.target.value)}
+      >
+        {mounts.map((mount) => {
+          const group = choices.filter((choice) => choice.mount === mount);
+          return group.length ? (
+            <optgroup key={mount} label={t(`library.mount.${mount}`)}>
+              {group.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                  {choice.name}
+                </option>
+              ))}
+            </optgroup>
+          ) : null;
+        })}
+      </select>
+    </label>
+  );
+}
+
+/** A signed length in millimetres, with comma or dot; null if unusable. */
+export function parseSignedMm(text: string): number | null {
+  const value = Number(text.trim().replace(",", "."));
+  if (text.trim() === "" || !Number.isFinite(value) || Math.abs(value) > 10_000) return null;
+  return fromMm(value);
+}
+
+/** What the schematic properties panel sends, as a change made from the board. */
+export function partEditOf(command: EditCommand): PartEdit | null {
+  switch (command.type) {
+    case "set_component":
+      return { type: "component", reference: command.reference, value: command.value };
+    case "set_footprint":
+      return { type: "footprint", footprint: command.footprint };
+    case "set_datasheet":
+      return { type: "datasheet", datasheet: command.datasheet };
+    case "move_text":
+      return command.offset === null ? { type: "reset_text", field: command.field } : null;
+    default:
+      return null;
+  }
+}
+
+/** X or Y of a part, typed in millimetres; moves the part when confirmed. */
+function CoordinateField(props: { label: string; value: number; disabled: boolean; onMove: (delta: number) => void }) {
+  const { i18n } = useTranslation();
+  const shown = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3, useGrouping: false }).format(toMm(props.value));
+  const [text, setText] = useState(shown);
+  useEffect(() => setText(shown), [shown]);
+  const commit = () => {
+    const parsed = parseSignedMm(text);
+    if (parsed === null) setText(shown);
+    else if (parsed !== props.value) props.onMove(parsed - props.value);
+  };
+  return (
+    <label className="field">
+      <span>{props.label}</span>
+      <input
+        value={text}
+        inputMode="decimal"
+        disabled={props.disabled}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commit();
+        }}
+      />
+    </label>
+  );
+}
+
+/** Reference, value, datasheet and the other data of a part, edited in the schematic behind it. */
+function PartFromSchematic(props: { reference: string; revision: unknown; onEdit: (reference: string, edit: PartEdit) => void }) {
+  const [part, setPart] = useState<PartView | null>(null);
+  useEffect(() => {
+    let current = true;
+    backend.pcb
+      .part(props.reference)
+      .then((found) => {
+        if (current) setPart(found);
+      })
+      .catch(() => {
+        if (current) setPart(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [props.reference, props.revision]);
+  if (!part || part.component.reference !== props.reference) return null;
+  return (
+    <ComponentProperties
+      key={part.component.id}
+      component={part.component}
+      symbol={part.symbol}
+      sheet={part.sheet}
+      hideFootprintChooser
+      onCommand={(command) => {
+        const edit = partEditOf(command);
+        if (edit) props.onEdit(props.reference, edit);
+      }}
+    />
+  );
+}
 
 function Properties(props: {
   board: BoardView;
   selection: ReadonlySet<number>;
   layerName: (layer: number) => string;
+  onSwap: (reference: string, footprint: string) => void;
+  onEditPart: (reference: string, edit: PartEdit) => void;
+  onCommand: (command: PcbCommand) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { board, selection } = props;
@@ -38,23 +214,62 @@ function Properties(props: {
     <>
       {selection.size === 0 && <p className="muted">{t("schematic.properties.none")}</p>}
       {selection.size > 1 && <p className="muted">{t("schematic.properties.many", { count: selection.size })}</p>}
+      {footprint && <PartFromSchematic reference={footprint.reference} revision={footprint} onEdit={props.onEditPart} />}
       {footprint && (
         <dl className="facts facts-narrow">
-          <dt>{t("schematic.properties.reference")}</dt>
-          <dd>{footprint.reference}</dd>
-          <dt>{t("schematic.properties.value")}</dt>
-          <dd>{footprint.value}</dd>
           <dt>{t("schematic.properties.footprint")}</dt>
           <dd>{footprint.footprint}</dd>
-          <dt>{t("pcb.properties.position")}</dt>
-          <dd>
-            {mm(footprint.at.x)} / {mm(footprint.at.y)}
-          </dd>
           <dt>{t("pcb.properties.rotation")}</dt>
           <dd>{footprint.rotation}°</dd>
           <dt>{t("pcb.properties.side")}</dt>
           <dd>{footprint.bottom ? t("pcb.layers.bottom") : t("pcb.layers.top")}</dd>
         </dl>
+      )}
+      {footprint && (
+        <div className="part-place">
+          <CoordinateField
+            label={t("pcb.properties.x")}
+            value={footprint.at.x}
+            disabled={footprint.locked}
+            onMove={(dx) => props.onCommand({ type: "move", ids: [footprint.id], delta: { x: dx, y: 0 } })}
+          />
+          <CoordinateField
+            label={t("pcb.properties.y")}
+            value={footprint.at.y}
+            disabled={footprint.locked}
+            onMove={(dy) => props.onCommand({ type: "move", ids: [footprint.id], delta: { x: 0, y: dy } })}
+          />
+          <div className="part-place-actions">
+            <button type="button" disabled={footprint.locked} onClick={() => props.onCommand({ type: "rotate", ids: [footprint.id] })}>
+              {t("pcb.rotate")}
+            </button>
+            <button type="button" disabled={footprint.locked || board.copper_layers < 2} onClick={() => props.onCommand({ type: "flip", ids: [footprint.id] })}>
+              {t("pcb.flip")}
+            </button>
+          </div>
+        </div>
+      )}
+      {footprint && (
+        <label className="check-row" title={t("pcb.properties.lockedHint")}>
+          <input
+            type="checkbox"
+            checked={footprint.locked}
+            onChange={(event) => props.onCommand({ type: "set_locked", ids: [footprint.id], locked: event.target.checked })}
+          />
+          <span>{t("pcb.properties.locked")}</span>
+        </label>
+      )}
+      {footprint?.reference_at && (
+        <button type="button" onClick={() => props.onCommand({ type: "move_reference", id: footprint.id, offset: null })}>
+          {t("pcb.properties.resetReference")}
+        </button>
+      )}
+      {footprint && !footprint.locked && (
+        <FootprintSwap
+          reference={footprint.reference}
+          current={footprint.footprint}
+          onSwap={(id) => props.onSwap(footprint.reference, id)}
+        />
       )}
       {footprint && <p className="review-note">{t("pcb.properties.notReviewed")}</p>}
       {(track || via || zone) && (
@@ -97,25 +312,37 @@ function Properties(props: {
   );
 }
 
-function Rules(props: { board: BoardView; onCommand: (command: PcbCommand) => void }) {
+function Rules(props: {
+  board: BoardView;
+  onCommand: (command: PcbCommand) => void;
+  onView: (view: PcbView) => void;
+  onError: (error: unknown) => void;
+}) {
   const { t, i18n } = useTranslation();
   const { board } = props;
-  const text = (nm: number) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3, useGrouping: false }).format(toMm(nm));
-  const load = () =>
-    Object.fromEntries(RULE_KEYS.map((key) => [key, text(board.rules[key])])) as Record<keyof DesignRules, string>;
+  const text = (nm: number | null | undefined) =>
+    nm === null || nm === undefined
+      ? ""
+      : new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3, useGrouping: false }).format(toMm(nm));
+  const load = () => Object.fromEntries(RULE_KEYS.map((key) => [key, text(board.rules[key])])) as Record<RuleKey, string>;
   const [values, setValues] = useState(load);
   useEffect(() => setValues(load()), [board.rules, i18n.language]);
-  const parsed = RULE_KEYS.map((key) => [key, parseMm(values[key])] as const);
-  const valid = parsed.every(([, value]) => value !== null);
+  const empty = (key: RuleKey) => OPTIONAL.has(key) && values[key].trim() === "";
+  const parsed = RULE_KEYS.map((key) => [key, empty(key) ? null : parseMm(values[key])] as const);
+  const valid = parsed.every(([key, value]) => value !== null || empty(key));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
-    const rules = { ...board.rules };
-    for (const [key, value] of parsed) rules[key] = value ?? fromMm(0);
+    const rules: DesignRules = { ...board.rules };
+    for (const [key, value] of parsed) {
+      if (key === "min_via_drill" || key === "min_via_annular_ring") rules[key] = value;
+      else rules[key] = value ?? fromMm(0);
+    }
     props.onCommand({ type: "set_rules", rules });
   };
   return (
     <>
+      <ProfileLine board={board} onView={props.onView} onError={props.onError} />
       <label className="field">
         <span>{t("pcb.rules.layerCount")}</span>
         <select
@@ -136,7 +363,8 @@ function Rules(props: { board: BoardView; onCommand: (command: PcbCommand) => vo
             <input
               inputMode="decimal"
               value={values[key]}
-              aria-invalid={parseMm(values[key]) === null}
+              aria-invalid={!empty(key) && parseMm(values[key]) === null}
+              placeholder={OPTIONAL.has(key) ? t("pcb.rules.sameAsGeneral") : undefined}
               onChange={(event) => setValues({ ...values, [key]: event.target.value })}
             />
           </label>
@@ -201,6 +429,10 @@ export function PcbSidePanel(props: {
   onRunDrc: () => void;
   onViolation: (violation: DrcViolation) => void;
   onCommand: (command: PcbCommand) => void;
+  onSwap: (reference: string, footprint: string) => void;
+  onEditPart: (reference: string, edit: PartEdit) => void;
+  onView: (view: PcbView) => void;
+  onError: (error: unknown) => void;
 }) {
   const { t } = useTranslation();
   const tabs: Tab[] = ["properties", "drc", "rules"];
@@ -222,12 +454,21 @@ export function PcbSidePanel(props: {
       </div>
       <div className="side-content">
         {props.tab === "properties" && (
-          <Properties board={props.board} selection={props.selection} layerName={props.layerName} />
+          <Properties
+            board={props.board}
+            selection={props.selection}
+            layerName={props.layerName}
+            onSwap={props.onSwap}
+            onEditPart={props.onEditPart}
+            onCommand={props.onCommand}
+          />
         )}
         {props.tab === "drc" && (
           <DrcResults violations={props.violations} stale={props.stale} onRun={props.onRunDrc} onViolation={props.onViolation} />
         )}
-        {props.tab === "rules" && <Rules board={props.board} onCommand={props.onCommand} />}
+        {props.tab === "rules" && (
+          <Rules board={props.board} onCommand={props.onCommand} onView={props.onView} onError={props.onError} />
+        )}
       </div>
     </aside>
   );

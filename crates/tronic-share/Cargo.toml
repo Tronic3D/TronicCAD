@@ -1,0 +1,20 @@
+[package]
+name = "tronic-share"
+description = "TronicCAD's sharing of own parts: the package (CC BY-SA 4.0) and the client of the sharing interface."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tronic-schematic.workspace = true
+tronic-pcb.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq = "3"
+url = "2"
+
+[lints]
+workspace = true

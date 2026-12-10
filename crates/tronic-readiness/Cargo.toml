@@ -1,0 +1,24 @@
+[package]
+name = "tronic-readiness"
+description = "TronicCAD's check list before ordering a board: ERC, DRC, schematic and board in step, drills, silkscreen and values."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tronic-schematic.workspace = true
+tronic-erc.workspace = true
+tronic-pcb.workspace = true
+tronic-drc.workspace = true
+tronic-fab.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tronic-library.workspace = true
+tronic-router.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

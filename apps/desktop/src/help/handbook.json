@@ -5,15 +5,82 @@
       "title": "Erste Schritte",
       "text": [
         "TronicCAD arbeitet mit Projektdateien mit der Endung .tronic. Sie können überall liegen, auch auf externen Festplatten und Netzlaufwerken.",
-        "Wählen Sie „Neu“, geben Sie einen Namen ein, wählen Sie den Speicherort und legen Sie das Projekt an. Links wechseln Sie zwischen den Modulen. Die Sprache stellen Sie oben rechts um."
+        "Wählen Sie „Neu“, geben Sie einen Namen ein, wählen Sie den Speicherort und legen Sie das Projekt an. Links wechseln Sie zwischen den Modulen. Die Sprache stellen Sie oben rechts um.",
+        "Beim Anlegen wählen Sie die **Leiterplatte**: ein Rechteck in beliebiger Größe (vorgegeben 100 × 80 mm), eine Europakarte, eine halbe Europakarte, einen Raspberry-Pi-HAT oder „Später zeichnen“. Der Umriss gehört zum neuen Projekt und lässt sich jederzeit ändern.",
+        "Auf der Startseite stehen ein **Beispiel** und **Vorlagen**. Der NE555-Blinker beginnt mit einem fertigen Schaltplan, in dem ein NE555 eine LED blinken lässt. Die Vorlagen Arduino-Uno-Shield, Raspberry-Pi-HAT, Pico-Träger und Europakarte bringen Umriss und Befestigungsbohrungen mit, die ersten drei auch die Steckerleiste: im Schaltplan mit einem Label je Pin, auf der Leiterplatte fest an ihrem Platz. Name und Ort können Sie vor dem Anlegen ändern."
+      ],
+      "image": "Die Startseite: neues Projekt, vorhandenes öffnen oder mit einem Beispiel beginnen."
+    },
+    {
+      "id": "tutorial",
+      "title": "Erste Schritte: Ihr erstes Projekt",
+      "text": [
+        "Dieses Kapitel führt Schritt für Schritt vom leeren Projekt bis zu den Fertigungsdaten, am Beispiel einer kleinen Schaltung. Die Bilder zeigen das mitgelieferte Beispiel „NE555-Blinker“, das Sie auf der Startseite ebenfalls öffnen können."
+      ],
+      "steps": [
+        {
+          "title": "Projekt anlegen",
+          "image": "tutorial-new",
+          "text": "Klicken Sie auf der Startseite auf **Neues Projekt**. Geben Sie einen Namen ein, wählen Sie mit **Auswählen …** den Ordner und unter **Leiterplatte** einen Umriss oder „Später zeichnen“. **Anlegen** erstellt einen Ordner mit der Projektdatei. Der Zeichnungsrahmen aus den Einstellungen ist schon eingetragen und aus Ihren Benutzerdaten ausgefüllt."
+        },
+        {
+          "title": "Bauteile platzieren",
+          "image": "schematic",
+          "text": "Öffnen Sie den **Schaltplan**. Suchen Sie links in der **Bibliothek** ein Bauteil, zum Beispiel „Widerstand“, klicken Sie es an und dann in die Zeichnung. **R** dreht, **M** spiegelt, **Esc** beendet das Platzieren. Wert (etwa 330 Ω) und Footprint stellen Sie rechts unter **Eigenschaften** ein."
+        },
+        {
+          "title": "Verbinden",
+          "text": "Mit **W** zeichnen Sie Leitungen: ein Klick auf einen Pin beginnt, Klicks setzen Ecken, ein Klick auf den Ziel-Pin beendet die Leitung. Leitungsenden rasten auf Pins und Leitungsenden in der Nähe ein, auch wenn das Raster in Millimetern eingestellt ist. Versorgung und Masse setzen Sie mit den Symbolen der Gruppe Versorgung; Symbole und Netzlabel (**L**) mit gleichem Namen sind verbunden."
+        },
+        {
+          "title": "Prüfen",
+          "image": "tutorial-erc",
+          "text": "Rechts unter **ERC** startet **ERC ausführen** die elektrische Regelprüfung. Ein Klick auf einen Befund springt an die Stelle. „Leitungsende liegt … neben einem Pin“ bedeutet: sichtbar nah, aber nicht verbunden. Ziehen Sie die Leitung dann auf den Pin. **Vergleichen Sie Pinbelegungen vor einer Fertigung mit dem Datenblatt.**"
+        },
+        {
+          "title": "Auf die Leiterplatte übernehmen",
+          "image": "tutorial-sync",
+          "text": "Wechseln Sie zur **Leiterplatte** und klicken Sie **Aus Schaltplan aktualisieren**. Ein Bericht nennt, was übernommen wurde. Die Bauteile liegen neben der Platine; dünne Luftlinien zeigen die Verbindungen, die noch als Leiterbahn fehlen."
+        },
+        {
+          "title": "Platzieren und Leiterbahnen ziehen",
+          "image": "pcb",
+          "text": "Ziehen Sie die Bauteile auf die Platine; **R** dreht, **F** wechselt die Seite. **X** startet eine Leiterbahn, **V** setzt dabei ein Via, **Esc** beendet sie. Unten steht die Zahl der offenen Verbindungen. **DRC ausführen** prüft Abstände, Breiten und Bohrungen."
+        },
+        {
+          "title": "In 3D ansehen",
+          "image": "view3d",
+          "text": "Die **3D-Ansicht** zeigt die bestückte Platine. Ziehen mit der Maus dreht, das Mausrad zoomt. Ein Klick auf ein Bauteil in der Liste hebt es hervor; **Werkzeuge → STEP exportieren …** gibt das Modell an ein Gehäuse-CAD weiter."
+        },
+        {
+          "title": "Fertigung vorbereiten",
+          "image": "tutorial-check",
+          "text": "**Werkzeuge → Prüfliste „bestellbereit“ …** zeigt, was vor einer Bestellung noch fehlt, mit einem Klick zur Stelle. **Werkzeuge → Fertigungsdaten exportieren …** schreibt Gerber-, Bohr- und Bestückungsdateien und die Stückliste in einen Ordner für den Leiterplattenhersteller; **Werkzeuge → Gerber-Ansicht …** zeigt sie vorher an."
+        },
+        {
+          "title": "Speichern und weitergeben",
+          "text": "**Strg+S** speichert. TronicCAD sichert zusätzlich automatisch und bietet nach einem Absturz die letzte Fassung an. **Datei → Projekt archivieren …** packt das ganze Projekt in eine Datei, etwa zum Weitergeben; **Datei → Schaltplan als PDF exportieren …** erzeugt eine Zeichnung mit Rahmen."
+        }
       ]
+    },
+    {
+      "id": "settings",
+      "title": "Menü und Einstellungen",
+      "text": [
+        "Oben finden Sie die Menüs **Datei**, **Bearbeiten**, **Werkzeuge** und **Hilfe**. Unter Werkzeuge liegen die Module, die Fertigungsdaten und die **Einstellungen**. Unter Hilfe liegen Handbuch, Tastenkürzel, die Suche nach Updates, die Lizenzen, die Haftungsbeschränkung und „Über TronicCAD“. F1 öffnet das Handbuch.",
+        "Unter **Einstellungen** wählen Sie Sprache, Erscheinungsbild (dunkel, hell oder wie das System), den Standardordner für neue Projekte, ob jedes Projekt einen eigenen Ordner bekommt, was beim Verlassen eines Editors mit ungespeicherten Änderungen geschieht, und die Updates.",
+        "Weitere Bereiche der Einstellungen: **Benutzerdaten** (Firma, Name, Vorname, Adresse, alle freiwillig und nur auf diesem Rechner, gedacht für das Schriftfeld von Zeichenblättern), **KI-Anbieter** (gilt im ganzen Programm), **Cloud-Speicher** (Ordner, WebDAV, S3 und der Gerätename) und **Team** (Anmeldung bei einer TronicCAD-Cloud oder einem Teamserver).",
+        "Fehlermeldungen anderer Programme und des KI-Anbieters kommen oft auf Englisch. TronicCAD kann sie mit dem eingestellten KI-Anbieter übersetzen. Beim ersten Mal fragt es, ob es das darf; dabei geht nur der Text der Meldung an den Anbieter, keine Projektdaten. Unter **Einstellungen > Allgemein** lässt sich das jederzeit ändern."
+      ],
+      "image": "Die Einstellungen, erreichbar über Werkzeuge → Einstellungen."
     },
     {
       "id": "projects",
       "title": "Projekte und Sicherheit Ihrer Arbeit",
       "text": [
         "Beim Speichern bleibt die vorherige Fassung als Sicherungskopie erhalten. Hat sich die Datei von außen geändert, fragt TronicCAD nach, statt sie zu überschreiben.",
-        "Alle 30 Sekunden entsteht eine automatische Sicherung. Nach einem Absturz bietet das Programm beim nächsten Start an, die Arbeit wiederherzustellen."
+        "Alle 30 Sekunden entsteht eine automatische Sicherung. Nach einem Absturz bietet das Programm beim nächsten Start an, die Arbeit wiederherzustellen.",
+        "Ein neues Projekt bekommt standardmäßig einen eigenen Ordner mit seinem Namen, zum Beispiel **Blinker/Blinker.tronic**. Dort landen auch Fertigungsdaten und Ergebnisse von Erweiterungen. Verlassen Sie Schaltplan, Leiterplatte, 3D-Ansicht oder KI-Assistent mit ungespeicherten Änderungen, speichert TronicCAD automatisch. In den Einstellungen lässt sich stattdessen „Nachfragen“ oder „Nichts tun“ wählen."
       ]
     },
     {
@@ -21,52 +88,164 @@
       "title": "Schaltplan",
       "text": [
         "Platzieren Sie Bauteile aus der Bibliothek und verbinden Sie sie mit Leitungen. Es gibt Busse, Netzlabel, mehrere Seiten und hierarchische Blöcke. Eigene Bauteile legen Sie in der Bibliothek an.",
-        "Die elektrische Regelprüfung (ERC) markiert Fehler direkt in der Zeichnung. **Pinbelegungen der mitgelieferten Bauteile sind nicht gegen Datenblätter geprüft. Prüfen Sie sie vor einer Fertigung selbst.**"
-      ]
+        "Die elektrische Regelprüfung (ERC) markiert Fehler direkt in der Zeichnung. **Pinbelegungen der mitgelieferten Bauteile sind nicht gegen Datenblätter geprüft. Prüfen Sie sie vor einer Fertigung selbst.**",
+        "Die Bibliothek ist nach **Kennbuchstaben** gegliedert, alphabetisch: „C – Kondensatoren“, „D – Dioden, LEDs, Thyristoren“, „R – Widerstände“ und so weiter, Versorgungssymbole zuletzt. Ein Klick auf eine Gruppe klappt sie auf; welche offen sind, merkt sich das Programm. Die Suche findet auch den Kennbuchstaben. Die Bauform wählen Sie nicht beim Platzieren, sondern später: im Leiterplatteneditor mit **Bauform tauschen** oder in den Eigenschaften. Unter den Eigenschaften eines Bauteils hinterlegen Sie ein **Datenblatt** als Webadresse oder Datei und öffnen es von dort.",
+        "Zeigen Sie in der Bibliothek auf ein Bauteil, erscheint unten eine Vorschau seines Symbols, auch für Teile aus Bibliotheksquellen. In den Eigenschaften zeigt eine kleine Zeichnung unter der Footprint-Auswahl Pads, Bohrungen, Bestückungsdruck und Courtyard des gewählten Footprints.",
+        "Zeigen Sie mit der Maus auf das Ende eines Pins, nennt ein kleines Feld Bauteil, Pinnummer und Pinname, in jeder Zoomstufe. In den Eigenschaften klappt die Pinanzahl die Liste aller Pins auf.",
+        "Den **Footprint** eines Bauteils wählen Sie in den Eigenschaften: Ein Klick öffnet eine Liste mit Suche. Oben stehen die Footprints, die die Bibliothek als passend nennt, darunter die mitgelieferten. Ab zwei Zeichen werden auch die Footprints der Bibliotheksquellen durchsucht. SMD, THT und „Nur passende“ (so viele Pads wie Pins) grenzen die Liste ein; die Zeichnung darunter zeigt den Footprint, auf den Sie zeigen.",
+        "Die Gruppen der Bibliothek klappen Sie mit einem Klick auf ihren Titel zu und auf; TronicCAD merkt sich das. Mit dem Stern neben einem Bauteil legen Sie es unter **Favoriten** ab, zuletzt platzierte Bauteile stehen unter **Zuletzt verwendet**. Unter **Bibliotheksquellen durchblättern** sind die Bibliotheken der Quellen als Baum aufgeführt. Ist der Schaltplan noch leer, steht in der Mitte, wie Sie anfangen; bei starkem Herauszoomen bleiben Namen und Netzlabel lesbar.",
+        "Referenz und Wert eines Bauteils ziehen Sie mit dem Auswahlwerkzeug einzeln an eine freie Stelle, damit sie nichts verdecken. Sie wandern mit dem Bauteil mit; nach Drehen oder Spiegeln stehen sie wieder rechts vom Symbol. **Referenz und Wert zurücksetzen** in den Eigenschaften stellt sie zurück.",
+        "Unter **Werkzeuge > Zeichnungsrahmen …** bekommt der Schaltplan einen Rahmen mit Schriftfeld: Blattformat ISO (A4 bis A0, Rahmen nach ISO 5457 mit Feldern und Mittenmarken), ANSI oder ARCH, quer oder hoch. Das Schriftfeld nach ISO 7200 füllen Sie im Dialog aus; Blatt und Blattzahl setzt das Programm ein. Ein Logo (PNG oder JPEG bis 200 KB) wird im Projekt gespeichert. Ein einzelnes Blatt kann ein eigenes Format bekommen.",
+        "**Vorlage bearbeiten …** öffnet den grafischen Editor für das Schriftfeld: Linien ziehen, Texte setzen, die Logo-Fläche aufziehen. Texte können Platzhalter wie {title} oder {sheet} enthalten. Eine Vorlage lässt sich als Datei (.tronicframe) speichern und in anderen Projekten laden.",
+        "**Datei > Schaltplan als PDF exportieren …** schreibt alle Blätter als Vektor-PDF, ein Blatt je Seite mit Lesezeichen, Text durchsuchbar, auch Chinesisch (mitgelieferte Schrift Noto Sans). **Datei > Schaltplan drucken …** (Strg+P) gibt dieselben Seiten an den Druckdialog des Systems. Ein Blatt ohne Rahmen kommt auf das kleinste ISO-Blatt, auf das es passt.",
+        "Neue Projekte beginnen gleich in einem Zeichnungsrahmen. Welcher es ist, wählen Sie unter **Einstellungen > Schaltplaneditor** (ab Werk ISO 7200 auf A4 quer, auch ANSI oder kein Rahmen); „Bearbeiten …“ ändert Format, Vorlage und Logo. Ersteller, Abteilung und Rechtlicher Eigentümer kommen beim Anlegen aus Ihren Benutzerdaten (Firma, sonst Ihr Name), der Titel ist der Projektname. Werte können Variablen enthalten: {project}, {program}, {sheet}, {sheets} und {sheet_name}. „Aus Benutzerdaten neu füllen“ im Rahmendialog übernimmt geänderte Benutzerdaten. Unten im Schriftfeld steht immer „Erstellt mit TronicCAD“ mit der Version. **Datei > Projektdetails** zeigt alle Angaben des Projekts samt Rahmen.",
+        "Unter **Einstellungen > Schaltplaneditor** und **Leiterplatteneditor** stellen Sie das Raster in mil oder mm ein (im Schaltplan ab Werk 50 mil, auf dem alle Pins liegen) und das Fadenkreuz: klein oder über die ganze Zeichenfläche, immer oder nur beim Zeichnen. Unten rechts im Schaltplan stehen Raster und Position in der gewählten Einheit.",
+        "**Snippets** sind gespeicherte Teile eines Schaltplans. Markieren Sie Bauteile und Leitungen, klicken Sie mit der rechten Maustaste und wählen Sie „Markierte Bauteile als Snippet speichern“; Name und Beschreibung genügen. „Snippet einfügen“ (ebenfalls im Menü Bearbeiten) öffnet links eine Liste mit Vorschaubildern. Das gewählte Snippet hängt an der Maus, ein Klick setzt es ab; die Bauteile bekommen die nächsten freien Referenzen. Unter Werkzeuge → „Snippets verwalten“ ändern oder löschen Sie Snippets. Die Dateien liegen in DokumenteTronicCADSnippets; einen anderen Ordner, etwa auf einem Netzlaufwerk für ein Team, wählen Sie dort oder unter Einstellungen → Schaltplan."
+      ],
+      "image": "Der Schaltplan des NE555-Beispiels: links die Bibliothek, oben die Werkzeuge, rechts Eigenschaften, ERC und Netzliste."
     },
     {
       "id": "pcb",
       "title": "Leiterplatte",
       "text": [
         "Übernehmen Sie Bauteile aus dem Schaltplan, zeichnen Sie die Kontur, platzieren Sie Footprints und verlegen Sie Leiterbahnen, Vias und Kupferflächen mit 1 bis 8 Lagen. Luftlinien zeigen, was noch fehlt, Abweichungen zum Schaltplan werden gemeldet.",
-        "Die Entwurfsprüfung (DRC) meldet Verstöße gegen die Regeln. Der Autorouter macht einen Vorschlag, den Sie annehmen oder verwerfen. Er verlegt Versorgungsleitungen so schmal wie Signale, also bitte prüfen."
+        "Die Entwurfsprüfung (DRC) meldet Verstöße gegen die Regeln. Der **Autorouter** rechnet bis zu fünf Vorschläge mit verschiedenen Strategien (ausgewogen, wenige Vias, kurze Leiterbahnen, gedrehte Vorzugsrichtungen, lange Verbindungen zuerst) und zeigt sie in einem Fenster rechts mit Verbindungen, Vias und Länge. Ein Klick zeigt einen Vorschlag auf der Platine, ein Doppelklick oder **Übernehmen** setzt ihn, **Verwerfen** lässt die Platine, wie sie ist. Er verlegt Versorgungsleitungen so schmal wie Signale, also bitte prüfen.",
+        "Den **Platinenumriss** zeichnen Sie als Linienzug (schließen mit Enter, Doppelklick oder Klick auf den ersten Punkt), ziehen ihn als Rechteck auf oder geben unter **Umriss nach Maß** Breite und Höhe in Millimetern ein. Beim Zeichnen steht die Länge der aktuellen Kante am Mauszeiger, an der fertigen Platine Breite und Höhe.",
+        "Unter **Neue Leiterbahn** wählen Sie vor dem Zeichnen die **Breite** von 0,1 bis 10 mm oder die Breite aus den Regeln. Neben jeder Breite steht, wie viel Strom sie bei der gewählten **Erwärmung** (10 bis 60 °C) etwa trägt. Die Werte sind Richtwerte nach IPC-2221 für 35 µm Kupfer auf einer Außenlage und dienen nur der groben Abschätzung. Unter **Ecke** wählen Sie, wie die Bahn zwischen zwei Klicks abbiegt: 45°, 90° oder 90° mit Bogen. Die Taste / wechselt die Ecke auch beim Zeichnen.",
+        "Unter **Weitere Lagen** zeichnen Sie auf Bestückungsdruck, Lötstopp (Öffnungen), Lotpaste, Mechanik und Dokumentation sowie **Sperrflächen**. Klicken Sie eine Lage an und wählen Sie die Form: Linie, Rechteck, Kreis, Fläche oder Text. Auf Lötstopp, Lotpaste und Sperrflächen gehen nur geschlossene Formen. In einer Sperrfläche darf auf keiner Lage Kupfer liegen. Kupferflächen füllen um sie herum, und die DRC meldet Kupfer darin. Zeichnungen wählen, verschieben und löschen Sie wie Bahnen. Mechanik und Dokumentation kommen als eigene Gerber-Dateien in die Fertigungsdaten. Die Zahl der Kupferlagen stellen Sie direkt unter der Lagenliste ein.",
+        "Ist ein Bauteil ausgewählt, tauschen Sie unter **Bauform tauschen** seinen Footprint gegen einen mit gleich vielen Pads. Es behält Platz, Drehung und Netze, die Wahl gilt auch im Schaltplan. Die **realistische Ansicht** zeigt die Platine wie gefertigt: grüner Lötstopplack, goldene Pads, weißer Bestückungsdruck und die Bauteile von oben.",
+        "Nach der Übernahme aus dem Schaltplan rückt die Ansicht die Bauteile ins Bild. Hat die Platine noch keinen Umriss, bietet TronicCAD einen Umriss mit 3 mm Rand um die Bauteile an. Die Meldung über Abweichungen lässt sich aufklappen und nennt jede einzeln, etwa ein Bauteil ohne Footprint oder ein geändertes Netz.",
+        "Teile einer Vorlage sind **gesperrt**: Sie lassen sich weder verschieben noch drehen oder spiegeln. In den Eigenschaften heben Sie die Sperre mit dem Kästchen „Gesperrt“ auf oder setzen sie für jedes andere Bauteil. Befestigungsbohrungen gehören nur zur Leiterplatte. „Aus Schaltplan aktualisieren“ lässt sie stehen, und ungesperrt lassen sie sich löschen.",
+        "Die Referenz eines Bauteils im Bestückungsdruck ziehen Sie mit dem Auswahlwerkzeug von Pads und Leiterbahnen weg. Die Fertigungsdaten drucken sie an dieser Stelle. Nach Drehen oder Umsetzen steht sie wieder über dem Bauteil; **Referenz zurücksetzen** in den Eigenschaften stellt sie zurück.",
+        "**Text und Grafiken:** Das Text-Werkzeug (Taste T) schreibt auf die gewählte Zeichnungslage, sonst auf den Bestückungsdruck oben. Mit Bearbeiten → „Grafik einfügen“ setzen Sie ein Logo aus einer SVG-Datei auf den Bestückungsdruck oben oder unten: Breite wählen, dann mit einem Klick absetzen. Text in der SVG muss vorher in Pfade umgewandelt sein. Blenden Sie eine Lage aus, ist alles darauf auch nicht mehr markierbar; ist der Bestückungsdruck einer Seite aus, gilt das auch für die Bauteile dieser Seite. So markieren Sie zum Beispiel nur Leiterbahnen. Ein **Doppelklick** auf einen Text öffnet ihn zum Ändern von Inhalt und Höhe. Text und Grafiken auf Bestückungsdruck und Kupfer erscheinen auch in der 3D-Ansicht.",
+        "**Kupfertext und Kupfergrafik:** Die Lagen „Kupfer oben“ und „Kupfer unten“ in der Liste der Zeichnungslagen nehmen Text (Text-Werkzeug) und SVG-Grafiken (Bearbeiten → „Grafik einfügen“) auf. Sie haben kein Netz; die DRC meldet jede Berührung mit anderem Kupfer als Kurzschluss und zu wenig Abstand als Fehler, Kupferflächen und Autorouter halten Abstand. Mit „Lötstopp öffnen“ bleibt das Kupfer blank, sonst liegt es unter dem Lötstopplack.",
+        "**Eigenschaften:** Ein markiertes Bauteil zeigt rechts dieselben Eigenschaften wie im Schaltplan. Referenz, Wert und Datenblatt ändern Sie direkt hier; die Änderung gilt im Schaltplan und auf der Platine. Eine neue Referenz behält den Platz auf der Platine. Dazu kommen X und Y in Millimetern, **Drehen** und **Seite wechseln**."
+      ],
+      "image": "Die Leiterplatte des Beispiels mit Lagen links und Prüfungen rechts."
+    },
+    {
+      "id": "designer",
+      "title": "Symboleditor",
+      "text": [
+        "Unter **Werkzeuge > Symboleditor** zeichnen Sie Symbole wie im KiCad-Symboleditor. Links stehen die Symbole Ihrer eigenen Bibliotheken mit Suche, **Neues Symbol** und **Kopie eines Symbols**: Ein Symbol der TronicCAD-Bibliothek oder einer KiCad-Quelle wird als Kopie geladen und unter neuem Namen gespeichert, das Original bleibt unverändert.",
+        "In der Mitte liegt die Zeichenfläche über die ganze Höhe. Die Werkzeuge sind Auswählen, Pin, Linie, Rechteck, Kreis, Bogen, Fläche, Text und **Ursprung**; dazu Rückgängig (Strg+Z), Wiederholen (Strg+Y), Drehen (R), Spiegeln (X), Löschen (Entf) und Alles zeigen (Pos1). Pins rasten auf das volle Raster, damit Leitungen sie treffen, Zeichnungen auf das halbe. **Als Kasten anordnen** stellt die Pins links und rechts um ein Rechteck.",
+        "Ein gewählter Pin zeigt unter der Zeichenfläche Nummer, Name, Art, **Grafikstil**, Richtung, Länge, X und Y. Die Grafikstile sind Linie, invertiert (Kreis), Takt (Dreieck), invertierter Takt, Eingang und Ausgang aktiv-low (Fähnchen), fallende Flanke und nicht-logisch (Kreuz). Sie erscheinen so auch im Schaltplan.",
+        "Die **Pin-Tabelle** zeigt alle Pins in einem Fenster: Nummer, Name, Art, Grafikstil, X, Y, Richtung, Länge und ob Name und Nummer sichtbar sind. Mit **Nach Name gruppieren** gilt eine Änderung für alle Pins gleichen Namens, etwa alle GND. Doppelte Nummern und ungültige Positionen werden gemeldet; die Änderungen gelten erst mit **Übernehmen**.",
+        "Rechts stehen Name, Referenzpräfix, Wert, Beschreibung, **Stichwörter** und **Footprint-Filter** (mit * und ?, mehrere durch Leerzeichen getrennt) sowie das Datenblatt. Darunter die Vorschau von Symbol, Footprint und 3D, der Footprint mit dem Pfad seiner Datei und seines 3D-Modells und die Bibliothek, in die gespeichert wird. **Im Footprinteditor öffnen** bringt Sie zum Footprint.",
+        "Den Footprint wählen Sie über seine Kennung, etwa chip:0805, own:Name oder kicad:Bibliothek:Name. Beim Speichern prüft TronicCAD, dass es den Footprint gibt und jeder Pin ein Pad gleicher Nummer hat.",
+        "Unter **Aus Datenblatt** stehen **Aus Datenblatt vorschlagen (KI) …** und **Pinbelegung aus Datenblatt lesen (ohne KI) …**. Der Text wird auf diesem Rechner gelesen; an ein Modell gehen nur die Seiten, die Sie wählen, und ein externer Anbieter nur mit Ihrer Zustimmung. Ein KI-Vorschlag ist als ungeprüft markiert und lässt sich erst speichern, wenn Sie bestätigen, ihn mit dem Datenblatt verglichen zu haben.",
+        "Die gefundenen Bauteile kommen in eine **Prüfliste** mit Symbol, Footprint und 3D-Schaubild. **Im Symboleditor bearbeiten** lädt ein Bauteil samt Footprint in den Editor. Rechts erscheint dann **Footprint aus dem Datenblatt** mit dem Pfad der Footprint-Datei in der Zielbibliothek und dem 3D-Modell; beides lässt sich vor dem Speichern ändern. **Symbol und Footprint speichern** legt beides in einem Schritt in der Bibliothek ab. Geprüfte Bauteile der Liste lassen sich auch alle auf einmal übernehmen."
+      ]
+    },
+    {
+      "id": "footprintEditor",
+      "title": "Footprinteditor",
+      "text": [
+        "Unter **Werkzeuge > Footprinteditor** zeichnen Sie Footprints wie im KiCad-Footprinteditor. Links stehen Ihre eigenen Footprints, nach Bauteilgruppe geordnet, mit **Neuer Footprint** und **Kopie von …**: jeder Footprint der TronicCAD-Bibliothek, der eigenen Bibliotheken oder der KiCad-Quellen lässt sich als Kopie laden.",
+        "Die Zeichenfläche misst in Millimetern. Das **Raster** wählen Sie zwischen 0,05 und 2,54 mm. Werkzeuge: Auswählen, **Pad**, Linie, Rechteck, Kreis, Bogen, Fläche, Text, Ursprung und **Messen** (Abstand zweier Punkte). Gezeichnet wird auf der gewählten **Lage**: Bestückungsdruck, Fertigung oder Sperrfläche; jede Lage lässt sich ausblenden. Das Mausrad zoomt, die mittlere Maustaste verschiebt die Ansicht.",
+        "Rechts stehen Name und **Montage SMD oder THT**. Die Montage bestimmt die Art neuer Pads; beim Umschalten fragt der Editor, ob die vorhandenen Pads umgestellt werden. Die **Bauteilgruppe** (zum Beispiel Zwei Pads, SOT, SOIC, QFP, QFN, BGA, Axial, Radial, DIP, Stiftleiste, TO) ergibt sich von selbst aus Anzahl, Anordnung und Abstand der Pads.",
+        "Ein gewähltes Pad zeigt Nummer, Art (SMD, THT oder Bohrung ohne Kupfer), Form, X, Y, Breite, Höhe und Bohrung; eine Zeichnung Lage, Strichbreite, Füllung sowie Text und Texthöhe. Die **Pad-Tabelle** zeigt alle Pads zum Ändern. Darunter der 3D-Körper mit Breite, Länge, Höhe und Farbe oder ein 3D-Modell mit Pfad, Maßstab und Höhenversatz.",
+        "Der Bestückungsdruck auf der Leiterplatte entsteht aus den Zeichnungen der Lage Bestückungsdruck, die Sperrfläche aus der Lage Sperrfläche oder, ohne sie, aus Pads und Zeichnung mit 0,25 mm Abstand. Beim Speichern prüft TronicCAD Pads, Bohrungen, Überlappungen und Reichweite; enge Pads werden angezeigt. Ein Footprint, den ein Symbol derselben Bibliothek benutzt, lässt sich nicht löschen.",
+        "Geplant und noch nicht enthalten: Pads mit beliebigem Winkel, abgerundete und trapezförmige Pads, Textrahmen, Bézierkurven, Maßlinien und Sperrzonen."
+      ]
+    },
+    {
+      "id": "assign",
+      "title": "Footprints zuweisen",
+      "text": [
+        "**Werkzeuge > Footprints zuweisen** steht direkt unter Schaltplan, weil es der zweite Schritt ist. Es hat drei Spalten wie in KiCad: links die Footprint-Bibliotheken (TronicCAD, eigene, KiCad-Quellen), in der Mitte alle Bauteile des Schaltplans und rechts die passenden Footprints. Unten zeigt die Vorschau den gewählten Footprint in 2D und 3D mit Bibliothek, Padzahl, Montage und Bauteilgruppe.",
+        "Bauteile ohne Footprint sind markiert; Versorgungssymbole fehlen, weil sie keinen Footprint brauchen. Die Filter rechts lassen sich einzeln ein- und ausschalten: **Filter des Symbols**, **Padzahl** gleich Pinzahl, **Nur gewählte Bibliothek** und ein Suchtext.",
+        "Ein **Doppelklick** auf einen Footprint weist ihn dem gewählten Bauteil zu; danach springt die Auswahl zum nächsten Bauteil ohne Footprint. **Automatisch zuweisen** füllt nur Bauteile ohne Footprint: mit dem Footprint des Symbols, sonst mit dem einzigen Footprint, der zu den Filtern passt. **Zuweisung entfernen** nimmt eine Zuweisung zurück.",
+        "Die Änderungen sammeln sich, bis **Übernehmen** sie als einen Schritt in den Schaltplan schreibt; Rückgängig nimmt sie in einem Schritt zurück. **Verwerfen** lässt alles, wie es war. Wer mit offenen Änderungen in ein anderes Modul wechselt, wird gefragt. Die Leiterplatte übernimmt die Footprints beim nächsten Abgleich."
+      ]
+    },
+    {
+      "id": "libraries",
+      "title": "Eigene Bibliotheken",
+      "text": [
+        "Unter **Einstellungen > Bibliotheken** steht oben Ihre **eigene TronicCAD-Bibliothek** mit ihrem Ordner, vorgegeben ist Dokumente\\TronicCAD\\Bibliotheken\\Eigene. Mit **Ordner ändern …** legen Sie sie woanders hin, etwa auf ein Netzlaufwerk. Bauteile im bisherigen Ordner bleiben dort, der Ordner bleibt als Quelle eingetragen, damit sie weiter gefunden werden.",
+        "Eine TronicCAD-Bibliothek ist ein Ordner mit einer Datei je Bauteil. So lässt sie sich gut mit Git, einem NAS oder einem Cloud-Ordner teilen. **tronic-library.json** nennt Name und Lizenz der Bibliothek. In **symbols** liegt ein Symbol je Datei (.tronicsym), in **footprints** ein Footprint je Datei (.tronicfp) mit Verweis auf sein 3D-Modell, in **3dmodels** die Originaldatei des Modells, die beim Speichern hineinkopiert wird. **datasheets** ist Platz für eigene Datenblätter. TronicCAD liest diesen Ordner noch nicht (geplant).",
+        "**Ordner hinzufügen …** erkennt, was im Ordner liegt. Eine TronicCAD-Bibliothek wird eingetragen, fehlende Unterordner werden ergänzt. KiCad-Bibliotheken werden nur gelesen. Ist der Ordner leer oder enthält er andere Dateien, fragt TronicCAD, ob dort eine Bibliothek eingerichtet werden soll, und nennt, was angelegt wird. Vorhandene Dateien bleiben unverändert. **Neue Bibliothek anlegen …** macht dasselbe in einem Schritt.",
+        "Ein Bauteilname gilt in allen Ihren Bibliotheken nur einmal. Während ein Bauteil gespeichert wird, sperrt eine kurze Sperrdatei die Bibliothek, damit zwei Personen nicht gleichzeitig dieselbe Datei schreiben.",
+        "Frühere Versionen speicherten die eigene Bibliothek als eine Datei im Datenordner. Beim ersten Start werden ihre Bauteile einmal in den Ordner übernommen. Eingebettete 3D-Modelle werden dabei als STL-Datei abgelegt, weil die Originaldatei nicht gespeichert war. Die alte Datei bleibt als Sicherung liegen.",
+        "In der Bauteilliste steht oben die **TronicCAD-Bibliothek**, die mit dem Programm kommt und schreibgeschützt ist. Darunter stehen Ihre **Eigenen Bibliotheken** mit den im Symboleditor und Footprinteditor angelegten Bauteilen. Der Ordner Ihrer eigenen Bibliothek bleibt, wo er ist.",
+        "Unter **Einstellungen > Teilen** reichen Sie eigene Bauteile für alle ein. Schalten Sie das Teilen ein, wählen Sie ein Bauteil und sehen Sie in der Vorschau genau, was gesendet wird: Symbol, Footprint, ein 3D-Modell nur, wenn Sie es selbst erstellt haben, ein Datenblatt nur als Link. Nennen Sie Ihren Namen oder teilen Sie anonym, stimmen Sie der Lizenz CC BY-SA 4.0 zu und senden Sie. Angenommene Bauteile kommen nach der Prüfung mit einem Update in die TronicCAD-Bibliothek. Bauteile aus KiCad, EasyEDA oder der mitgelieferten Bibliothek lassen sich nicht teilen."
+      ]
+    },
+    {
+      "id": "kicad",
+      "title": "KiCad-Bibliotheken",
+      "text": [
+        "Unter **Einstellungen > Bibliotheken** fügen Sie Ordner mit KiCad-Bibliotheken hinzu. Eine installierte KiCad-Version wird erkannt und mit einem Klick übernommen. TronicCAD liest die Dateien, ohne sie zu verändern, und legt einen Suchindex im Datenordner an. Die Bauteilsuche im Schaltplan findet dann auch diese Teile.",
+        "Ein verwendetes Teil kommt als umgerechnete Kopie ins Projekt, samt Footprint. Nennt KiCad keinen festen Footprint, sondern nur passende, wählt TronicCAD einen mit einem Pad je Pin, in der schlichten Grundform, bei Chip-Bauteilen 0805. Unter den Eigenschaften lässt er sich aus der Gruppe **Passend laut Bibliothek** ändern. Unter den Eigenschaften stehen **Herkunft**, **Lizenz** und **Änderungen gegenüber dem Original**, etwa nebeneinander gelegte Einheiten oder Pads mit abgerundeten Ecken als Rechteck. Versorgungssymbole wie GND kommen als Versorgungsanschluss. KiCad-3D-Modelle werden durch einen einfachen Körper ersetzt. Die Lizenzen aller Quellen stehen unter **Hilfe > Lizenzen und Open-Source-Komponenten**.",
+        "Ein KiCad-Footprint bringt sein **3D-Modell** mit, wenn die Bibliothek es hat: TronicCAD liest die STEP-Datei aus dem Ordner `3dmodels` neben den Footprints und setzt sie mit Versatz und Drehung so, wie KiCad sie setzt. Farben fehlen, und ein Modell, das länger als 10 Sekunden braucht, bleibt weg. Für Bauteile, die schon auf der Platine liegen, lädt **3D-Modelle aus KiCad laden** in der 3D-Ansicht unter „Bauteile“ die Modelle nach. Selbst importierte Modelle bleiben dabei unverändert.",
+        "Unter **Datei > KiCad-Projekt importieren …** wird aus einem KiCad-Schaltplan (.kicad_sch) samt Unterplänen ein neues TronicCAD-Projekt im Projektordner. Ein Bericht nennt, was angepasst oder weggelassen wurde: Bauteile mit mehreren Einheiten stehen rechts neben dem Plan und sind über Labels verbunden, unsichtbare Versorgungspins über globale Labels. Busse werden wie in KiCad verbunden, auch Gruppenbusse und Busse, die zwischen Plänen ihren Namen wechseln; wo TronicCAD dafür zusätzliche Labels braucht, stehen sie ebenfalls rechts neben dem Plan. Bauteile, die in KiCad als „nicht auf der Platine“ markiert sind, kommen ohne Footprint.",
+        "Liegt neben dem Schaltplan die Leiterplatte (.kicad_pcb), kommt sie mit: Bauteile an ihrer Stelle und auf ihrer Seite, mit den Footprints aus der Leiterplatten-Datei, dazu Leiterbahnen, Durchkontaktierungen, Kupferflächen, der Umriss und die Entwurfsregeln aus der Projektdatei. Die Netze tragen die Namen des Schaltplans. Gebogene Leiterbahnen werden in gerade Stücke zerlegt; Ausschnitte im Umriss, Teardrops, Sperrflächen, Texte und Lagen über die achte hinaus werden weggelassen. Der Bericht nennt auch Bauteile, die nur auf der Leiterplatte stehen: **Aus Schaltplan aktualisieren** würde sie entfernen."
+      ]
+    },
+    {
+      "id": "easyeda",
+      "title": "EasyEDA-Projekte",
+      "text": [
+        "Unter **Datei > EasyEDA-Projekt importieren …** wählen Sie den Schaltplan, die Leiterplatte oder beide zusammen (mit gedrückter Strg-Taste), so wie Sie sie in EasyEDA Standard als JSON exportiert haben (Dokument > Exportieren > EasyEDA). Daraus wird ein neues Projekt im Projektordner; die EasyEDA-Dateien werden nur gelesen.",
+        "Aus dem Schaltplan kommen alle Blätter mit den Bauteilen und ihren Symbolen aus der Datei, an ihrer Stelle und in ihrer Lage, dazu Leitungen, Verbindungspunkte, Nicht-verbunden-Markierungen und Netzlabels. Netzlabels und Netzsymbole wie GND oder VCC verbinden wie in EasyEDA über alle Blätter. Aus der Leiterplatte kommen die Bauteile mit ihren Footprints, Leiterbahnen, Durchkontaktierungen, Kupferflächen, Befestigungslöcher, der Umriss und die Netze an den Pads.",
+        "Mit beiden Dateien werden Schaltplan und Leiterplatte verbunden: Die Bauteile bekommen die Footprints der Leiterplatte, die Leiterplatte die Netznamen des Schaltplans. Mit der Leiterplatte allein gibt es keinen Schaltplan; „Aus Schaltplan aktualisieren“ würde dann alle Bauteile entfernen, der Leiterplatteneditor weist darauf hin. Was TronicCAD anders darstellt oder weglässt, zählt der Bericht nach dem Import auf. Dateien aus EasyEDA Pro werden noch nicht gelesen."
+      ]
+    },
+    {
+      "id": "archive",
+      "title": "Projektarchiv",
+      "text": [
+        "**Datei > Projekt archivieren …** schreibt eine ZIP-Datei mit dem Projekt, so wie es gerade im Editor steht, und mit allen lokalen Dateien, auf die es verweist: Datenblätter und 3D-Modelldateien. Ein Verzeichnis im Archiv nennt jede Datei mit ihrer Prüfsumme. Dateien, die nicht mehr zu finden sind, zählt der Bericht danach auf. Die Projektdatei selbst wird dabei nicht gespeichert.",
+        "**Datei > Archiv wiederherstellen …** prüft jede Datei des Archivs und entpackt es in einen eigenen Ordner im Projektordner. Ein vorhandener Ordner wird nie überschrieben, und ein beschädigtes Archiv wird abgelehnt, ohne etwas zurückzulassen. Die Verweise zeigen danach auf die entpackten Dateien."
       ]
     },
     {
       "id": "fab",
       "title": "Fertigungsdaten",
       "text": [
-        "Die Ausgabe erzeugt Gerber- und Bohrdaten sowie weitere Fertigungsdateien in einem Ordner. Lassen Sie sie vor einer Bestellung von Ihrem Fertiger prüfen. Eine bestandene Prüfung beweist nicht, dass die Schaltung funktioniert."
+        "Die Ausgabe erzeugt Gerber- und Bohrdaten sowie weitere Fertigungsdateien, wahlweise als ein ZIP-Archiv, unter macOS und Linux auch als tar.gz, oder einzeln in einem Ordner. Sie erreichen die Ausgabe auch über **Werkzeuge > Fertigungsdaten exportieren …**. Lassen Sie sie vor einer Bestellung von Ihrem Fertiger prüfen. Eine bestandene Prüfung beweist nicht, dass die Schaltung funktioniert.",
+        "Vor jedem Export läuft die **Prüfliste „bestellbereit“**. Sie fasst neun Punkte zusammen: elektrische Regeln, Übereinstimmung von Schaltplan und Leiterplatte, Footprints, Umriss, offene Verbindungen, Designregeln, Bohrungen, Bestückungsdruck auf Pads und fehlende Werte. Jede Zeile ist grün, gelb oder rot. Ein Klick auf eine Fundstelle zeigt sie im Schaltplan oder auf der Leiterplatte. Ist alles grün, geht es direkt zum Export. Sonst können Sie abbrechen oder trotzdem exportieren; dann nennt die Datei „…-readiness.json“ im Paket die offenen Punkte. Die Prüfliste öffnen Sie jederzeit über **Werkzeuge > Prüfliste „bestellbereit“ …**. Sie ändert nichts am Projekt.",
+        "Die **Gerber-Ansicht** zeigt die Fertigungsdateien, bevor sie den Rechner verlassen: **Werkzeuge > Gerber-Ansicht …**, oder beim Export und in der Prüfliste über die Schaltfläche „Gerber-Ansicht …“. TronicCAD erzeugt die Dateien wie beim Export und liest sie mit einem eigenen Leser wieder ein. Zu sehen ist also der Inhalt der Dateien, nicht die Leiterplatte. Lagen lassen sich einzeln ein- und ausschalten, die Ansicht wechselt zwischen oben und unten (gespiegelt), und „Messen“ zeigt den Abstand zweier Punkte. Darunter steht der Abgleich mit der Leiterplatte: Fehlt ein Pad, ein Via, eine Bohrung oder eine Ecke des Umrisses in den Dateien, führt ein Klick zur Stelle. Eine Datei, die sich nicht lesen lässt, wird mit Grund und Zeile genannt.",
+        "Unter **Regeln** setzt ein **Fertigerprofil** Designregeln, Lagenzahl und Plattendicke auf die veröffentlichten Grenzen eines Fertigers. Mitgeliefert sind JLCPCB (2 und 4 Lagen), PCBWay (Standard) und AISLER (2 und 4 Lagen, 35 µm, ENIG). Vor dem Anwenden zeigt eine Vorschau jede geänderte Regel mit altem und neuem Wert und dem Wortlaut der Quelle; der Schritt lässt sich rückgängig machen. Die Werte sind noch nicht von einer Person gegen die Quellen geprüft, und maßgeblich sind immer die Angaben des Fertigers. Eigene Profile speichern Sie aus den aktuellen Regeln, und als Datei geben Sie sie weiter oder importieren sie. Die Prüfliste und das Fertigungspaket nennen das Profil.",
+        "Unter **Werkzeuge › Stückliste und Preise …** steht die Stückliste aus dem Schaltplan. Tragen Sie je Zeile Hersteller und Teilenummer ein; sie gelten für alle Bauteile der Zeile. Mit eigenem Zugang fragt TronicCAD **Mouser**, **Digi-Key**, **TME** oder eine **eigene Quelle** nach Preis, Lager und Lieferzeit, für die eingestellte Anzahl Platinen. Vor der ersten Abfrage zeigt TronicCAD, was gesendet wird: nur Teilenummern und Mengen. Die Zustimmung gilt je Anbieter und lässt sich zurückziehen; dann werden dessen gespeicherte Antworten gelöscht. Schlüssel liegen im Schlüsselspeicher des Betriebssystems. Gegen die echten Händler ist die Abfrage noch nicht geprüft."
       ]
     },
     {
       "id": "view3d",
       "title": "3D-Ansicht",
       "text": [
-        "Die 3D-Ansicht zeigt die Leiterplatte mit Bauteilen und prüft auf Kollisionen. Eigene Modelle importieren Sie als STL, OBJ oder WRL. STEP wird noch nicht unterstützt. Die eingebauten Bauteilkörper sind typische Formen, keine Herstellerzeichnungen."
-      ]
+        "Die 3D-Ansicht zeigt die Leiterplatte mit Bauteilen und prüft auf Kollisionen. Eigene Modelle importieren Sie als STEP, STL, OBJ oder WRL. STEP-Modelle kommen ohne Farben herein. Ragt ein Modell weit über seinen Footprint hinaus, warnt TronicCAD, denn meist stimmen dann Maßstab oder Nullpunkt nicht. Eine Datei, die länger als 30 Sekunden braucht, wird abgelehnt. Die eingebauten Bauteilkörper sind typische Formen, keine Herstellerzeichnungen.",
+        "**Als STEP exportieren** (links in der 3D-Ansicht oder Werkzeuge › STEP exportieren) schreibt die Platine für die Konstruktion eines Gehäuses: die Platte mit allen Bohrungen und jedes Bauteil als Quader oder Zylinder, mit Namen und Farbe, in Millimetern. Teile mit importiertem Modell stehen darin als Hüllquader ihres Modells. Die Datei ist mit FreeCAD 1.1 und SolidCraft geprüft. Bohrungen, die einander oder den Rand berühren, verhindert der Export; der DRC zeigt sie.",
+        "Bedrahtete Widerstände gibt es als **Kohleschicht** (beige, 4 Ringe, 0,5 W) und als **Metallschicht** (blau, 5 Ringe, Größe 0207). Die 3D-Ansicht malt die Farbringe nach dem Wert im Schaltplan, zum Beispiel „4k7“, „2,2M“ oder „10k 1%“. Ohne Angabe gilt 5 % bei 4 Ringen und 1 % bei 5 Ringen. Wählen Sie den Widerstand in der Liste „Bauteile“, steht der Farbcode auch als Text darunter. Lässt sich ein Wert mit den Ringen nicht darstellen (etwa 4k75 mit 4 Ringen), bleibt der Körper ohne Ringe."
+      ],
+      "image": "Die 3D-Ansicht. Die bedrahteten Widerstände tragen die Farbringe ihres Werts."
     },
     {
       "id": "simulation",
       "title": "Simulation",
       "text": [
         "Die Simulation rechnet Gleichspannung, Wechselspannung und zeitlichen Verlauf des Schaltplans. Bauteile ohne Modell, etwa integrierte Schaltungen, werden gemeldet und fehlen im Ergebnis. **Der Zeitschritt ist fest: Ist er zu groß, entsteht ein glattes, aber falsches Ergebnis.** Prüfen Sie wichtige Werte unabhängig."
-      ]
+      ],
+      "image": "Die Simulation des Beispiels: Analyse wählen, starten, Ergebnis ansehen."
     },
     {
       "id": "ai",
       "title": "KI-Assistent",
       "text": [
         "Der Assistent arbeitet mit einem Modell auf Ihrem Rechner oder mit einem Cloud-Anbieter Ihrer Wahl. Bevor etwas Ihren Rechner verlässt, sehen Sie, was gesendet wird, und stimmen zu.",
-        "Vorschläge werden erst nach Ihrer Prüfung übernommen. **KI kann Werte und Pinbelegungen erfinden.** Prüfen Sie alles. Die Regelprüfungen im Modul laufen auch ohne Modell."
-      ]
+        "Vorschläge werden erst nach Ihrer Prüfung übernommen. **KI kann Werte und Pinbelegungen erfinden.** Prüfen Sie alles. Die Regelprüfungen im Modul laufen auch ohne Modell.",
+        "Den Anbieter wählen Sie unter **Einstellungen > KI-Anbieter**. Er gilt für den Assistenten, für Bauteile aus dem Datenblatt und für das Übersetzen von Meldungen."
+      ],
+      "image": "Der KI-Assistent. Ohne Anbieter arbeitet die Regelanalyse allein auf diesem Rechner."
     },
     {
       "id": "cloud",
       "title": "Synchronisieren und Sichern",
       "text": [
         "Sie können einen Ordner, WebDAV, S3-kompatiblen Speicher oder einen TronicCAD-Server verbinden. Jeder gespeicherte Stand wird eine Version. Haben zwei Geräte gleichzeitig geändert, entscheiden Sie, was gilt: Es wird nie still überschrieben.",
-        "Daten liegen beim Anbieter unverschlüsselt. Alte Versionen werden nie gelöscht, der Speicherbedarf wächst also."
+        "Daten liegen beim Anbieter unverschlüsselt. Alte Versionen werden nie gelöscht, der Speicherbedarf wächst also.",
+        "Speicherziele legen Sie unter **Einstellungen > Cloud-Speicher** an, einen TronicCAD-Server unter **Einstellungen > Team**. Im Modul Cloud verknüpfen Sie das geöffnete Projekt mit einem Ziel."
       ]
     },
     {
@@ -74,7 +253,8 @@
       "title": "Teamarbeit",
       "text": [
         "Teams haben fünf Rollen: Administrator, Projektleiter, Entwickler, Mitarbeiter und Betrachter. Mitglieder kommen über Einladungscodes dazu, die Sie selbst weitergeben.",
-        "Bereiche lassen sich sperren. Änderungen in verschiedenen Bereichen werden zusammengeführt, und Abweichungen zwischen Schaltplan und Leiterplatte werden gemeldet, nicht verhindert. Einen eigenen Server beschreibt die Anleitung zum Selbsthosting."
+        "Bereiche lassen sich sperren. Änderungen in verschiedenen Bereichen werden zusammengeführt, und Abweichungen zwischen Schaltplan und Leiterplatte werden gemeldet, nicht verhindert. Einen eigenen Server beschreibt die Anleitung zum Selbsthosting.",
+        "Die Anmeldung beim Server erfolgt unter **Einstellungen > Team**."
       ]
     },
     {
@@ -82,7 +262,8 @@
       "title": "Updates",
       "text": [
         "Das Programm sucht täglich nach Updates, was Sie unter „Updates“ abschalten können. Installiert wird nur auf Ihren Klick, und nur was korrekt signiert ist. Vor größeren Updates werden Einstellungen und bekannte Projektdateien gesichert.",
-        "Startet eine neue Fassung nicht, stellt sich die alte selbst wieder her. Auf Wunsch können Sie zur vorherigen Version zurück. Direkt installieren geht derzeit nur unter Windows."
+        "Startet eine neue Fassung nicht, stellt sich die alte selbst wieder her. Auf Wunsch können Sie zur vorherigen Version zurück. Direkt installieren geht derzeit nur unter Windows.",
+        "Ist in Ihre Fassung kein Update-Server eingebaut, führt **Neue Versionen auf GitHub …** unter **Hilfe → Nach Updates suchen …** zur Release-Seite von TronicCAD auf GitHub. Installieren Sie das neue Setup über die alte Fassung; Einstellungen und Projekte bleiben erhalten."
       ]
     },
     {
@@ -90,7 +271,8 @@
       "title": "Erweiterungen",
       "text": [
         "Eigene Werkzeuge ergänzen TronicCAD über einen Ordner je Erweiterung, in jeder Programmiersprache. Sie bekommen das geöffnete Projekt und geben Meldungen und Dateien zurück. Das Projekt ändern können sie nicht.",
-        "**Eine Erweiterung ist Programmcode mit Ihren Rechten.** Vertrauen Sie nur Erweiterungen, deren Herkunft Sie kennen. Ändert sich eine ihrer Dateien, müssen Sie erneut zustimmen."
+        "**Eine Erweiterung ist Programmcode mit Ihren Rechten.** Vertrauen Sie nur Erweiterungen, deren Herkunft Sie kennen. Ändert sich eine ihrer Dateien, müssen Sie erneut zustimmen.",
+        "Erweiterungen öffnen Sie über **Werkzeuge > Erweiterungen**."
       ]
     },
     {
@@ -114,15 +296,82 @@
       "title": "Getting started",
       "text": [
         "TronicCAD works with project files ending in .tronic. They can be anywhere, including external drives and network drives.",
-        "Choose “New”, enter a name, choose a location and create the project. On the left you switch between modules. The language is set at the top right."
+        "Choose “New”, enter a name, choose a location and create the project. On the left you switch between modules. The language is set at the top right.",
+        "When creating a project you choose the **circuit board**: a rectangle of any size (100 × 80 mm by default), a Eurocard, a half Eurocard, a Raspberry Pi HAT or “Draw later”. The outline is part of the new project and can be changed at any time.",
+        "The start page offers an **example** and **templates**. The NE555 blinker starts with a finished schematic in which an NE555 makes an LED blink. The Arduino Uno shield, Raspberry Pi HAT, Pico carrier and Eurocard templates bring the outline and mounting holes, the first three also the header: in the schematic with a label for each pin, on the board fixed in its place. You can change name and location before creating it."
+      ],
+      "image": "The start page: new project, open an existing one or begin with an example."
+    },
+    {
+      "id": "tutorial",
+      "title": "First steps: your first project",
+      "text": [
+        "This chapter leads step by step from an empty project to the manufacturing files, using a small circuit. The pictures show the bundled example “NE555 blinker”, which you can also open from the start page."
+      ],
+      "steps": [
+        {
+          "title": "Create a project",
+          "image": "tutorial-new",
+          "text": "On the start page, click **New project**. Enter a name, choose the folder with **Choose…** and, under **Circuit board**, an outline or “Draw later”. **Create** makes a folder with the project file. The drawing frame from the settings is already in place, filled from your user details."
+        },
+        {
+          "title": "Place parts",
+          "image": "schematic",
+          "text": "Open the **Schematic**. Find a part in the **Library** on the left, for example “resistor”, click it and then click into the drawing. **R** rotates, **M** mirrors, **Esc** ends placing. Set the value (say 330 Ω) and the footprint on the right under **Properties**."
+        },
+        {
+          "title": "Connect",
+          "text": "**W** draws wires: a click on a pin starts, clicks set corners, a click on the target pin ends the wire. Wire ends snap to nearby pins and wire ends, even on a millimetre grid. Use the symbols of the supply group for power and ground; symbols and net labels (**L**) with the same name are connected."
+        },
+        {
+          "title": "Check",
+          "image": "tutorial-erc",
+          "text": "On the right, under **ERC**, **Run ERC** starts the electrical rule check. A click on a finding jumps to its place. “Wire end lies … beside a pin” means: close on screen, but not connected. Drag the wire onto the pin. **Compare pin assignments with the datasheet before manufacturing.**"
+        },
+        {
+          "title": "Transfer to the board",
+          "image": "tutorial-sync",
+          "text": "Switch to the **PCB** and click **Update from schematic**. A report lists what came over. The parts lie beside the board; thin ratsnest lines show the connections still missing as tracks."
+        },
+        {
+          "title": "Place and route",
+          "image": "pcb",
+          "text": "Drag the parts onto the board; **R** rotates, **F** flips the side. **X** starts a track, **V** places a via on the way, **Esc** ends it. The number of open connections is shown below. **Run DRC** checks clearances, widths and drills."
+        },
+        {
+          "title": "View in 3D",
+          "image": "view3d",
+          "text": "The **3D view** shows the assembled board. Drag to rotate, use the wheel to zoom. A click on a part in the list highlights it; **Tools → Export STEP …** hands the model to an enclosure CAD."
+        },
+        {
+          "title": "Prepare manufacturing",
+          "image": "tutorial-check",
+          "text": "**Tools → Ready-to-order checklist …** shows what is still missing before an order, with a click to the place. **Tools → Export manufacturing files …** writes Gerber, drill and placement files and the bill of materials into a folder for the board maker; **Tools → Gerber view …** shows them first."
+        },
+        {
+          "title": "Save and share",
+          "text": "**Ctrl+S** saves. TronicCAD also saves automatically and offers the last state after a crash. **File → Archive project …** packs the whole project into one file, for example to pass it on; **File → Export schematic as PDF …** makes a drawing with frame."
+        }
       ]
+    },
+    {
+      "id": "settings",
+      "title": "Menus and settings",
+      "text": [
+        "At the top are the menus **File**, **Edit**, **Tools** and **Help**. Tools holds the modules, the fabrication data and the **settings**. Help holds the manual, keyboard shortcuts, the update check, the licenses, the limitation of liability and “About TronicCAD”. F1 opens the manual.",
+        "In **Settings** you choose the language, the appearance (dark, light or as the system), the default folder for new projects, whether each project gets a folder of its own, what happens when you leave an editor with unsaved changes, and updates.",
+        "Further sections of the settings: **User details** (company, name, address, all optional and only on this computer, meant for the title block of drawing sheets), **AI provider** (applies throughout the program), **Cloud storage** (folder, WebDAV, S3 and the device name) and **Team** (sign-in to a TronicCAD cloud or team server).",
+        "Error messages of other programs and of the AI provider often come in English. TronicCAD can translate them with the configured AI provider. The first time it asks whether it may; only the text of the message goes to the provider, no project data. You can change this at any time under **Settings > General**."
+      ],
+      "image": "The settings, reached through Tools → Settings."
     },
     {
       "id": "projects",
       "title": "Projects and the safety of your work",
       "text": [
         "When saving, the previous version stays as a backup copy. If the file changed from outside, TronicCAD asks instead of overwriting it.",
-        "An automatic backup is made every 30 seconds. After a crash, the program offers to restore your work at the next start."
+        "An automatic backup is made every 30 seconds. After a crash, the program offers to restore your work at the next start.",
+        "A new project gets a folder of its own named after it by default, for example **Blinker/Blinker.tronic**. Manufacturing data and extension results go there too. When you leave the schematic, board, 3D view or AI assistant with unsaved changes, TronicCAD saves automatically. In the settings you can choose “Ask” or “Do nothing” instead."
       ]
     },
     {
@@ -130,52 +379,164 @@
       "title": "Schematic",
       "text": [
         "Place parts from the library and connect them with wires. There are buses, net labels, several sheets and hierarchical blocks. You create your own parts in the library.",
-        "The electrical rule check (ERC) marks errors directly in the drawing. **Pin assignments of the included parts have not been checked against datasheets. Check them yourself before manufacturing.**"
-      ]
+        "The electrical rule check (ERC) marks errors directly in the drawing. **Pin assignments of the included parts have not been checked against datasheets. Check them yourself before manufacturing.**",
+        "The library is grouped by **reference designator**, in alphabetical order: “C – Capacitors”, “D – Diodes, LEDs, thyristors”, “R – Resistors” and so on, with power symbols last. A click on a group opens it; the program remembers which groups are open. The search also finds the designator. You do not choose the package when placing a part but later: in the board editor with **Change package** or in the properties. In the properties of a part you can store a **datasheet** as a web address or file and open it from there.",
+        "When you point at a part in the library, a preview of its symbol appears below, also for parts from library sources. In the properties, a small drawing under the footprint choice shows the pads, holes, silkscreen and courtyard of the chosen footprint.",
+        "Point at the end of a pin and a small box names the part, pin number and pin name, at any zoom. In the properties, the pin count expands into the list of all pins.",
+        "Choose a part's **footprint** in the properties: a click opens a list with a search. At the top are the footprints the library names as fitting, below them the built-in ones. From two characters on, the footprints of the library sources are searched too. SMD, THT and “Fitting only” (as many pads as pins) narrow the list; the drawing below shows the footprint you point at.",
+        "Click the title of a library group to close or open it; TronicCAD remembers this. The star next to a part puts it under **Favourites**, recently placed parts are listed under **Recently used**. **Browse library sources** lists the libraries of the sources as a tree. While the schematic is empty, the middle of it says how to start; zoomed far out, names and net labels stay readable.",
+        "Drag the reference and the value of a part one by one to a free spot with the select tool, so that they cover nothing. They move along with the part; after turning or mirroring they are right of the symbol again. **Reset reference and value** in the properties puts them back.",
+        "Under **Tools > Drawing frame …** the schematic gets a frame with a title block: sheet size ISO (A4 to A0, frame after ISO 5457 with grid fields and centring marks), ANSI or ARCH, landscape or portrait. Fill in the ISO 7200 title block in the dialog; the program sets the sheet and the number of sheets. A logo (PNG or JPEG up to 200 KB) is stored in the project. A single sheet can get a size of its own.",
+        "**Edit template …** opens the graphical editor for the title block: draw lines, place texts, drag the logo area. Texts may hold placeholders such as {title} or {sheet}. A template can be saved as a file (.tronicframe) and loaded in other projects.",
+        "**File > Export schematic as PDF …** writes all sheets as a vector PDF, one sheet per page with bookmarks, text searchable, Chinese too (shipped font Noto Sans). **File > Print schematic …** (Ctrl+P) gives the same pages to the system's print dialog. A sheet without a frame goes on the smallest ISO sheet it fits.",
+        "New projects start in a drawing frame right away. Choose which under **Settings > Schematic editor** (ISO 7200 on A4 landscape from the factory, also ANSI or no frame); “Edit …” changes size, template and logo. Creator, department and owner are taken from your details when the project is created (company, else your name); the title is the project name. Values may hold variables: {project}, {program}, {sheet}, {sheets} and {sheet_name}. “Fill again from your details” in the frame dialog takes changed details. The bottom of the title block always says “Created with TronicCAD” with the version. **File > Project details** shows everything about the project, including the frame.",
+        "Under **Settings > Schematic editor** and **Board editor** you set the grid in mil or mm (50 mil in the schematic from the factory, where all pins lie) and the crosshair: small or across the whole drawing, always or only while drawing. The bottom right of the schematic shows grid and position in the chosen unit.",
+        "**Snippets** are saved pieces of a schematic. Select parts and wires, right-click and choose “Save selected parts as snippet”; a name and a description are all it takes. “Insert snippet” (also in the Edit menu) opens a list with preview pictures on the left. The chosen snippet follows the pointer and a click places it; the parts get the next free references. Under Tools → “Manage snippets” you change or delete snippets. The files are in DocumentsTronicCADSnippets; choose another folder, for example on a network drive for a team, there or under Settings → Schematic."
+      ],
+      "image": "The schematic of the NE555 example: library on the left, tools on top, properties, ERC and netlist on the right."
     },
     {
       "id": "pcb",
       "title": "Circuit board",
       "text": [
         "Take over parts from the schematic, draw the outline, place footprints and route tracks, vias and copper areas on 1 to 8 layers. Airwires show what is missing, and differences from the schematic are reported.",
-        "The design rule check (DRC) reports violations. The autorouter makes a proposal that you accept or discard. It routes power lines as narrow as signals, so please check."
+        "The design rule check (DRC) reports violations. The **autorouter** computes up to five proposals with different strategies (balanced, few vias, short tracks, preferred directions turned, long connections first) and lists them in a window on the right with connections, vias and length. A click shows a proposal on the board; a double click or **Accept** applies it, **Discard** leaves the board as it is. It routes power lines as narrow as signals, so please check them.",
+        "Draw the **board outline** as lines (close with Enter, a double click or a click on the first point), drag it as a rectangle, or type width and height in millimetres under **Outline by size**. While drawing, the length of the current edge is shown at the cursor, and width and height at the finished board.",
+        "Under **New track** you choose the **width** before drawing, from 0.1 to 10 mm or the width of the rules. Next to each width is about how much current it carries at the chosen **temperature rise** (10 to 60 °C). The values are guide values after IPC-2221 for 35 µm copper on an outer layer and only good for a rough estimate. Under **Corner** you choose how the track turns between two clicks: 45°, 90° or 90° with an arc. The / key changes the corner while drawing too.",
+        "Under **Other layers** you draw on the silkscreen, solder mask (openings), solder paste, mechanical and documentation layers, and **keepouts**. Click a layer and choose the shape: line, rectangle, circle, area or text. Mask, paste and keepouts only take closed shapes. No copper may lie in a keepout on any layer; copper zones fill around it and the DRC reports copper inside. Drawings are selected, moved and deleted like tracks. Mechanical and documentation go into the fabrication data as Gerber files of their own. The number of copper layers is set right below the layer list.",
+        "With a part selected, **Change package** swaps its footprint for one with as many pads. It keeps its place, rotation and nets, and the choice also applies in the schematic. The **realistic view** shows the board as manufactured: green solder mask, gold pads, white silkscreen and the parts from above.",
+        "After taking over the schematic, the view fits the parts. If the board has no outline yet, TronicCAD offers one with a 3 mm margin around the parts. The notice about deviations expands and names each one, such as a part without a footprint or a changed net.",
+        "Parts of a template are **locked**: they cannot be moved, turned or flipped. In the properties, the “Locked” box unlocks them or locks any other part. Mounting holes belong to the board alone. “Update from schematic” leaves them in place, and once unlocked they can be deleted.",
+        "Drag the reference of a part on the silkscreen away from pads and tracks with the select tool. The manufacturing data print it there. After turning or flipping it is above the part again; **Reset reference** in the properties puts it back.",
+        "**Text and graphics:** The text tool (key T) writes on the chosen drawing layer, otherwise on the top silkscreen. Edit → “Insert graphic” puts a logo from an SVG file on the top or bottom silkscreen: choose the width, then place it with a click. Text in the SVG must be converted to paths first. When you hide a layer, nothing on it can be selected either; when a side's silkscreen is hidden, the same holds for that side's parts. This way you can, for example, select only tracks. A **double click** on a text opens it to change its content and height. Text and graphics on silkscreen and copper also appear in the 3D view.",
+        "**Copper text and graphics:** The layers “Copper top” and “Copper bottom” in the list of drawing layers take text (text tool) and SVG graphics (Edit → “Insert graphic”). They have no net; the DRC reports any contact with other copper as a short and too little clearance as an error, and zones and the autorouter keep clear. With “Open the solder mask” the copper stays bare, otherwise it lies under the solder mask.",
+        "**Properties:** A selected part shows the same properties on the right as in the schematic. You change reference, value and datasheet right here; the change applies to the schematic and the board. A new reference keeps the part’s place on the board. In addition there are X and Y in millimetres, **Rotate** and **Change side**."
+      ],
+      "image": "The board of the example with layers on the left and checks on the right."
+    },
+    {
+      "id": "designer",
+      "title": "Symbol editor",
+      "text": [
+        "Under **Tools > Symbol editor** you draw symbols as in KiCad's symbol editor. On the left are the symbols of your own libraries with a search, **New symbol** and **Copy of a symbol**: a symbol of the TronicCAD library or a KiCad source is loaded as a copy and saved under a new name; the original stays unchanged.",
+        "In the middle is the drawing area over the full height. The tools are Select, Pin, Line, Rectangle, Circle, Arc, Area, Text and **Origin**, plus Undo (Ctrl+Z), Redo (Ctrl+Y), Rotate (R), Mirror (X), Delete (Del) and Show all (Home). Pins snap to the full grid so that wires meet them, drawings to half of it. **Arrange as box** puts the pins left and right of a rectangle.",
+        "A selected pin shows number, name, type, **graphic style**, direction, length, X and Y below the drawing area. The graphic styles are line, inverted (circle), clock (triangle), inverted clock, input and output active low (flag), falling edge and non-logic (cross). They appear the same way in the schematic.",
+        "The **pin table** shows all pins in one window: number, name, type, graphic style, X, Y, direction, length and whether name and number are shown. With **Group by name** a change applies to all pins of the same name, all GND for example. Duplicate numbers and invalid positions are reported; changes apply only with **Apply**.",
+        "On the right are name, reference prefix, value, description, **keywords** and **footprint filters** (with * and ?, several separated by spaces) and the datasheet. Below them the preview of symbol, footprint and 3D, the footprint with the path of its file and its 3D model, and the library to save to. **Open in footprint editor** takes you to the footprint.",
+        "Choose the footprint by its identifier, such as chip:0805, own:Name or kicad:Library:Name. When saving, TronicCAD checks that the footprint exists and that every pin has a pad of the same number.",
+        "**From datasheet** holds **Propose from datasheet (AI) …** and **Read pinout from datasheet (without AI) …**. The text is read on this computer; only the pages you choose go to a model, and to an external provider only with your consent. An AI proposal is marked as unchecked and can only be saved once you confirm you compared it with the datasheet.",
+        "The parts found go into a **check list** with symbol, footprint and 3D picture. **Edit in symbol editor** loads a part with its footprint into the editor. On the right, **Footprint from the datasheet** then shows the path of the footprint file in the target library and the 3D model; both can be changed before saving. **Save symbol and footprint** stores both in the library in one step. Checked parts of the list can also all be taken over at once."
+      ]
+    },
+    {
+      "id": "footprintEditor",
+      "title": "Footprint editor",
+      "text": [
+        "Under **Tools > Footprint editor** you draw footprints as in KiCad's footprint editor. On the left are your own footprints, grouped by package, with **New footprint** and **Copy of …**: any footprint of the TronicCAD library, your own libraries or the KiCad sources can be loaded as a copy.",
+        "The drawing area measures in millimetres. Choose the **grid** between 0.05 and 2.54 mm. Tools: Select, **Pad**, Line, Rectangle, Circle, Arc, Area, Text, Origin and **Measure** (distance of two points). Drawings go on the chosen **layer**: silkscreen, fabrication or courtyard; each layer can be hidden. The wheel zooms, the middle button pans.",
+        "On the right are the name and **mount SMD or THT**. The mount decides the type of new pads; when switching, the editor asks whether the existing pads are converted. The **package group** (for example two pads, SOT, SOIC, QFP, QFN, BGA, axial, radial, DIP, pin header, TO) follows by itself from the number, arrangement and spacing of the pads.",
+        "A selected pad shows number, type (SMD, THT or hole without copper), shape, X, Y, width, height and hole; a drawing shows layer, line width, fill, text and text height. The **pad table** lists all pads to change. Below is the 3D body with width, length, height and colour, or a 3D model with path, scale and height offset.",
+        "The silkscreen on the board is made from the drawings on the silkscreen layer, the courtyard from the courtyard layer or, without one, from pads and drawing with 0.25 mm margin. When saving, TronicCAD checks pads, holes, overlaps and reach; close pads are shown. A footprint used by a symbol of the same library cannot be deleted.",
+        "Planned and not yet included: pads at any angle, rounded and trapezoid pads, text boxes, Bézier curves, dimension lines and keep-out zones."
+      ]
+    },
+    {
+      "id": "assign",
+      "title": "Assign footprints",
+      "text": [
+        "**Tools > Assign footprints** sits right under Schematic because it is the second step. It has three columns as in KiCad: the footprint libraries on the left (TronicCAD, own, KiCad sources), all parts of the schematic in the middle and the fitting footprints on the right. Below, the preview shows the chosen footprint in 2D and 3D with library, pad count, mount and package group.",
+        "Parts without a footprint are marked; power symbols are left out because they need no footprint. The filters on the right can each be switched on and off: **symbol filters**, **pad count** equal to the pin count, **chosen library only** and a search text.",
+        "A **double-click** on a footprint assigns it to the chosen part; the selection then jumps to the next part without a footprint. **Assign automatically** fills only parts without a footprint: with the symbol's footprint, otherwise with the only footprint that fits the filters. **Remove assignment** takes an assignment back.",
+        "Changes collect until **Apply** writes them into the schematic as one step; Undo takes them back in one step. **Discard** leaves everything as it was. Switching to another module with open changes asks first. The board takes the footprints over at the next update."
+      ]
+    },
+    {
+      "id": "libraries",
+      "title": "Own libraries",
+      "text": [
+        "Under **Settings > Libraries**, your **own TronicCAD library** is shown on top with its folder; by default Documents\\TronicCAD\\Bibliotheken\\Eigene. **Change folder …** moves it elsewhere, onto a network drive for example. Parts in the previous folder stay there, and that folder stays listed as a source so they are still found.",
+        "A TronicCAD library is a folder with one file per part, which makes it easy to share with Git, a NAS or a cloud folder. **tronic-library.json** names the library and its licence. **symbols** holds one symbol per file (.tronicsym), **footprints** one footprint per file (.tronicfp) that refers to its 3D model, and **3dmodels** the original model file, copied in when a part is saved. **datasheets** is room for your own datasheets. TronicCAD does not read this folder yet (planned).",
+        "**Add folder …** recognises what the folder holds. A TronicCAD library is listed, and missing subfolders are added. KiCad libraries are only read. If the folder is empty or holds other files, TronicCAD asks whether to set up a library there and names what it creates. Files already there stay as they are. **Create new library …** does the same in one step.",
+        "A part name exists only once across all your libraries. While a part is saved, a short-lived lock file keeps the library closed, so two people do not write the same file at once.",
+        "Earlier versions kept the own library as one file in the data folder. On the first start its parts are taken over into the folder once. Embedded 3D models are written as STL files, since their original file was not kept. The old file stays as a backup.",
+        "At the top of the part list is the **TronicCAD library**, which comes with the program and is read-only. Below it are your **own libraries** with the parts made in the symbol and footprint editors. The folder of your own library stays where it is.",
+        "Under **Settings > Sharing** you submit your own parts for everyone. Switch sharing on, choose a part and see in the preview exactly what is sent: symbol, footprint, a 3D model only if you made it yourself, a datasheet only as a link. Give your name or share anonymously, agree to the licence CC BY-SA 4.0 and send. After review, accepted parts come into the TronicCAD library with an update. Parts from KiCad, EasyEDA or the shipped library cannot be shared."
+      ]
+    },
+    {
+      "id": "kicad",
+      "title": "KiCad libraries",
+      "text": [
+        "Under **Settings > Libraries** you add folders with KiCad libraries. An installed KiCad version is detected and added with one click. TronicCAD reads the files without changing them and keeps a search index in the data folder. The part search in the schematic then finds these parts too.",
+        "A part you use is copied into the project in converted form, with its footprint. Where KiCad names no fixed footprint, only fitting ones, TronicCAD picks one with a pad for each pin, in its plain form, 0805 for chip parts. In the properties you can change it from the group **Fitting according to the library**. Its properties show the **origin**, **license** and **differences from the original**, such as units placed side by side or pads with rounded corners drawn as rectangles. Power symbols such as GND come as supply ports. KiCad 3D models are replaced by a plain body. The licenses of all sources are listed under **Help > Licenses and open-source components**.",
+        "A KiCad footprint brings its **3D model** if the library has one: TronicCAD reads the STEP file from the `3dmodels` folder beside the footprints and places it with offset and rotation as KiCad does. Colours are missing, and a model that takes longer than 10 seconds is left out. For parts already on the board, **Load 3D models from KiCad** in the 3D view under “Parts” loads the models afterwards. Models you imported yourself stay as they are.",
+        "**File > Import KiCad project …** turns a KiCad schematic (.kicad_sch) with its sub-sheets into a new TronicCAD project in the projects folder. A report says what was adapted or left out: parts of several units stand to the right of the sheet, joined by labels, and invisible power pins are joined by global labels. Buses are joined as in KiCad, including group buses and buses that change their name between sheets; where TronicCAD needs extra labels for this, they are also placed to the right of the sheet. Parts marked “not on board” in KiCad come without a footprint.",
+        "If the board (.kicad_pcb) lies next to the schematic, it comes along: parts in their place and on their side, with the footprints from the board file, plus tracks, vias, copper areas, the outline and the design rules from the project file. The nets carry the schematic's names. Curved tracks are split into straight pieces; cutouts in the outline, teardrops, keep-out areas, texts and layers beyond the eighth are left out. The report also names parts that are only on the board: **Update from schematic** would remove them."
+      ]
+    },
+    {
+      "id": "easyeda",
+      "title": "EasyEDA projects",
+      "text": [
+        "Under **File > Import EasyEDA project …** you choose the schematic, the board or both together (holding down Ctrl), as exported from EasyEDA Standard as JSON (Document > Export > EasyEDA). They become a new project in the projects folder; the EasyEDA files are only read.",
+        "From the schematic come all sheets with the parts and their symbols from the file, in their place and orientation, along with wires, junctions, no-connect markers and net labels. Net labels and net symbols such as GND or VCC connect across all sheets, as in EasyEDA. From the board come the parts with their footprints, tracks, vias, copper areas, mounting holes, the outline and the nets at the pads.",
+        "With both files, schematic and board are joined: the parts get the footprints of the board, the board gets the net names of the schematic. With the board alone there is no schematic; “Update from schematic” would then remove all parts, and the board editor points this out. What TronicCAD shows differently or leaves out is listed in the report after the import. Files from EasyEDA Pro are not read yet."
+      ]
+    },
+    {
+      "id": "archive",
+      "title": "Project archive",
+      "text": [
+        "**File > Archive project …** writes a ZIP file with the project as it is in the editor now and with every local file it links to: datasheets and 3D model files. A list in the archive names every file with its checksum. Files that can no longer be found are listed in the report afterwards. The project file itself is not saved.",
+        "**File > Restore archive …** checks every file of the archive and unpacks it into a folder of its own in the projects folder. An existing folder is never overwritten, and a damaged archive is refused without leaving anything behind. Afterwards the links point to the unpacked files."
       ]
     },
     {
       "id": "fab",
       "title": "Manufacturing data",
       "text": [
-        "The output creates Gerber and drill data and other manufacturing files in a folder. Have your manufacturer check them before ordering. A passed check is no proof of a working circuit."
+        "The output creates Gerber and drill data and other manufacturing files, packed into one ZIP archive, on macOS and Linux also as tar.gz, or separately in a folder. The output is also under **Tools > Export manufacturing files …**. Have your manufacturer check them before ordering. A passed check is no proof of a working circuit.",
+        "Before every export the **ready-to-order checklist** runs. It brings nine items together: electrical rules, schematic and board matching, footprints, outline, open connections, design rules, drills, silkscreen on pads and missing values. Each line is green, yellow or red. Clicking a finding shows it in the schematic or on the board. If everything is green, the export starts directly. Otherwise you can cancel or export anyway; the file “…-readiness.json” in the package then lists the open items. Open the checklist at any time with **Tools > Ready-to-order checklist …**. It does not change the project.",
+        "The **Gerber view** shows the manufacturing files before they leave your computer: **Tools > Gerber view …**, or with the “Gerber view …” button during the export and in the checklist. TronicCAD creates the files as the export does and reads them back with its own reader, so what you see is the content of the files, not the board. Layers can be switched on and off one by one, the view changes between top and bottom (mirrored), and “Measure” shows the distance between two points. Below is the comparison with the board: if a pad, via, hole or outline corner is missing from the files, a click leads to the place. A file that cannot be read is named with the reason and the line.",
+        "Under **Rules**, a **manufacturer profile** sets the design rules, layer count and thickness to a manufacturer's published limits. Shipped are JLCPCB (2 and 4 layers), PCBWay (standard) and AISLER (2 and 4 layers, 35 µm, ENIG). Before applying, a preview shows each changed rule with old and new value and the words of the source; the step can be undone. The values have not yet been checked against the sources by a person, and the manufacturer's own figures are always authoritative. You save own profiles from the current rules, and pass them on or import them as a file. The check list and the manufacturing package name the profile.",
+        "**Tools › Bill of materials and prices …** shows the bill of materials from the schematic. Enter manufacturer and part number per line; they apply to all parts of the line. With your own access TronicCAD asks **Mouser**, **Digi-Key**, **TME** or an **own source** for price, stock and lead time, for the chosen number of boards. Before the first query TronicCAD shows what is sent: only part numbers and quantities. Consent applies per provider and can be withdrawn; its stored answers are then deleted. Keys live in the operating system's key store. The query has not yet been checked against the real distributors."
       ]
     },
     {
       "id": "view3d",
       "title": "3D view",
       "text": [
-        "The 3D view shows the board with its parts and checks for collisions. You import your own models as STL, OBJ or WRL. STEP is not yet supported. The built-in part bodies are typical shapes, not manufacturer drawings."
-      ]
+        "The 3D view shows the board with its parts and checks for collisions. You import your own models as STEP, STL, OBJ or WRL. STEP models come in without colours. If a model reaches far beyond its footprint, TronicCAD warns, because the scale or origin is usually wrong then. A file that takes longer than 30 seconds is refused. The built-in part bodies are typical shapes, not manufacturer drawings.",
+        "**Export as STEP** (on the left of the 3D view or Tools › Export STEP) writes the board for designing an enclosure: the plate with all holes and each part as a box or cylinder, with name and colour, in millimetres. Parts with an imported model are in it as the bounding box of their model. The file has been checked with FreeCAD 1.1 and SolidCraft. Holes that touch each other or the edge stop the export; the DRC shows them.",
+        "Through-hole resistors come as **carbon film** (beige, 4 rings, 0.5 W) and **metal film** (blue, 5 rings, size 0207). The 3D view paints the colour rings from the value in the schematic, for example “4k7”, “2.2M” or “10k 1%”. Without a tolerance, 4 rings mean 5 % and 5 rings 1 %. Select the resistor in the “Parts” list and its colour code is also written below. A value the rings cannot show (such as 4k75 with 4 rings) leaves the body without rings."
+      ],
+      "image": "The 3D view. The through-hole resistors carry the colour rings of their value."
     },
     {
       "id": "simulation",
       "title": "Simulation",
       "text": [
         "The simulation calculates DC, AC and the course over time of the schematic. Parts without a model, such as integrated circuits, are reported and missing from the result. **The time step is fixed: if it is too large, the result is smooth but wrong.** Check important values independently."
-      ]
+      ],
+      "image": "The simulation of the example: choose an analysis, start it, look at the result."
     },
     {
       "id": "ai",
       "title": "AI assistant",
       "text": [
         "The assistant works with a model on your computer or with a cloud provider of your choice. Before anything leaves your computer, you see what is sent and agree.",
-        "Proposals are only taken over after your review. **AI can invent values and pin assignments.** Check everything. The rule checks in the module also run without a model."
-      ]
+        "Proposals are only taken over after your review. **AI can invent values and pin assignments.** Check everything. The rule checks in the module also run without a model.",
+        "You choose the provider under **Settings > AI provider**. It applies to the assistant, to parts from a datasheet and to translating messages."
+      ],
+      "image": "The AI assistant. Without a provider the rule analysis works on this computer alone."
     },
     {
       "id": "cloud",
       "title": "Syncing and backup",
       "text": [
         "You can connect a folder, WebDAV, S3-compatible storage or a TronicCAD server. Every saved state becomes a version. If two devices changed something at once, you decide what applies: nothing is ever silently overwritten.",
-        "Data lies unencrypted at the provider. Old versions are never deleted, so the storage needed grows."
+        "Data lies unencrypted at the provider. Old versions are never deleted, so the storage needed grows.",
+        "Storage targets are set up under **Settings > Cloud storage**, a TronicCAD server under **Settings > Team**. In the Cloud module you link the open project to a target."
       ]
     },
     {
@@ -183,7 +544,8 @@
       "title": "Teamwork",
       "text": [
         "Teams have five roles: administrator, project lead, developer, contributor and viewer. Members join through invitation codes that you pass on yourself.",
-        "Areas can be locked. Changes in different areas are merged, and differences between schematic and board are reported, not prevented. Running your own server is described in the self-hosting guide."
+        "Areas can be locked. Changes in different areas are merged, and differences between schematic and board are reported, not prevented. Running your own server is described in the self-hosting guide.",
+        "Sign-in to the server happens under **Settings > Team**."
       ]
     },
     {
@@ -191,7 +553,8 @@
       "title": "Updates",
       "text": [
         "The program looks for updates daily, which you can switch off under “Updates”. Installing happens only when you click, and only what is correctly signed. Before larger updates, settings and known project files are backed up.",
-        "If a new version does not start, the old one restores itself. You can go back to the previous version on request. Installing directly currently works only on Windows."
+        "If a new version does not start, the old one restores itself. You can go back to the previous version on request. Installing directly currently works only on Windows.",
+        "If your version has no built-in update server, **New versions on GitHub …** under **Help → Check for updates …** leads to the TronicCAD release page on GitHub. Install the new setup over the old version; settings and projects are kept."
       ]
     },
     {
@@ -199,7 +562,8 @@
       "title": "Extensions",
       "text": [
         "Your own tools extend TronicCAD through one folder per extension, in any programming language. They receive the open project and return messages and files. They cannot change the project.",
-        "**An extension is program code with your rights.** Trust only extensions whose origin you know. If one of its files changes, you must agree again."
+        "**An extension is program code with your rights.** Trust only extensions whose origin you know. If one of its files changes, you must agree again.",
+        "Extensions are opened via **Tools > Extensions**."
       ]
     },
     {
@@ -223,15 +587,82 @@
       "title": "入门",
       "text": [
         "TronicCAD 使用扩展名为 .tronic 的项目文件。它们可以位于任何位置，包括外部硬盘和网络驱动器。",
-        "选择“新建”，输入名称，选择位置并创建项目。在左侧切换模块。语言在右上角设置。"
+        "选择“新建”，输入名称，选择位置并创建项目。在左侧切换模块。语言在右上角设置。",
+        "新建项目时选择**电路板**：任意尺寸的矩形（默认 100 × 80 mm）、欧洲卡、半欧洲卡、树莓派 HAT 或“以后绘制”。外形属于新项目，随时可以修改。",
+        "起始页提供一个**示例**和若干**模板**。NE555 闪烁灯示例带有完整的原理图，其中 NE555 让一个 LED 闪烁。Arduino Uno 扩展板、Raspberry Pi HAT、Pico 载板和欧洲卡模板带有板框和安装孔，前三个还带有排针：在原理图中每个引脚都有标签，在电路板上固定在其位置。创建前可以修改名称和位置。"
+      ],
+      "image": "开始页面。新建项目、打开现有项目或从示例开始。"
+    },
+    {
+      "id": "tutorial",
+      "title": "入门：您的第一个项目",
+      "text": [
+        "本章以一个小电路为例，逐步介绍从空项目到生产文件的全过程。图片展示的是随附示例“NE555 闪烁灯”，您也可以在起始页打开它。"
+      ],
+      "steps": [
+        {
+          "title": "创建项目",
+          "image": "tutorial-new",
+          "text": "在起始页点击**新建项目**。输入名称，用**选择…**选择文件夹，并在**电路板**下选择外形或“以后绘制”。**创建**会生成一个包含项目文件的文件夹。设置中的图框已自动加入，并按您的用户信息填写。"
+        },
+        {
+          "title": "放置元件",
+          "image": "schematic",
+          "text": "打开**原理图**。在左侧**元件库**中查找元件，例如“电阻”，点击它，再点击图纸放置。**R** 旋转，**M** 镜像，**Esc** 结束放置。在右侧**属性**中设置数值（例如 330 Ω）和封装。"
+        },
+        {
+          "title": "连线",
+          "text": "按 **W** 绘制导线：点击引脚开始，点击设置拐点，点击目标引脚结束。即使栅格设为毫米，导线端点也会吸附到附近的引脚和导线端点。电源和地使用电源组中的符号；同名的符号和网络标签（**L**）彼此相连。"
+        },
+        {
+          "title": "检查",
+          "image": "tutorial-erc",
+          "text": "在右侧 **ERC** 下点击**运行 ERC**开始电气规则检查。点击某条结果会跳转到相应位置。“导线末端距……的引脚”表示屏幕上看起来很近，但并未连接，请把导线拖到引脚上。**投产前请对照数据手册核对引脚分配。**"
+        },
+        {
+          "title": "导入电路板",
+          "image": "tutorial-sync",
+          "text": "切换到**印制电路板**，点击**从原理图更新**。报告会列出导入的内容。元件放在板子旁边，细的飞线表示尚未布线的连接。"
+        },
+        {
+          "title": "布局与布线",
+          "image": "pcb",
+          "text": "把元件拖到板上；**R** 旋转，**F** 换面。**X** 开始走线，途中按 **V** 放置过孔，**Esc** 结束。下方显示未连接的数量。**运行 DRC** 检查间距、线宽和钻孔。"
+        },
+        {
+          "title": "3D 查看",
+          "image": "view3d",
+          "text": "**三维视图**显示装配后的电路板。拖动旋转，滚轮缩放。点击列表中的元件可高亮显示；**工具 → 导出 STEP…**可将模型交给外壳设计软件。"
+        },
+        {
+          "title": "准备生产",
+          "image": "tutorial-check",
+          "text": "**工具 → 下单前检查清单 …**显示下单前仍缺少的内容，点击即可跳转。**工具 → 导出制造文件 …**把 Gerber、钻孔、贴片文件和物料清单写入一个文件夹，交给电路板厂；**工具 → Gerber 视图 …**可先预览。"
+        },
+        {
+          "title": "保存与分享",
+          "text": "**Ctrl+S** 保存。TronicCAD 还会自动保存，崩溃后会提供最近的版本。**文件 → 归档项目 …**把整个项目打包成一个文件，便于分享；**文件 → 将原理图导出为 PDF …**生成带图框的图纸。"
+        }
       ]
+    },
+    {
+      "id": "settings",
+      "title": "菜单与设置",
+      "text": [
+        "顶部有 **文件**、**编辑**、**工具** 和 **帮助** 菜单。工具中有各模块、生产数据和**设置**。帮助中有手册、键盘快捷键、检查更新、许可证、责任限制和“关于 TronicCAD”。按 F1 打开手册。",
+        "在 **设置** 中可选择语言、外观（深色、浅色或跟随系统）、新项目的默认文件夹、是否为每个项目单独建文件夹、带着未保存的更改离开编辑器时如何处理，以及更新。",
+        "设置中的其他部分：**用户信息**（公司、姓名、地址，全部可选且仅保存在本机，用于图纸标题栏）、**AI 提供方**（适用于整个程序）、**云存储**（文件夹、WebDAV、S3 和设备名称）以及**团队**（登录 TronicCAD 云或团队服务器）。",
+        "其他程序和 AI 服务的错误消息通常是英文。TronicCAD 可以用已设置的 AI 服务翻译这些消息。第一次会先询问是否允许；只会把消息文本发送给该服务，不包含项目数据。可随时在 **设置 > 常规** 中更改。"
+      ],
+      "image": "设置页面。通过 工具 → 设置 打开。"
     },
     {
       "id": "projects",
       "title": "项目和工作安全",
       "text": [
         "保存时，上一个版本会保留为备份副本。如果文件被外部更改，TronicCAD 会询问，而不是直接覆盖。",
-        "每 30 秒自动备份一次。崩溃后，程序会在下次启动时提供恢复工作。"
+        "每 30 秒自动备份一次。崩溃后，程序会在下次启动时提供恢复工作。",
+        "新项目默认放在以项目名命名的单独文件夹中，例如 **Blinker/Blinker.tronic**。制造数据和扩展的结果也放在那里。带着未保存的更改离开原理图、电路板、3D 视图或 AI 助手时，TronicCAD 会自动保存。也可在设置中改为“询问”或“不处理”。"
       ]
     },
     {
@@ -239,52 +670,164 @@
       "title": "原理图",
       "text": [
         "从库中放置元件并用导线连接。支持总线、网络标签、多页和层次块。您可以在库中创建自己的元件。",
-        "电气规则检查（ERC）直接在图中标记错误。**随附元件的引脚分配未对照数据手册检查。请在制造前自行检查。**"
-      ]
+        "电气规则检查（ERC）直接在图中标记错误。**随附元件的引脚分配未对照数据手册检查。请在制造前自行检查。**",
+        "元件库按 **位号字母** 分组，按字母顺序排列：“C – 电容”“D – 二极管、LED、晶闸管”“R – 电阻”等，电源符号排在最后。单击分组即可展开；程序会记住哪些分组已展开。搜索也能查找位号字母。放置时不再选择封装，而是稍后选择：在电路板编辑器中用 **更换封装**，或在属性中选择。在元件属性中可以将 **数据手册** 存为网址或文件，并从那里打开。",
+        "在元件库中将鼠标指向某个元件时，下方会显示其符号预览，库源中的元件也一样。在属性中，封装选择下方的小图显示所选封装的焊盘、孔、丝印和占位区域。",
+        "将鼠标指向引脚末端，小提示框会显示元件、引脚编号和引脚名称，任何缩放级别下都可读。在属性中，引脚数量可以展开为全部引脚的列表。",
+        "在属性中选择元件的**封装**：点击后会打开带搜索的列表。顶部是库中标明匹配的封装，下面是内置封装。输入两个字符起，也会搜索库来源中的封装。SMD、THT 和“仅匹配的”（焊盘数与引脚数相同）可以缩小列表；下方的图显示鼠标所指的封装。",
+        "点击库分组的标题即可收起或展开，TronicCAD 会记住。点击元件旁的星标可将其放入**收藏**，最近放置的元件列在**最近使用**下。**浏览库来源**以树状列出来源中的库。原理图为空时，中间会提示如何开始；大幅缩小时，名称和网络标签仍然清晰可读。",
+        "用选择工具可分别把元件的位号和值拖到空白处，以免遮挡内容。移动元件时它们随之移动；旋转或镜像后会回到符号右侧。属性中的 **恢复位号和值的位置** 可将其复位。",
+        "通过 **工具 > 图框 …** 可为原理图添加带标题栏的图框：幅面可选 ISO（A4 至 A0，图框按 ISO 5457，带分区和对中标记）、ANSI 或 ARCH，横向或纵向。在对话框中填写 ISO 7200 标题栏；页码和总页数由程序填入。标志（PNG 或 JPEG，最大 200 KB）保存在项目中。单张图纸可使用单独的幅面。",
+        "**编辑模板 …** 打开标题栏的图形编辑器：绘制线条、放置文字、拖出标志区域。文字可包含 {title} 或 {sheet} 等占位符。模板可保存为文件（.tronicframe），并在其他项目中加载。",
+        "**文件 > 将原理图导出为 PDF …** 将所有图纸写成矢量 PDF，每页一张图纸并带书签，文字可搜索，也支持中文（随附字体 Noto Sans）。**文件 > 打印原理图 …**（Ctrl+P）将相同页面交给系统打印对话框。没有图框的图纸放在能容纳它的最小 ISO 幅面上。",
+        "新项目直接在图框中开始。在 **设置 > 原理图编辑器** 中选择图框（出厂为 A4 横向 ISO 7200，也可选 ANSI 或无图框）；“编辑 …”可更改幅面、模板和标志。创建者、部门和所有者在创建项目时取自您的用户信息（公司，否则为您的姓名），标题为项目名称。值中可使用变量：{project}、{program}、{sheet}、{sheets} 和 {sheet_name}。图框对话框中的“从用户信息重新填写”会采用更改后的信息。标题栏底部始终显示“创建工具 TronicCAD”及版本。**文件 > 项目详情** 显示项目的全部信息，包括图框。",
+        "在 **设置 > 原理图编辑器** 和 **PCB 编辑器** 中可设置栅格单位 mil 或 mm（原理图出厂为 50 mil，所有引脚都在此栅格上）以及十字光标：小十字或覆盖整个绘图区，始终显示或仅在绘制时显示。原理图右下角显示所选单位下的栅格和位置。",
+        "**片段**是保存下来的原理图部分。选择元件和导线，单击右键并选择“将所选元件保存为片段”，填写名称和说明即可。“插入片段”（也在“编辑”菜单中）会在左侧打开带预览图的列表。所选片段跟随鼠标，单击即可放置；元件获得下一个空闲位号。在“工具 → 管理片段”中可修改或删除片段。文件位于 文档TronicCADSnippets；可在该处或“设置 → 原理图”中选择其他文件夹，例如团队使用的网络驱动器。"
+      ],
+      "image": "NE555 示例的原理图。左侧为元件库，上方为工具，右侧为属性、ERC 和网表。"
     },
     {
       "id": "pcb",
       "title": "印制电路板",
       "text": [
         "从原理图导入元件，绘制外形，放置封装，并在 1 到 8 层上布置走线、过孔和铜区。飞线显示尚缺的连接，与原理图的差异会被报告。",
-        "设计规则检查（DRC）报告违规。自动布线器给出方案，由您接受或放弃。它把电源线布得和信号线一样窄，请检查。"
+        "设计规则检查（DRC）报告违规。**自动布线器** 用不同策略（均衡、少过孔、短走线、优选方向旋转、长连接优先）计算最多五个方案，并在右侧窗口中列出连接数、过孔数和长度。单击在电路板上显示方案，双击或点击 **接受** 应用该方案，**放弃** 则保持电路板不变。它把电源线布得和信号线一样窄，请检查。",
+        "**板框** 可以用折线绘制（按 Enter、双击或单击第一个点闭合），也可以拖出矩形，或在 **按尺寸设置板框** 中输入以毫米为单位的宽度和高度。绘制时光标旁显示当前边的长度，完成后的电路板旁显示宽度和高度。",
+        "在 **新走线** 中，绘制前选择 **宽度**（0.1 至 10 mm，或按规则的宽度）。每个宽度旁显示在所选 **温升**（10 至 60 °C）下大约可承载的电流。这些数值是依据 IPC-2221、适用于外层 35 µm 铜的参考值，仅供粗略估算。在 **拐角** 中选择走线在两次点击之间如何转弯：45°、90° 或 90° 圆弧。绘制时也可按 / 键切换拐角。",
+        "在 **其他层** 中可在丝印、阻焊（开窗）、锡膏、机械层和文档层上绘制，也可绘制 **禁布区**。单击一个层并选择形状：线、矩形、圆、区域或文字。阻焊、锡膏和禁布区只接受闭合形状。禁布区内任何层都不得有铜；铜区会绕开它填充，DRC 会报告其中的铜。绘制的图形可以像走线一样选择、移动和删除。机械层和文档层会作为单独的 Gerber 文件放入生产数据。铜层数量可直接在层列表下方设置。",
+        "选中元件后，可在 **更换封装** 中把封装换成焊盘数量相同的另一种。元件保持位置、旋转和网络，所选封装同样作用于原理图。**真实视图** 按成品的样子显示电路板：绿色阻焊、金色焊盘、白色丝印以及从上方看到的元件。",
+        "从原理图同步后，视图会自动适配元件。如果电路板还没有外形，TronicCAD 会提供一个在元件周围留 3 mm 边距的外形。偏差提示可以展开，逐条列出，例如没有封装的元件或改动过的网络。",
+        "模板中的元件是**锁定**的：不能移动、旋转或翻面。在属性中可用“已锁定”复选框解锁，也可锁定任何其他元件。安装孔只属于电路板。“从原理图更新”会保留它们，解锁后可以删除。",
+        "用选择工具可把丝印上的元件位号从焊盘和走线旁拖开，生产数据会在该位置印出。旋转或翻面后它会回到元件上方；属性中的 **恢复位号的位置** 可将其复位。",
+        "**文字和图形：**文字工具（T 键）写在所选绘图层上，否则写在顶层丝印上。通过“编辑 → 插入图形”可将 SVG 文件中的标志放到顶层或底层丝印上：选择宽度，然后单击放置。SVG 中的文字须先转换为路径。隐藏某一层后，其上的内容也无法再被选中；某一面的丝印被隐藏时，该面的元件同样如此。这样就可以例如只选择走线。**双击** 文字可修改其内容和高度。丝印和铜层上的文字和图形也会显示在 3D 视图中。",
+        "**铜层文字和图形：**绘图层列表中的“顶层铜”和“底层铜”可放置文字（文字工具）和 SVG 图形（编辑 → “插入图形”）。它们没有网络；DRC 会将与其他铜的任何接触报告为短路，间距不足报告为错误，覆铜和自动布线会避开它们。勾选“开阻焊窗”时铜保持裸露，否则位于阻焊层之下。",
+        "**属性：** 选中的元件在右侧显示与原理图中相同的属性。参考位号、值和数据手册可直接在此修改；修改同时作用于原理图和电路板。新的参考位号会保留元件在电路板上的位置。此外还有以毫米为单位的 X 和 Y、**旋转** 和 **换面**。"
+      ],
+      "image": "示例的电路板。左侧为层，右侧为检查。"
+    },
+    {
+      "id": "designer",
+      "title": "符号编辑器",
+      "text": [
+        "在 **工具 > 符号编辑器** 中，您可以像在 KiCad 符号编辑器中一样绘制符号。左侧是自己库中的符号，带有搜索、**新建符号** 和 **复制符号**：TronicCAD 库或 KiCad 源中的符号作为副本加载，并以新名称保存；原件保持不变。",
+        "中间是占满整个高度的绘图区。工具有选择、引脚、直线、矩形、圆、圆弧、多边形、文本和 **原点**，另有撤销（Ctrl+Z）、重做（Ctrl+Y）、旋转（R）、镜像（X）、删除（Del）和显示全部（Home）。引脚对齐整格栅格，以便导线连接；图形对齐半格。**排列为方框** 将引脚放在矩形左右两侧。",
+        "选中的引脚在绘图区下方显示编号、名称、类型、**图形样式**、方向、长度、X 和 Y。图形样式有直线、反相（圆圈）、时钟（三角）、反相时钟、低电平有效输入和输出（小旗）、下降沿和非逻辑（叉）。它们在原理图中同样显示。",
+        "**引脚表** 在一个窗口中显示所有引脚：编号、名称、类型、图形样式、X、Y、方向、长度以及名称和编号是否显示。勾选 **按名称分组** 后，修改会作用于同名的所有引脚，例如所有 GND。重复编号和无效位置会被提示；更改仅在 **应用** 后生效。",
+        "右侧是名称、位号前缀、值、描述、**关键词** 和 **封装过滤器**（可用星号和问号，多个用空格分隔）以及数据手册。下面是符号、封装和 3D 的预览，封装及其文件和 3D 模型的路径，以及保存的目标库。**在封装编辑器中打开** 可转到该封装。",
+        "通过标识选择封装，例如 chip:0805、own:名称 或 kicad:库:名称。保存时，TronicCAD 检查封装是否存在，以及每个引脚是否有相同编号的焊盘。",
+        "**从数据手册** 中有 **根据数据手册生成建议（AI）…** 和 **从数据手册读取引脚定义（不使用 AI）…**。文本在本机读取；只有您选择的页面会发送给模型，且仅在您同意时才发送给外部提供商。AI 建议标记为未检查，只有在您确认已与数据手册核对后才能保存。",
+        "找到的元件进入 **检查清单**，附有符号、封装和 3D 示意图。**在符号编辑器中编辑** 将元件连同封装载入编辑器。右侧随即显示 **来自数据手册的封装**，包含封装文件在目标库中的路径和 3D 模型；两者都可在保存前修改。**保存符号和封装** 一步将两者存入库中。清单中已检查的元件也可以一次全部导入。"
+      ]
+    },
+    {
+      "id": "footprintEditor",
+      "title": "封装编辑器",
+      "text": [
+        "在 **工具 > 封装编辑器** 中，您可以像在 KiCad 封装编辑器中一样绘制封装。左侧是自己的封装，按封装组排列，带有 **新建封装** 和 **复制自 …**：TronicCAD 库、自己的库或 KiCad 源中的任何封装都可以作为副本加载。",
+        "绘图区以毫米为单位。**栅格** 可在 0.05 至 2.54 mm 之间选择。工具：选择、**焊盘**、直线、矩形、圆、圆弧、多边形、文本、原点和 **测量**（两点间距离）。图形绘制在所选 **层** 上：丝印、装配或禁布区；每层都可隐藏。滚轮缩放，中键平移视图。",
+        "右侧是名称和 **安装方式 SMD 或 THT**。安装方式决定新焊盘的类型；切换时编辑器会询问是否转换现有焊盘。**封装组**（例如两焊盘、SOT、SOIC、QFP、QFN、BGA、轴向、径向、DIP、排针、TO）由焊盘的数量、排列和间距自动确定。",
+        "选中的焊盘显示编号、类型（SMD、THT 或非金属化孔）、形状、X、Y、宽度、高度和钻孔；选中的图形显示层、线宽、填充、文本和文字高度。**焊盘表** 列出所有焊盘以便修改。下方是 3D 本体（宽、长、高和颜色）或 3D 模型（路径、比例和高度偏移）。",
+        "电路板上的丝印由丝印层的图形生成，禁布区由禁布区层生成；没有时则取焊盘和图形外扩 0.25 mm。保存时，TronicCAD 检查焊盘、钻孔、重叠和范围；间距过小的焊盘会被提示。被同一库中符号使用的封装无法删除。",
+        "已计划但尚未包含：任意角度焊盘、圆角和梯形焊盘、文本框、贝塞尔曲线、尺寸标注和禁布区域。"
+      ]
+    },
+    {
+      "id": "assign",
+      "title": "分配封装",
+      "text": [
+        "**工具 > 分配封装** 位于原理图正下方，因为它是第二步。它像 KiCad 一样分为三栏：左侧是封装库（TronicCAD、自己的库、KiCad 源），中间是原理图中的所有元件，右侧是匹配的封装。下方预览以 2D 和 3D 显示所选封装，并附库、焊盘数、安装方式和封装组。",
+        "没有封装的元件会被标记；电源符号不需要封装，因此不列出。右侧的过滤器可分别开关：**符号过滤器**、**焊盘数** 等于引脚数、**仅所选库** 以及搜索文本。",
+        "**双击** 封装即可将其分配给所选元件；随后选择跳到下一个没有封装的元件。**自动分配** 只填充没有封装的元件：使用符号的封装，否则使用唯一符合过滤器的封装。**移除分配** 撤回一项分配。",
+        "更改会累积，直到 **应用** 一步写入原理图；撤销可一步撤回。**放弃** 保持原样。在有未应用更改时切换到其他模块会先询问。电路板在下次同步时采用这些封装。"
+      ]
+    },
+    {
+      "id": "libraries",
+      "title": "自有库",
+      "text": [
+        "在 **设置 > 库** 中，顶部显示您的 **自有 TronicCAD 库** 及其文件夹，默认为 Documents\\TronicCAD\\Bibliotheken\\Eigene。使用 **更改文件夹 …** 可将其移到其他位置，例如网络驱动器。原文件夹中的元件保留在原处，该文件夹仍登记为来源，因此这些元件仍可被找到。",
+        "TronicCAD 库是一个每个元件一个文件的文件夹，便于通过 Git、NAS 或云文件夹共享。**tronic-library.json** 记录库的名称和许可证。**symbols** 中每个文件一个符号（.tronicsym），**footprints** 中每个文件一个封装（.tronicfp）并引用其 3D 模型，**3dmodels** 中是保存时复制进来的模型原始文件。**datasheets** 用于存放您自己的数据手册。TronicCAD 目前尚不读取此文件夹（计划中）。",
+        "**添加文件夹 …** 会识别文件夹中的内容。TronicCAD 库会被登记，缺少的子文件夹会被补上。KiCad 库只会被读取。如果文件夹为空或包含其他文件，TronicCAD 会询问是否在此设置库，并列出将要创建的内容。现有文件保持不变。**新建库 …** 一步完成同样的操作。",
+        "一个元件名称在您的所有库中只能出现一次。保存元件时，一个短暂的锁文件会锁定该库，避免两个人同时写入同一个文件。",
+        "早期版本将自有库保存为数据文件夹中的单个文件。首次启动时，其中的元件会被一次性接收到文件夹中。嵌入的 3D 模型会写成 STL 文件，因为当时没有保存原始文件。旧文件作为备份保留。",
+        "元件列表顶部是随程序提供、只读的 **TronicCAD 元件库**。其下是您的 **自有元件库**，包含在符号编辑器和封装编辑器中创建的元件。自有元件库的文件夹位置不变。",
+        "在 **设置 > 共享** 中可以提交您自己的元件供所有人使用。开启共享，选择元件，并在预览中查看将要发送的内容：符号、封装、仅当由您本人制作时才包含 3D 模型、数据手册仅以链接形式发送。填写署名或匿名共享，同意 CC BY-SA 4.0 许可后发送。审核通过的元件会随更新加入 TronicCAD 元件库。来自 KiCad、EasyEDA 或随附元件库的元件不能共享。"
+      ]
+    },
+    {
+      "id": "kicad",
+      "title": "KiCad 元件库",
+      "text": [
+        "在 **设置 > 元件库** 中可以添加包含 KiCad 元件库的文件夹。已安装的 KiCad 版本会被识别，点一下即可添加。TronicCAD 只读取文件而不修改，并在数据文件夹中保存搜索索引。之后原理图中的元件搜索也能找到这些元件。",
+        "使用的元件会以换算后的副本连同封装存入项目。如果 KiCad 没有指定固定封装，只列出适用的封装，TronicCAD 会选择每个引脚对应一个焊盘的基本形式，片式元件为 0805。可在属性中的 **库中标明适用的封装** 分组里更改。其属性中显示 **来源**、**许可证** 以及 **与原件的差异**，例如并排放置的单元或按矩形处理的圆角焊盘。GND 等电源符号作为电源端口采用。KiCad 的 3D 模型由简单本体代替。所有来源的许可证列在 **帮助 > 许可证与开源组件** 中。",
+        "如果库中带有 **3D 模型**，KiCad 封装会一并带入：TronicCAD 从封装旁的 `3dmodels` 文件夹读取 STEP 文件，并按 KiCad 的方式应用偏移和旋转。模型没有颜色，读取超过 10 秒的模型会被跳过。对于已在电路板上的元件，可在 3D 视图的“元件”中点击**从 KiCad 加载 3D 模型**补充加载。您自己导入的模型保持不变。",
+        "**文件 > 导入 KiCad 项目 …** 可将 KiCad 原理图（.kicad_sch）及其子图纸转为项目文件夹中的新 TronicCAD 项目。导入报告会列出调整或省略的内容：多单元元件放在图纸右侧并通过标签连接，隐藏的电源引脚通过全局标签连接。总线按 KiCad 的方式连接，包括组总线以及在图纸之间更改名称的总线；如果 TronicCAD 为此需要额外的标签，这些标签同样放在图纸右侧。在 KiCad 中标记为“不在电路板上”的元件不带封装导入。",
+        "如果原理图旁有电路板文件（.kicad_pcb），它会一并导入：元件保持原位置和所在面，封装取自电路板文件，另外还有走线、过孔、铜区、板框以及项目文件中的设计规则。网络使用原理图中的名称。弧形走线拆分为直线段；板框中的开孔、泪滴、禁布区、文字以及第八层以外的层会被省略。报告还会列出只在电路板上的元件：**从原理图更新** 会删除它们。"
+      ]
+    },
+    {
+      "id": "easyeda",
+      "title": "EasyEDA 项目",
+      "text": [
+        "在 **文件 > 导入 EasyEDA 项目 …** 中，选择原理图、电路板或同时选择两者（按住 Ctrl 键），即从 EasyEDA 标准版以 JSON 导出的文件（文档 > 导出 > EasyEDA）。它们会在项目文件夹中成为一个新项目；EasyEDA 文件只被读取。",
+        "原理图中导入的内容包括：所有图纸及其中的元件和文件中的符号（保持原位置和方向），以及导线、连接点、不连接标记和网络标签。网络标签和 GND、VCC 等网络符号与 EasyEDA 中一样跨所有图纸连接。电路板中导入的内容包括：元件及其封装、走线、过孔、覆铜区、安装孔、板框和焊盘上的网络。",
+        "同时导入两个文件时，原理图与电路板会关联：元件采用电路板上的封装，电路板采用原理图的网络名称。只导入电路板时没有原理图；此时“从原理图更新”会删除所有元件，电路板编辑器会对此给出提示。TronicCAD 以不同方式表示或省略的内容会在导入后的报告中列出。暂不读取 EasyEDA 专业版的文件。"
+      ]
+    },
+    {
+      "id": "archive",
+      "title": "项目归档",
+      "text": [
+        "**文件 > 归档项目 …** 会写入一个 ZIP 文件，其中包含编辑器中当前的项目以及它链接的所有本地文件：数据手册和 3D 模型文件。归档中的清单列出每个文件及其校验和。找不到的文件会在随后的报告中列出。项目文件本身不会被保存。",
+        "**文件 > 恢复归档 …** 会校验归档中的每个文件，并将其解压到项目文件夹中的单独文件夹。已有的文件夹绝不会被覆盖，损坏的归档会被拒绝，且不会留下任何内容。之后链接会指向解压后的文件。"
       ]
     },
     {
       "id": "fab",
       "title": "制造数据",
       "text": [
-        "输出功能在文件夹中生成 Gerber、钻孔数据和其他制造文件。订购前请让制造商检查。检查通过并不证明电路能正常工作。"
+        "输出功能在文件夹中生成 Gerber、钻孔数据和其他制造文件，可打包为一个 ZIP 压缩包（在 macOS 和 Linux 上也可为 tar.gz），或单独保存在文件夹中。也可通过 **工具 > 导出制造文件 …** 使用。订购前请让制造商检查。检查通过并不证明电路能正常工作。",
+        "每次导出前都会运行**下单前检查清单**。它汇总九项内容：电气规则、原理图与电路板是否一致、封装、板框、未连接的网络、设计规则、钻孔、焊盘上的丝印以及缺失的值。每一行显示为绿色、黄色或红色。点击某个发现可在原理图或电路板中显示其位置。全部为绿色时直接开始导出。否则可以取消或仍然导出；此时文件包中的“…-readiness.json”会列出未通过的项目。可随时通过**工具 > 下单前检查清单 …**打开检查清单。它不会更改项目。",
+        "**Gerber 视图**在制造文件离开电脑之前显示它们：**工具 > Gerber 视图 …**，或在导出时和检查清单中点击“Gerber 视图 …”按钮。TronicCAD 按导出方式生成文件，并用自己的读取器重新读取，因此显示的是文件内容，而不是电路板。各层可单独显示或隐藏，视图可在顶面和底面（镜像）之间切换，“测量”显示两点间的距离。下方是与电路板的比对：如果文件中缺少焊盘、过孔、钻孔或板框角点，点击即可定位。无法读取的文件会注明原因和行号。",
+        "在**规则**中，**制造商配置文件**会把设计规则、层数和板厚设置为制造商公布的限制。随附 JLCPCB（2 层和 4 层）、PCBWay（标准）和 AISLER（2 层和 4 层，35 µm，ENIG）。应用前，预览会列出每条更改的规则及其原值、新值和来源原文；此步骤可以撤销。这些数值尚未经人工与来源核对，始终以制造商自己的数据为准。可以从当前规则保存自定义配置文件，并以文件形式分享或导入。检查清单和生产文件包会注明所用的配置文件。",
+        "**工具 › 物料清单与价格…** 显示来自原理图的物料清单。按行填写制造商和型号，该行所有元件都适用。使用您自己的访问凭据，TronicCAD 可向 **Mouser**、**Digi-Key**、**TME** 或**自定义来源**查询所选电路板数量的价格、库存和交期。首次查询前，TronicCAD 会显示将发送的内容：仅型号和数量。同意按提供方分别授予，并可撤回；撤回后会删除其已保存的回复。密钥保存在操作系统的密钥库中。该查询尚未针对真实分销商进行验证。"
       ]
     },
     {
       "id": "view3d",
       "title": "三维视图",
       "text": [
-        "三维视图显示带元件的电路板并检查碰撞。您可以导入 STL、OBJ 或 WRL 格式的模型。尚不支持 STEP。内置元件外形为典型形状，并非制造商图纸。"
-      ]
+        "三维视图显示带元件的电路板并检查碰撞。您可以导入 STEP、STL、OBJ 或 WRL 格式的模型。STEP 模型导入后没有颜色。如果模型远超出其封装，TronicCAD 会发出警告，因为这通常意味着缩放或原点有误。读取超过 30 秒的文件会被拒绝。内置元件外形为典型形状，并非制造商图纸。",
+        "**导出为 STEP**（3D 视图左侧，或 工具 › 导出 STEP）会写出用于设计外壳的电路板：带全部孔的板材，以及每个元件的长方体或圆柱体，带名称和颜色，单位为毫米。带导入模型的元件以其模型的包围盒形式写入。该文件已用 FreeCAD 1.1 和 SolidCraft 验证。相互接触或与板边接触的孔会阻止导出；DRC 会显示它们。",
+        "直插电阻分为**碳膜**（米色，4 环，0.5 W）和**金属膜**（蓝色，5 环，0207 尺寸）。3D 视图根据原理图中的阻值绘制色环，例如“4k7”“2.2M”或“10k 1%”。未注明误差时，4 环按 5% 计，5 环按 1% 计。在“元件”列表中选中电阻后，下方也会以文字显示色环。色环无法表示的阻值（例如 4 环的 4k75）不显示色环。"
+      ],
+      "image": "3D 视图。直插电阻显示其阻值对应的色环。"
     },
     {
       "id": "simulation",
       "title": "仿真",
       "text": [
         "仿真计算原理图的直流、交流和时域过程。没有模型的元件（如集成电路）会被报告，并且不在结果中。**时间步长是固定的：如果太大，结果会平滑但错误。**请独立核对重要数值。"
-      ]
+      ],
+      "image": "示例的仿真。选择分析类型，启动，查看结果。"
     },
     {
       "id": "ai",
       "title": "AI 助手",
       "text": [
         "助手使用您计算机上的模型或您选择的云服务商。在任何内容离开您的计算机之前，您都会看到发送的内容并表示同意。",
-        "建议只有在您审核后才会采用。**AI 可能编造数值和引脚分配。**请检查所有内容。模块中的规则检查无需模型也能运行。"
-      ]
+        "建议只有在您审核后才会采用。**AI 可能编造数值和引脚分配。**请检查所有内容。模块中的规则检查无需模型也能运行。",
+        "在 **设置 > AI 提供方** 中选择提供方。它适用于助手、根据数据手册创建元件以及消息翻译。"
+      ],
+      "image": "AI 助手。没有提供商时，规则分析仅在本机运行。"
     },
     {
       "id": "cloud",
       "title": "同步和备份",
       "text": [
         "您可以连接文件夹、WebDAV、S3 兼容存储或 TronicCAD 服务器。每个保存的状态都成为一个版本。如果两台设备同时更改，由您决定以哪个为准：绝不会悄悄覆盖。",
-        "数据以未加密的形式存放在服务商处。旧版本永远不会被删除，因此所需存储空间会增长。"
+        "数据以未加密的形式存放在服务商处。旧版本永远不会被删除，因此所需存储空间会增长。",
+        "在 **设置 > 云存储** 中添加存储目标，在 **设置 > 团队** 中添加 TronicCAD 服务器。在“云”模块中将打开的项目与目标关联。"
       ]
     },
     {
@@ -292,7 +835,8 @@
       "title": "团队协作",
       "text": [
         "团队有五种角色：管理员、项目负责人、开发者、协作者和查看者。成员通过您自行传递的邀请码加入。",
-        "区域可以锁定。不同区域的更改会被合并，原理图和电路板之间的差异会被报告，但不会被阻止。自建服务器的方法见自托管指南。"
+        "区域可以锁定。不同区域的更改会被合并，原理图和电路板之间的差异会被报告，但不会被阻止。自建服务器的方法见自托管指南。",
+        "在 **设置 > 团队** 中登录服务器。"
       ]
     },
     {
@@ -300,7 +844,8 @@
       "title": "更新",
       "text": [
         "程序每天查找更新，您可以在“更新”中关闭。只有在您点击后才会安装，并且只安装签名正确的内容。较大更新之前，会备份设置和已知的项目文件。",
-        "如果新版本无法启动，旧版本会自行恢复。您也可以按需返回上一个版本。目前只有 Windows 支持直接安装。"
+        "如果新版本无法启动，旧版本会自行恢复。您也可以按需返回上一个版本。目前只有 Windows 支持直接安装。",
+        "如果您的版本没有内置更新服务器，可在**帮助 → 检查更新 …**中点击**在 GitHub 获取新版本 …**打开 GitHub 上的 TronicCAD 发布页面。将新的安装程序直接安装在旧版本上，设置和项目会保留。"
       ]
     },
     {
@@ -308,7 +853,8 @@
       "title": "扩展",
       "text": [
         "您自己的工具可以通过每个扩展一个文件夹来扩展 TronicCAD，可使用任何编程语言。它们接收当前打开的项目，并返回消息和文件。它们不能更改项目。",
-        "**扩展是以您的权限运行的程序代码。**只信任来源明确的扩展。如果其文件发生变化，您必须重新同意。"
+        "**扩展是以您的权限运行的程序代码。**只信任来源明确的扩展。如果其文件发生变化，您必须重新同意。",
+        "通过 **工具 > 扩展** 打开扩展。"
       ]
     },
     {
@@ -332,15 +878,82 @@
       "title": "Premiers pas",
       "text": [
         "TronicCAD utilise des fichiers de projet avec l’extension .tronic. Ils peuvent se trouver n’importe où, y compris sur des disques externes et des lecteurs réseau.",
-        "Choisissez « Nouveau », saisissez un nom, choisissez l’emplacement et créez le projet. À gauche, vous passez d’un module à l’autre. La langue se règle en haut à droite."
+        "Choisissez « Nouveau », saisissez un nom, choisissez l’emplacement et créez le projet. À gauche, vous passez d’un module à l’autre. La langue se règle en haut à droite.",
+        "À la création, vous choisissez la **carte** : un rectangle de toute taille (100 × 80 mm par défaut), une carte européenne, une demi-carte européenne, un HAT Raspberry Pi ou « Dessiner plus tard ». Le contour fait partie du nouveau projet et peut être modifié à tout moment.",
+        "La page d’accueil propose un **exemple** et des **modèles**. Le clignotant NE555 commence avec un schéma terminé dans lequel un NE555 fait clignoter une LED. Les modèles shield Arduino Uno, HAT Raspberry Pi, support Pico et carte Europe apportent le contour et les perçages de fixation, les trois premiers aussi le connecteur : dans le schéma avec une étiquette par broche, sur la carte fixé à sa place. Vous pouvez modifier le nom et l’emplacement avant de créer le projet."
+      ],
+      "image": "La page d’accueil : nouveau projet, ouvrir un projet existant ou commencer par un exemple."
+    },
+    {
+      "id": "tutorial",
+      "title": "Premiers pas : votre premier projet",
+      "text": [
+        "Ce chapitre mène pas à pas d’un projet vide aux fichiers de fabrication, avec un petit circuit. Les images montrent l’exemple fourni « Clignotant NE555 », que vous pouvez aussi ouvrir depuis la page d’accueil."
+      ],
+      "steps": [
+        {
+          "title": "Créer un projet",
+          "image": "tutorial-new",
+          "text": "Sur la page d’accueil, cliquez sur **Nouveau projet**. Saisissez un nom, choisissez le dossier avec **Choisir…** et, sous **Carte**, un contour ou « Dessiner plus tard ». **Créer** crée un dossier avec le fichier du projet. Le cadre des réglages est déjà en place, rempli à partir de vos coordonnées."
+        },
+        {
+          "title": "Placer les composants",
+          "image": "schematic",
+          "text": "Ouvrez le **Schéma**. Cherchez un composant dans la **Bibliothèque** à gauche, par exemple « résistance », cliquez dessus puis dans le dessin. **R** fait pivoter, **M** met en miroir, **Échap** termine le placement. Réglez la valeur (par exemple 330 Ω) et l’empreinte à droite sous **Propriétés**."
+        },
+        {
+          "title": "Relier",
+          "text": "**W** trace des fils : un clic sur une broche commence, des clics posent les angles, un clic sur la broche cible termine le fil. Les extrémités s’accrochent aux broches et extrémités de fil proches, même sur une grille en millimètres. Utilisez les symboles du groupe alimentation pour l’alimentation et la masse ; symboles et étiquettes de net (**L**) de même nom sont reliés."
+        },
+        {
+          "title": "Vérifier",
+          "image": "tutorial-erc",
+          "text": "À droite, sous **ERC**, **Lancer l'ERC** démarre la vérification électrique. Un clic sur un résultat mène à l’endroit. « L’extrémité du fil se trouve à … d’une broche » signifie : proche à l’écran, mais non connectée. Tirez alors le fil jusqu’à la broche. **Comparez les brochages avec la fiche technique avant la fabrication.**"
+        },
+        {
+          "title": "Transférer sur le circuit imprimé",
+          "image": "tutorial-sync",
+          "text": "Passez au **Circuit imprimé** et cliquez sur **Mettre à jour depuis le schéma**. Un rapport indique ce qui a été repris. Les composants sont posés à côté de la carte ; de fines lignes de chevelu montrent les liaisons qui manquent encore."
+        },
+        {
+          "title": "Placer et router",
+          "image": "pcb",
+          "text": "Faites glisser les composants sur la carte ; **R** fait pivoter, **F** change de face. **X** commence une piste, **V** pose un via en chemin, **Échap** la termine. Le nombre de liaisons ouvertes est affiché en bas. **Lancer le DRC** vérifie isolements, largeurs et perçages."
+        },
+        {
+          "title": "Voir en 3D",
+          "image": "view3d",
+          "text": "La **Vue 3D** montre la carte équipée. Faites glisser pour tourner, la molette zoome. Un clic sur un composant de la liste le met en évidence ; **Outils → Exporter en STEP …** transmet le modèle à un CAO de boîtier."
+        },
+        {
+          "title": "Préparer la fabrication",
+          "image": "tutorial-check",
+          "text": "**Outils → Liste de contrôle « prêt à commander » …** montre ce qui manque avant une commande, avec un clic vers l’endroit. **Outils → Exporter les fichiers de fabrication …** écrit les fichiers Gerber, de perçage et de placement ainsi que la nomenclature dans un dossier pour le fabricant ; **Outils → Vue Gerber …** les affiche auparavant."
+        },
+        {
+          "title": "Enregistrer et transmettre",
+          "text": "**Ctrl+S** enregistre. TronicCAD enregistre aussi automatiquement et propose le dernier état après un plantage. **Fichier → Archiver le projet …** regroupe tout le projet dans un fichier, par exemple pour le transmettre ; **Fichier → Exporter le schéma en PDF …** crée un dessin avec cadre."
+        }
       ]
+    },
+    {
+      "id": "settings",
+      "title": "Menus et paramètres",
+      "text": [
+        "En haut se trouvent les menus **Fichier**, **Édition**, **Outils** et **Aide**. Les outils contiennent les modules, les données de fabrication et les **paramètres**. L'aide contient le manuel, les raccourcis clavier, la recherche de mises à jour, les licences, la limitation de responsabilité et « À propos de TronicCAD ». F1 ouvre le manuel.",
+        "Dans **Paramètres**, vous choisissez la langue, l'apparence (sombre, claire ou comme le système), le dossier par défaut des nouveaux projets, si chaque projet a son propre dossier, ce qui se passe en quittant un éditeur avec des modifications non enregistrées, et les mises à jour.",
+        "Autres sections des paramètres : **Données utilisateur** (entreprise, nom, prénom, adresse, toutes facultatives et uniquement sur cet ordinateur, destinées au cartouche des feuilles de dessin), **Fournisseur d’IA** (valable dans tout le programme), **Stockage cloud** (dossier, WebDAV, S3 et nom de l’appareil) et **Équipe** (connexion à un cloud TronicCAD ou à un serveur d’équipe).",
+        "Les messages d’erreur d’autres programmes et du fournisseur d’IA sont souvent en anglais. TronicCAD peut les traduire avec le fournisseur d’IA configuré. La première fois, il demande s’il le peut ; seul le texte du message est envoyé au fournisseur, aucune donnée de projet. Vous pouvez modifier ce choix à tout moment sous **Paramètres > Général**."
+      ],
+      "image": "Les paramètres, accessibles par Outils → Paramètres."
     },
     {
       "id": "projects",
       "title": "Projets et sécurité de votre travail",
       "text": [
         "Lors de l’enregistrement, la version précédente reste comme copie de sauvegarde. Si le fichier a été modifié de l’extérieur, TronicCAD demande au lieu de l’écraser.",
-        "Une sauvegarde automatique est créée toutes les 30 secondes. Après un plantage, le programme propose de restaurer votre travail au prochain démarrage."
+        "Une sauvegarde automatique est créée toutes les 30 secondes. Après un plantage, le programme propose de restaurer votre travail au prochain démarrage.",
+        "Un nouveau projet reçoit par défaut son propre dossier à son nom, par exemple **Blinker/Blinker.tronic**. Les données de fabrication et les résultats des extensions y sont aussi placés. En quittant le schéma, la carte, la vue 3D ou l'assistant IA avec des modifications non enregistrées, TronicCAD enregistre automatiquement. Les paramètres permettent de choisir « Demander » ou « Ne rien faire »."
       ]
     },
     {
@@ -348,52 +961,164 @@
       "title": "Schéma",
       "text": [
         "Placez des composants de la bibliothèque et reliez-les par des fils. Il existe des bus, des étiquettes de réseau, plusieurs feuilles et des blocs hiérarchiques. Vous créez vos propres composants dans la bibliothèque.",
-        "Le contrôle des règles électriques (ERC) marque les erreurs directement dans le dessin. **Les brochages des composants fournis n’ont pas été vérifiés par rapport aux fiches techniques. Vérifiez-les vous-même avant la fabrication.**"
-      ]
+        "Le contrôle des règles électriques (ERC) marque les erreurs directement dans le dessin. **Les brochages des composants fournis n’ont pas été vérifiés par rapport aux fiches techniques. Vérifiez-les vous-même avant la fabrication.**",
+        "La bibliothèque est classée par **lettre de repère**, dans l’ordre alphabétique : « C – Condensateurs », « D – Diodes, LED, thyristors », « R – Résistances » et ainsi de suite, les symboles d’alimentation en dernier. Un clic sur un groupe l’ouvre ; le programme retient les groupes ouverts. La recherche trouve aussi la lettre de repère. Le boîtier ne se choisit pas au placement mais plus tard : dans l’éditeur de carte avec **Changer de boîtier** ou dans les propriétés. Dans les propriétés d’un composant, vous enregistrez une **fiche technique** sous forme d’adresse web ou de fichier et l’ouvrez de là.",
+        "Lorsque vous pointez un composant dans la bibliothèque, un aperçu de son symbole apparaît en dessous, aussi pour les composants des sources de bibliothèques. Dans les propriétés, un petit dessin sous le choix de l’empreinte montre les pastilles, perçages, sérigraphie et zone d’encombrement de l’empreinte choisie.",
+        "Pointez l’extrémité d’une broche : une petite bulle indique le composant, le numéro et le nom de la broche, à tout niveau de zoom. Dans les propriétés, le nombre de broches se déplie en liste de toutes les broches.",
+        "Choisissez l’**empreinte** d’un composant dans les propriétés : un clic ouvre une liste avec recherche. En haut figurent les empreintes que la bibliothèque indique comme compatibles, en dessous celles fournies. À partir de deux caractères, les empreintes des sources de bibliothèque sont aussi recherchées. SMD, THT et « Seulement compatibles » (autant de pastilles que de broches) réduisent la liste ; le dessin en dessous montre l’empreinte pointée.",
+        "Cliquez sur le titre d’un groupe de la bibliothèque pour le fermer ou l’ouvrir ; TronicCAD s’en souvient. L’étoile à côté d’un composant le range dans les **Favoris**, les composants placés récemment figurent sous **Utilisés récemment**. **Parcourir les sources de bibliothèque** présente les bibliothèques des sources sous forme d’arbre. Tant que le schéma est vide, son centre indique comment commencer ; en dézoomant fortement, les noms et les étiquettes de réseau restent lisibles.",
+        "Avec l’outil de sélection, faites glisser la référence et la valeur d’un composant une à une vers un endroit libre, pour qu’elles ne cachent rien. Elles suivent le composant ; après rotation ou symétrie, elles reviennent à droite du symbole. **Replacer référence et valeur** dans les propriétés les remet en place.",
+        "Sous **Outils > Cadre de dessin …**, le schéma reçoit un cadre avec cartouche : format ISO (A4 à A0, cadre selon ISO 5457 avec zones et repères de centrage), ANSI ou ARCH, paysage ou portrait. Remplissez le cartouche selon ISO 7200 dans la boîte de dialogue ; le programme indique la feuille et le nombre de feuilles. Un logo (PNG ou JPEG jusqu’à 200 Ko) est enregistré dans le projet. Une feuille peut avoir son propre format.",
+        "**Modifier le modèle …** ouvre l’éditeur graphique du cartouche : tracer des lignes, placer des textes, tirer la zone du logo. Les textes peuvent contenir des marques comme {title} ou {sheet}. Un modèle s’enregistre comme fichier (.tronicframe) et se charge dans d’autres projets.",
+        "**Fichier > Exporter le schéma en PDF …** écrit toutes les feuilles en PDF vectoriel, une feuille par page avec signets, texte cherchable, chinois compris (police fournie Noto Sans). **Fichier > Imprimer le schéma …** (Ctrl+P) envoie les mêmes pages à la boîte d’impression du système. Une feuille sans cadre va sur le plus petit format ISO qui la contient.",
+        "Les nouveaux projets commencent directement dans un cadre. Choisissez lequel sous **Paramètres > Éditeur de schéma** (ISO 7200 sur A4 paysage par défaut, aussi ANSI ou aucun cadre) ; « Modifier … » change le format, le modèle et le logo. Auteur, service et propriétaire sont repris de vos données à la création (société, sinon votre nom) ; le titre est le nom du projet. Les valeurs peuvent contenir des variables : {project}, {program}, {sheet}, {sheets} et {sheet_name}. « Remplir à nouveau depuis vos données » dans le dialogue du cadre reprend vos données modifiées. Le bas du cartouche indique toujours « Créé avec TronicCAD » et la version. **Fichier > Détails du projet** montre toutes les données du projet, cadre compris.",
+        "Sous **Paramètres > Éditeur de schéma** et **Éditeur de circuit imprimé**, vous réglez la grille en mil ou en mm (50 mil par défaut dans le schéma, où se trouvent toutes les broches) et le réticule : petit ou sur toute la zone de dessin, toujours ou seulement pendant le dessin. En bas à droite du schéma s’affichent la grille et la position dans l’unité choisie.",
+        "Les **snippets** sont des parties de schéma enregistrées. Sélectionnez des composants et des fils, faites un clic droit et choisissez « Enregistrer les composants sélectionnés comme snippet » ; un nom et une description suffisent. « Insérer un snippet » (aussi dans le menu Édition) ouvre à gauche une liste avec aperçus. Le snippet choisi suit le pointeur et un clic le place ; les composants reçoivent les prochaines références libres. Sous Outils → « Gérer les snippets », vous les modifiez ou les supprimez. Les fichiers se trouvent dans DocumentsTronicCADSnippets ; choisissez un autre dossier, par exemple sur un lecteur réseau pour une équipe, à cet endroit ou sous Paramètres → Schéma."
+      ],
+      "image": "Le schéma de l’exemple NE555 : bibliothèque à gauche, outils en haut, propriétés, ERC et netlist à droite."
     },
     {
       "id": "pcb",
       "title": "Circuit imprimé",
       "text": [
         "Reprenez les composants du schéma, dessinez le contour, placez les empreintes et tracez pistes, vias et zones de cuivre sur 1 à 8 couches. Le chevelu montre ce qui manque, et les écarts avec le schéma sont signalés.",
-        "Le contrôle des règles de conception (DRC) signale les violations. Le routeur automatique fait une proposition que vous acceptez ou rejetez. Il trace les alimentations aussi étroites que les signaux : veuillez vérifier."
+        "Le contrôle des règles de conception (DRC) signale les violations. Le **routeur automatique** calcule jusqu’à cinq propositions avec des stratégies différentes (équilibrée, peu de vias, pistes courtes, directions préférées tournées, longues connexions d’abord) et les affiche dans une fenêtre à droite avec connexions, vias et longueur. Un clic montre une proposition sur la carte ; un double-clic ou **Accepter** l’applique, **Abandonner** laisse la carte telle quelle. Il trace les lignes d’alimentation aussi étroites que les signaux, vérifiez-les donc.",
+        "Tracez le **contour de carte** en lignes (fermez avec Entrée, un double-clic ou un clic sur le premier point), tirez-le en rectangle ou saisissez largeur et hauteur en millimètres sous **Contour sur mesure**. Pendant le tracé, la longueur du segment en cours s'affiche au curseur, et la largeur et la hauteur sur la carte terminée.",
+        "Sous **Nouvelle piste**, vous choisissez avant de tracer la **largeur**, de 0,1 à 10 mm ou celle des règles. À côté de chaque largeur figure le courant qu’elle supporte environ pour l’**échauffement** choisi (10 à 60 °C). Ce sont des valeurs indicatives selon IPC-2221 pour 35 µm de cuivre sur une couche externe, pour une estimation grossière seulement. Sous **Angle**, vous choisissez comment la piste tourne entre deux clics : 45°, 90° ou 90° arrondi. La touche / change l’angle aussi pendant le tracé.",
+        "Sous **Autres couches**, vous dessinez sur la sérigraphie, le vernis épargne (ouvertures), la pâte à braser, les couches mécanique et documentation, ainsi que des **zones interdites**. Cliquez sur une couche et choisissez la forme : ligne, rectangle, cercle, surface ou texte. Vernis, pâte et zones interdites n’acceptent que des formes fermées. Aucun cuivre ne doit se trouver dans une zone interdite, sur aucune couche ; les zones de cuivre la contournent et le DRC signale le cuivre à l’intérieur. Les dessins se sélectionnent, se déplacent et se suppriment comme les pistes. Mécanique et documentation entrent dans les données de fabrication sous forme de fichiers Gerber distincts. Le nombre de couches de cuivre se règle juste sous la liste des couches.",
+        "Un composant sélectionné, **Changer de boîtier** remplace son empreinte par une autre avec autant de pastilles. Il garde sa place, sa rotation et ses réseaux, et le choix vaut aussi dans le schéma. La **vue réaliste** montre la carte telle que fabriquée : vernis vert, pastilles dorées, sérigraphie blanche et les composants vus de dessus.",
+        "Après la reprise du schéma, la vue cadre les composants. Si la carte n’a pas encore de contour, TronicCAD en propose un avec une marge de 3 mm autour des composants. Le message sur les écarts se déplie et nomme chacun d’eux, par exemple un composant sans empreinte ou un réseau modifié.",
+        "Les composants d’un modèle sont **verrouillés** : ils ne peuvent être ni déplacés, ni tournés, ni retournés. Dans les propriétés, la case « Verrouillé » les déverrouille ou verrouille tout autre composant. Les perçages de fixation appartiennent à la carte seule. « Mettre à jour depuis le schéma » les conserve, et une fois déverrouillés ils peuvent être supprimés.",
+        "Avec l’outil de sélection, écartez la référence d’un composant de la sérigraphie des pastilles et des pistes. Les données de fabrication l’impriment à cet endroit. Après rotation ou changement de face, elle revient au-dessus du composant ; **Replacer la référence** dans les propriétés la remet en place.",
+        "**Texte et graphiques :** l’outil Texte (touche T) écrit sur la couche de dessin choisie, sinon sur la sérigraphie du dessus. Édition → « Insérer un graphique » place un logo d’un fichier SVG sur la sérigraphie du dessus ou du dessous : choisissez la largeur, puis placez-le d’un clic. Le texte du SVG doit d’abord être converti en chemins. Une couche masquée ne permet plus de sélectionner ce qui s’y trouve ; si la sérigraphie d’une face est masquée, il en va de même pour les composants de cette face. Vous pouvez ainsi, par exemple, ne sélectionner que les pistes. Un **double-clic** sur un texte l’ouvre pour en modifier le contenu et la hauteur. Les textes et graphiques sur la sérigraphie et le cuivre apparaissent aussi dans la vue 3D.",
+        "**Texte et graphiques en cuivre :** les couches « Cuivre dessus » et « Cuivre dessous » de la liste des couches de dessin acceptent du texte (outil Texte) et des graphiques SVG (Édition → « Insérer un graphique »). Ils n’ont pas de réseau ; le DRC signale tout contact avec un autre cuivre comme court-circuit et une distance trop faible comme erreur, et les zones et l’autorouteur s’en écartent. Avec « Ouvrir le vernis épargne », le cuivre reste nu, sinon il est sous le vernis.",
+        "**Propriétés :** un composant sélectionné affiche à droite les mêmes propriétés que dans le schéma. Vous modifiez ici directement le repère, la valeur et la fiche technique ; la modification s’applique au schéma et à la carte. Un nouveau repère conserve la place du composant sur la carte. S’y ajoutent X et Y en millimètres, **Pivoter** et **Changer de face**."
+      ],
+      "image": "Le circuit imprimé de l’exemple avec les couches à gauche et les contrôles à droite."
+    },
+    {
+      "id": "designer",
+      "title": "Éditeur de symboles",
+      "text": [
+        "Sous **Outils > Éditeur de symboles**, vous dessinez des symboles comme dans l’éditeur de symboles de KiCad. À gauche figurent les symboles de vos bibliothèques personnelles, avec une recherche, **Nouveau symbole** et **Copie d’un symbole** : un symbole de la bibliothèque TronicCAD ou d’une source KiCad est chargé comme copie et enregistré sous un nouveau nom ; l’original reste inchangé.",
+        "Au milieu se trouve la zone de dessin sur toute la hauteur. Les outils sont Sélectionner, Broche, Ligne, Rectangle, Cercle, Arc, Surface, Texte et **Origine**, plus Annuler (Ctrl+Z), Rétablir (Ctrl+Y), Pivoter (R), Miroir (X), Supprimer (Suppr) et Tout afficher (Début). Les broches s’alignent sur la grille entière pour que les fils les atteignent, les dessins sur la demi-grille. **Disposer en boîte** place les broches à gauche et à droite d’un rectangle.",
+        "Une broche sélectionnée affiche sous la zone de dessin le numéro, le nom, le type, le **style graphique**, la direction, la longueur, X et Y. Les styles graphiques sont ligne, inversée (cercle), horloge (triangle), horloge inversée, entrée et sortie actives basses (drapeau), front descendant et non logique (croix). Ils apparaissent de même dans le schéma.",
+        "La **table des broches** montre toutes les broches dans une fenêtre : numéro, nom, type, style graphique, X, Y, direction, longueur et visibilité du nom et du numéro. Avec **Grouper par nom**, une modification s’applique à toutes les broches de même nom, par exemple toutes les GND. Les numéros en double et les positions invalides sont signalés ; les modifications ne s’appliquent qu’avec **Appliquer**.",
+        "À droite figurent le nom, le préfixe de référence, la valeur, la description, les **mots-clés** et les **filtres d’empreinte** (avec * et ?, plusieurs séparés par des espaces) ainsi que la fiche technique. En dessous, l’aperçu du symbole, de l’empreinte et de la 3D, l’empreinte avec le chemin de son fichier et de son modèle 3D, et la bibliothèque de destination. **Ouvrir dans l’éditeur d’empreintes** mène à l’empreinte.",
+        "Choisissez l’empreinte par son identifiant, par exemple chip:0805, own:Nom ou kicad:Bibliothèque:Nom. À l’enregistrement, TronicCAD vérifie que l’empreinte existe et que chaque broche a une pastille de même numéro.",
+        "**Depuis la fiche technique** contient **Proposer depuis la fiche technique (IA) …** et **Lire le brochage depuis la fiche technique (sans IA) …**. Le texte est lu sur cet ordinateur ; seules les pages choisies vont à un modèle, et à un fournisseur externe uniquement avec votre accord. Une proposition de l’IA est marquée comme non vérifiée et ne peut être enregistrée qu’après confirmation de la comparaison avec la fiche technique.",
+        "Les composants trouvés vont dans une **liste de contrôle** avec symbole, empreinte et vue 3D. **Modifier dans l’éditeur de symboles** charge un composant avec son empreinte dans l’éditeur. À droite apparaît alors **Empreinte issue de la fiche technique**, avec le chemin du fichier d’empreinte dans la bibliothèque cible et le modèle 3D ; les deux peuvent être modifiés avant l’enregistrement. **Enregistrer le symbole et l’empreinte** range les deux dans la bibliothèque en une étape. Les composants vérifiés de la liste peuvent aussi être repris tous à la fois."
+      ]
+    },
+    {
+      "id": "footprintEditor",
+      "title": "Éditeur d’empreintes",
+      "text": [
+        "Sous **Outils > Éditeur d’empreintes**, vous dessinez des empreintes comme dans l’éditeur d’empreintes de KiCad. À gauche figurent vos empreintes, classées par groupe de boîtier, avec **Nouvelle empreinte** et **Copie de …** : toute empreinte de la bibliothèque TronicCAD, de vos bibliothèques ou des sources KiCad peut être chargée comme copie.",
+        "La zone de dessin mesure en millimètres. Choisissez la **grille** entre 0,05 et 2,54 mm. Outils : Sélectionner, **Pastille**, Ligne, Rectangle, Cercle, Arc, Surface, Texte, Origine et **Mesurer** (distance entre deux points). Le dessin se fait sur la **couche** choisie : sérigraphie, fabrication ou zone d’exclusion ; chaque couche peut être masquée. La molette zoome, le bouton du milieu déplace la vue.",
+        "À droite figurent le nom et le **montage CMS ou traversant**. Le montage détermine le type des nouvelles pastilles ; au changement, l’éditeur demande s’il faut convertir les pastilles existantes. Le **groupe de boîtier** (par exemple deux pastilles, SOT, SOIC, QFP, QFN, BGA, axial, radial, DIP, barrette, TO) découle de lui-même du nombre, de la disposition et de l’espacement des pastilles.",
+        "Une pastille sélectionnée affiche numéro, type (CMS, traversant ou trou sans cuivre), forme, X, Y, largeur, hauteur et perçage ; un dessin affiche couche, épaisseur, remplissage, texte et hauteur du texte. La **table des pastilles** liste toutes les pastilles à modifier. En dessous, le corps 3D avec largeur, longueur, hauteur et couleur, ou un modèle 3D avec chemin, échelle et décalage en hauteur.",
+        "La sérigraphie de la carte provient des dessins de la couche sérigraphie, la zone d’exclusion de la couche correspondante ou, sans elle, des pastilles et du dessin avec une marge de 0,25 mm. À l’enregistrement, TronicCAD vérifie pastilles, perçages, chevauchements et portée ; les pastilles rapprochées sont signalées. Une empreinte utilisée par un symbole de la même bibliothèque ne peut pas être supprimée.",
+        "Prévu, pas encore inclus : pastilles à angle quelconque, pastilles arrondies et trapézoïdales, cadres de texte, courbes de Bézier, cotes et zones d’exclusion."
+      ]
+    },
+    {
+      "id": "assign",
+      "title": "Affecter les empreintes",
+      "text": [
+        "**Outils > Affecter les empreintes** se trouve juste sous Schéma, car c’est la deuxième étape. Il a trois colonnes comme dans KiCad : à gauche les bibliothèques d’empreintes (TronicCAD, personnelles, sources KiCad), au milieu tous les composants du schéma et à droite les empreintes adaptées. En bas, l’aperçu montre l’empreinte choisie en 2D et en 3D avec bibliothèque, nombre de pastilles, montage et groupe de boîtier.",
+        "Les composants sans empreinte sont signalés ; les symboles d’alimentation n’y figurent pas, car ils n’ont pas besoin d’empreinte. Les filtres à droite s’activent un par un : **filtres du symbole**, **nombre de pastilles** égal au nombre de broches, **bibliothèque choisie seulement** et un texte de recherche.",
+        "Un **double-clic** sur une empreinte l’affecte au composant choisi ; la sélection passe ensuite au composant suivant sans empreinte. **Affecter automatiquement** ne remplit que les composants sans empreinte : avec l’empreinte du symbole, sinon avec la seule empreinte qui correspond aux filtres. **Retirer l’affectation** annule une affectation.",
+        "Les modifications s’accumulent jusqu’à ce que **Appliquer** les écrive dans le schéma en une étape ; Annuler les retire en une étape. **Abandonner** laisse tout en l’état. Passer à un autre module avec des modifications en cours demande confirmation. La carte reprend les empreintes à la prochaine mise à jour."
+      ]
+    },
+    {
+      "id": "libraries",
+      "title": "Bibliothèques personnelles",
+      "text": [
+        "Sous **Paramètres > Bibliothèques**, votre **bibliothèque TronicCAD personnelle** apparaît en haut avec son dossier, par défaut Documents\\TronicCAD\\Bibliotheken\\Eigene. **Changer de dossier …** la déplace ailleurs, par exemple sur un lecteur réseau. Les composants de l’ancien dossier y restent, et ce dossier reste inscrit comme source pour qu’ils soient toujours trouvés.",
+        "Une bibliothèque TronicCAD est un dossier avec un fichier par composant, facile à partager avec Git, un NAS ou un dossier cloud. **tronic-library.json** indique le nom et la licence de la bibliothèque. **symbols** contient un symbole par fichier (.tronicsym), **footprints** une empreinte par fichier (.tronicfp) qui renvoie à son modèle 3D, et **3dmodels** le fichier d’origine du modèle, copié lors de l’enregistrement. **datasheets** accueille vos propres fiches techniques. TronicCAD ne lit pas encore ce dossier (prévu).",
+        "**Ajouter un dossier …** reconnaît ce que contient le dossier. Une bibliothèque TronicCAD est inscrite et les sous-dossiers manquants sont ajoutés. Les bibliothèques KiCad sont seulement lues. Si le dossier est vide ou contient d’autres fichiers, TronicCAD demande s’il faut y configurer une bibliothèque et indique ce qui sera créé. Les fichiers existants restent inchangés. **Créer une bibliothèque …** fait la même chose en une étape.",
+        "Un nom de composant n’existe qu’une fois dans l’ensemble de vos bibliothèques. Pendant l’enregistrement d’un composant, un fichier de verrouillage temporaire bloque la bibliothèque, afin que deux personnes n’écrivent pas le même fichier en même temps.",
+        "Les versions précédentes conservaient la bibliothèque personnelle dans un seul fichier du dossier de données. Au premier démarrage, ses composants sont repris une fois dans le dossier. Les modèles 3D intégrés sont écrits en STL, car leur fichier d’origine n’avait pas été conservé. L’ancien fichier reste comme sauvegarde.",
+        "En haut de la liste des composants se trouve la **bibliothèque TronicCAD**, fournie avec le programme et en lecture seule. En dessous figurent vos **bibliothèques personnelles** avec les composants créés dans les éditeurs de symboles et d’empreintes. Le dossier de votre bibliothèque personnelle reste à sa place.",
+        "Sous **Paramètres > Partage**, vous soumettez vos propres composants pour tous. Activez le partage, choisissez un composant et voyez dans l’aperçu exactement ce qui est envoyé : symbole, empreinte, un modèle 3D seulement si vous l’avez créé, une fiche technique seulement comme lien. Indiquez votre nom ou partagez anonymement, acceptez la licence CC BY-SA 4.0 et envoyez. Après vérification, les composants acceptés rejoignent la bibliothèque TronicCAD avec une mise à jour. Les composants issus de KiCad, d’EasyEDA ou de la bibliothèque fournie ne peuvent pas être partagés."
+      ]
+    },
+    {
+      "id": "kicad",
+      "title": "Bibliothèques KiCad",
+      "text": [
+        "Sous **Paramètres > Bibliothèques**, vous ajoutez des dossiers de bibliothèques KiCad. Une version installée de KiCad est détectée et ajoutée en un clic. TronicCAD lit les fichiers sans les modifier et garde un index de recherche dans le dossier de données. La recherche de composants du schéma trouve alors aussi ces composants.",
+        "Un composant utilisé est copié dans le projet sous forme convertie, avec son empreinte. Si KiCad n'indique pas d'empreinte fixe, seulement des empreintes adaptées, TronicCAD en choisit une avec une pastille par broche, sous sa forme de base, 0805 pour les composants CMS. Vous pouvez la changer dans les propriétés, dans le groupe **Adaptées selon la bibliothèque**. Ses propriétés indiquent l'**origine**, la **licence** et les **différences avec l'original**, par exemple des unités placées côte à côte ou des pastilles à coins arrondis en rectangles. Les symboles d'alimentation comme GND deviennent des ports d'alimentation. Les modèles 3D de KiCad sont remplacés par un corps simple. Les licences de toutes les sources figurent sous **Aide > Licences et composants open source**.",
+        "Une empreinte KiCad apporte son **modèle 3D** si la bibliothèque en a un : TronicCAD lit le fichier STEP dans le dossier `3dmodels` à côté des empreintes et le place avec décalage et rotation comme KiCad. Les couleurs manquent, et un modèle qui demande plus de 10 secondes est laissé de côté. Pour les composants déjà sur la carte, **Charger les modèles 3D depuis KiCad** dans la vue 3D sous « Composants » charge les modèles ensuite. Les modèles importés par vous-même restent inchangés.",
+        "**Fichier > Importer un projet KiCad …** fait d'un schéma KiCad (.kicad_sch) et de ses sous-feuilles un nouveau projet TronicCAD dans le dossier des projets. Un rapport indique ce qui a été adapté ou omis : les composants à plusieurs unités sont placés à droite de la feuille et reliés par des étiquettes, les broches d'alimentation invisibles par des étiquettes globales. Les bus sont reliés comme dans KiCad, y compris les bus de groupe et les bus qui changent de nom d'une feuille à l'autre ; lorsque TronicCAD a besoin d'étiquettes supplémentaires, elles se trouvent également à droite de la feuille. Les composants marqués « pas sur la carte » dans KiCad sont repris sans empreinte.",
+        "Si la carte (.kicad_pcb) se trouve à côté du schéma, elle est reprise : les composants à leur place et sur leur face, avec les empreintes du fichier de la carte, ainsi que les pistes, vias, zones de cuivre, le contour et les règles de conception du fichier de projet. Les réseaux portent les noms du schéma. Les pistes courbes sont découpées en segments droits ; les découpes du contour, les gouttes, les zones d'interdiction, les textes et les couches au-delà de la huitième sont omis. Le rapport nomme aussi les composants présents uniquement sur la carte : **Mettre à jour depuis le schéma** les supprimerait."
+      ]
+    },
+    {
+      "id": "easyeda",
+      "title": "Projets EasyEDA",
+      "text": [
+        "Sous **Fichier > Importer un projet EasyEDA …**, vous choisissez le schéma, le circuit imprimé ou les deux ensemble (en maintenant la touche Ctrl), tels qu’exportés d’EasyEDA Standard en JSON (Document > Exporter > EasyEDA). Ils deviennent un nouveau projet dans le dossier des projets ; les fichiers EasyEDA sont seulement lus.",
+        "Du schéma viennent toutes les feuilles avec les composants et leurs symboles tirés du fichier, à leur place et dans leur orientation, ainsi que les fils, les jonctions, les marqueurs de non-connexion et les étiquettes de réseau. Les étiquettes et les symboles de réseau comme GND ou VCC relient toutes les feuilles, comme dans EasyEDA. Du circuit imprimé viennent les composants avec leurs empreintes, les pistes, les vias, les zones de cuivre, les trous de fixation, le contour et les réseaux des pastilles.",
+        "Avec les deux fichiers, le schéma et le circuit imprimé sont reliés : les composants reçoivent les empreintes du circuit, le circuit reçoit les noms de réseaux du schéma. Avec le circuit seul, il n’y a pas de schéma ; « Mettre à jour depuis le schéma » supprimerait alors tous les composants, l’éditeur de circuit imprimé le signale. Ce que TronicCAD représente autrement ou omet est énuméré dans le rapport après l’import. Les fichiers d’EasyEDA Pro ne sont pas encore lus."
+      ]
+    },
+    {
+      "id": "archive",
+      "title": "Archive de projet",
+      "text": [
+        "**Fichier > Archiver le projet …** écrit un fichier ZIP avec le projet tel qu’il est actuellement dans l’éditeur et avec tous les fichiers locaux vers lesquels il pointe : fiches techniques et fichiers de modèles 3D. Une liste dans l’archive nomme chaque fichier avec sa somme de contrôle. Les fichiers introuvables sont énumérés ensuite dans le rapport. Le fichier de projet lui-même n’est pas enregistré.",
+        "**Fichier > Restaurer une archive …** vérifie chaque fichier de l’archive et la décompresse dans un dossier à part dans le dossier des projets. Un dossier existant n’est jamais écrasé, et une archive endommagée est refusée sans rien laisser derrière elle. Les liens pointent ensuite vers les fichiers décompressés."
       ]
     },
     {
       "id": "fab",
       "title": "Données de fabrication",
       "text": [
-        "La sortie crée des fichiers Gerber, de perçage et d’autres fichiers de fabrication dans un dossier. Faites-les vérifier par votre fabricant avant de commander. Un contrôle réussi ne prouve pas que le circuit fonctionne."
+        "La sortie crée des fichiers Gerber, de perçage et d’autres fichiers de fabrication, regroupés dans une archive ZIP, sous macOS et Linux aussi en tar.gz, ou séparément dans un dossier. La sortie se trouve aussi sous **Outils > Exporter les fichiers de fabrication …**. Faites-les vérifier par votre fabricant avant de commander. Un contrôle réussi ne prouve pas que le circuit fonctionne.",
+        "Avant chaque export, la **liste de contrôle « prêt à commander »** s’exécute. Elle regroupe neuf points : règles électriques, concordance du schéma et de la carte, empreintes, contour, connexions ouvertes, règles de conception, perçages, sérigraphie sur les pastilles et valeurs manquantes. Chaque ligne est verte, jaune ou rouge. Un clic sur une occurrence l’affiche dans le schéma ou sur la carte. Si tout est vert, l’export démarre directement. Sinon, vous pouvez annuler ou exporter quand même ; le fichier « …-readiness.json » du dossier liste alors les points ouverts. Ouvrez la liste à tout moment via **Outils > Liste de contrôle « prêt à commander » …**. Elle ne modifie pas le projet.",
+        "La **vue Gerber** montre les fichiers de fabrication avant qu’ils ne quittent votre ordinateur : **Outils > Vue Gerber …**, ou avec le bouton « Vue Gerber … » lors de l’export et dans la liste de contrôle. TronicCAD crée les fichiers comme l’export et les relit avec son propre lecteur ; vous voyez donc le contenu des fichiers, pas la carte. Les couches s’affichent ou se masquent une à une, la vue passe du dessus au dessous (en miroir), et « Mesurer » indique la distance entre deux points. En dessous figure la comparaison avec la carte : s’il manque dans les fichiers une pastille, un via, un perçage ou un coin du contour, un clic mène à l’endroit. Un fichier illisible est indiqué avec la raison et la ligne.",
+        "Sous **Règles**, un **profil de fabricant** règle les règles de conception, le nombre de couches et l’épaisseur sur les limites publiées d’un fabricant. Sont fournis JLCPCB (2 et 4 couches), PCBWay (standard) et AISLER (2 et 4 couches, 35 µm, ENIG). Avant l’application, un aperçu montre chaque règle modifiée avec l’ancienne et la nouvelle valeur et les mots de la source ; l’étape peut être annulée. Les valeurs n’ont pas encore été vérifiées par une personne par rapport aux sources, et les indications du fabricant font toujours foi. Vous enregistrez des profils personnels à partir des règles actuelles, et les transmettez ou les importez comme fichier. La liste de contrôle et le dossier de fabrication nomment le profil.",
+        "**Outils › Nomenclature et prix …** affiche la nomenclature issue du schéma. Saisissez le fabricant et la référence par ligne ; ils valent pour tous les composants de la ligne. Avec votre propre accès, TronicCAD interroge **Mouser**, **Digi-Key**, **TME** ou une **source personnelle** sur le prix, le stock et le délai, pour le nombre de cartes choisi. Avant la première requête, TronicCAD montre ce qui est envoyé : uniquement des références et des quantités. Le consentement vaut par fournisseur et peut être retiré ; ses réponses stockées sont alors supprimées. Les clés sont dans le trousseau du système d’exploitation. La requête n’a pas encore été vérifiée auprès des vrais distributeurs."
       ]
     },
     {
       "id": "view3d",
       "title": "Vue 3D",
       "text": [
-        "La vue 3D montre la carte avec ses composants et vérifie les collisions. Vous importez vos propres modèles au format STL, OBJ ou WRL. STEP n’est pas encore pris en charge. Les corps de composants intégrés sont des formes typiques, pas des plans de fabricants."
-      ]
+        "La vue 3D montre la carte avec ses composants et vérifie les collisions. Vous importez vos propres modèles au format STEP, STL, OBJ ou WRL. Les modèles STEP arrivent sans couleurs. Si un modèle dépasse largement son empreinte, TronicCAD avertit, car l’échelle ou l’origine est alors souvent fausse. Un fichier qui demande plus de 30 secondes est refusé. Les corps de composants intégrés sont des formes typiques, pas des plans de fabricants.",
+        "**Exporter en STEP** (à gauche de la vue 3D ou Outils › Exporter en STEP) écrit la carte pour la conception d’un boîtier : la plaque avec tous les perçages et chaque composant comme boîte ou cylindre, avec nom et couleur, en millimètres. Les composants avec un modèle importé y figurent comme boîte englobante de leur modèle. Le fichier a été vérifié avec FreeCAD 1.1 et SolidCraft. Des perçages qui se touchent ou touchent le bord empêchent l’export ; le DRC les montre.",
+        "Les résistances traversantes existent en **couche de carbone** (beige, 4 anneaux, 0,5 W) et en **couche métallique** (bleue, 5 anneaux, taille 0207). La vue 3D peint les anneaux d’après la valeur du schéma, par exemple « 4k7 », « 2,2M » ou « 10k 1% ». Sans tolérance, 4 anneaux valent 5 % et 5 anneaux 1 %. Sélectionnez la résistance dans la liste « Composants » : son code couleur s’affiche aussi en texte. Une valeur que les anneaux ne peuvent pas montrer (par exemple 4k75 avec 4 anneaux) laisse le corps sans anneaux."
+      ],
+      "image": "La vue 3D. Les résistances traversantes portent les anneaux de couleur de leur valeur."
     },
     {
       "id": "simulation",
       "title": "Simulation",
       "text": [
         "La simulation calcule le continu, l’alternatif et l’évolution temporelle du schéma. Les composants sans modèle, comme les circuits intégrés, sont signalés et absents du résultat. **Le pas de temps est fixe : s’il est trop grand, le résultat est lisse mais faux.** Vérifiez les valeurs importantes de manière indépendante."
-      ]
+      ],
+      "image": "La simulation de l’exemple : choisir une analyse, la lancer, regarder le résultat."
     },
     {
       "id": "ai",
       "title": "Assistant IA",
       "text": [
         "L’assistant utilise un modèle sur votre ordinateur ou un fournisseur cloud de votre choix. Avant que quoi que ce soit ne quitte votre ordinateur, vous voyez ce qui est envoyé et vous donnez votre accord.",
-        "Les propositions ne sont reprises qu’après votre vérification. **L’IA peut inventer des valeurs et des brochages.** Vérifiez tout. Les contrôles de règles du module fonctionnent aussi sans modèle."
-      ]
+        "Les propositions ne sont reprises qu’après votre vérification. **L’IA peut inventer des valeurs et des brochages.** Vérifiez tout. Les contrôles de règles du module fonctionnent aussi sans modèle.",
+        "Vous choisissez le fournisseur sous **Paramètres > Fournisseur d’IA**. Il vaut pour l’assistant, pour les composants issus d’une fiche technique et pour la traduction des messages."
+      ],
+      "image": "L’assistant IA. Sans fournisseur, l’analyse par règles fonctionne seule sur cet ordinateur."
     },
     {
       "id": "cloud",
       "title": "Synchronisation et sauvegarde",
       "text": [
         "Vous pouvez connecter un dossier, WebDAV, un stockage compatible S3 ou un serveur TronicCAD. Chaque état enregistré devient une version. Si deux appareils ont modifié en même temps, c’est vous qui décidez : rien n’est jamais écrasé en silence.",
-        "Les données sont stockées non chiffrées chez le fournisseur. Les anciennes versions ne sont jamais supprimées, l’espace nécessaire augmente donc."
+        "Les données sont stockées non chiffrées chez le fournisseur. Les anciennes versions ne sont jamais supprimées, l’espace nécessaire augmente donc.",
+        "Les cibles de stockage se créent sous **Paramètres > Stockage cloud**, un serveur TronicCAD sous **Paramètres > Équipe**. Dans le module Cloud, vous liez le projet ouvert à une cible."
       ]
     },
     {
@@ -401,7 +1126,8 @@
       "title": "Travail d’équipe",
       "text": [
         "Les équipes ont cinq rôles : administrateur, chef de projet, développeur, collaborateur et lecteur. Les membres rejoignent l’équipe grâce à des codes d’invitation que vous transmettez vous-même.",
-        "Les domaines peuvent être verrouillés. Les modifications dans différents domaines sont fusionnées, et les écarts entre schéma et carte sont signalés, pas empêchés. Le guide d’auto-hébergement décrit l’exploitation de votre propre serveur."
+        "Les domaines peuvent être verrouillés. Les modifications dans différents domaines sont fusionnées, et les écarts entre schéma et carte sont signalés, pas empêchés. Le guide d’auto-hébergement décrit l’exploitation de votre propre serveur.",
+        "La connexion au serveur se fait sous **Paramètres > Équipe**."
       ]
     },
     {
@@ -409,7 +1135,8 @@
       "title": "Mises à jour",
       "text": [
         "Le programme recherche les mises à jour chaque jour, ce que vous pouvez désactiver sous « Mises à jour ». L’installation n’a lieu qu’après votre clic, et seulement pour ce qui est correctement signé. Avant les mises à jour importantes, les paramètres et les fichiers de projet connus sont sauvegardés.",
-        "Si une nouvelle version ne démarre pas, l’ancienne se rétablit d’elle-même. Vous pouvez revenir à la version précédente sur demande. L’installation directe ne fonctionne actuellement que sous Windows."
+        "Si une nouvelle version ne démarre pas, l’ancienne se rétablit d’elle-même. Vous pouvez revenir à la version précédente sur demande. L’installation directe ne fonctionne actuellement que sous Windows.",
+        "Si votre version n’a pas de serveur de mises à jour intégré, **Nouvelles versions sur GitHub …** sous **Aide → Rechercher des mises à jour …** mène à la page des versions de TronicCAD sur GitHub. Installez le nouveau programme d’installation par-dessus l’ancienne version ; réglages et projets sont conservés."
       ]
     },
     {
@@ -417,7 +1144,8 @@
       "title": "Extensions",
       "text": [
         "Vos propres outils étendent TronicCAD grâce à un dossier par extension, dans n’importe quel langage de programmation. Ils reçoivent le projet ouvert et renvoient des messages et des fichiers. Ils ne peuvent pas modifier le projet.",
-        "**Une extension est du code qui s’exécute avec vos droits.** Ne faites confiance qu’aux extensions dont vous connaissez l’origine. Si l’un de ses fichiers change, vous devez donner à nouveau votre accord."
+        "**Une extension est du code qui s’exécute avec vos droits.** Ne faites confiance qu’aux extensions dont vous connaissez l’origine. Si l’un de ses fichiers change, vous devez donner à nouveau votre accord.",
+        "Les extensions s’ouvrent via **Outils > Extensions**."
       ]
     },
     {

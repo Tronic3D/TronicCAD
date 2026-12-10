@@ -19,21 +19,17 @@ function Icon({ children }: { children: ReactNode }) {
 }
 
 export const icons = {
+  // The mark of troniccad.de, same as icons/source.svg.
   logo: (
-    <svg className="logo" viewBox="0 0 1024 1024" aria-hidden="true">
-      <rect x="64" y="64" width="896" height="896" rx="190" fill="#10242b" />
-      <path d="M250 300H774" stroke="#35c6a8" strokeWidth="84" strokeLinecap="round" />
-      <path
-        d="M512 300V600L700 788"
-        stroke="#35c6a8"
-        strokeWidth="84"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-      <circle cx="250" cy="300" r="72" fill="#10242b" stroke="#f0a35e" strokeWidth="44" />
-      <circle cx="774" cy="300" r="72" fill="#10242b" stroke="#f0a35e" strokeWidth="44" />
-      <circle cx="700" cy="788" r="72" fill="#10242b" stroke="#f0a35e" strokeWidth="44" />
+    <svg className="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <rect x="2" y="2" width="60" height="60" rx="14" fill="#1a6fe8" />
+      <g fill="none" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 20H50" />
+        <path d="M32 20V36L40 44V50" />
+      </g>
+      <circle cx="14" cy="20" r="5" fill="#f7c21a" />
+      <circle cx="50" cy="20" r="5" fill="#f7c21a" />
+      <circle cx="40" cy="50" r="5" fill="#f7c21a" />
     </svg>
   ),
   newFile: (
@@ -65,6 +61,11 @@ export const icons = {
       <path d="m6 6 12 12M18 6 6 18" />
     </Icon>
   ),
+  home: (
+    <Icon>
+      <path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" />
+    </Icon>
+  ),
   project: (
     <Icon>
       <path d="M4 5h16v14H4zM4 9h16M9 9v10" />
@@ -73,6 +74,14 @@ export const icons = {
   schematic: (
     <Icon>
       <path d="M2 12h5l1.5-3 3 6 3-6L16 12h6" />
+    </Icon>
+  ),
+  assign: (
+    <Icon>
+      <rect x="2.5" y="7" width="6" height="10" />
+      <path d="M10.5 12h4M12.5 10l2 2-2 2" />
+      <rect x="16.5" y="6" width="5" height="4" />
+      <rect x="16.5" y="14" width="5" height="4" />
     </Icon>
   ),
   pcb: (
@@ -183,6 +192,75 @@ export const icons = {
       <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
     </Icon>
   ),
+  polygon: (
+    <Icon>
+      <path d="M5 6l9-2 6 7-5 9-10-3z" />
+    </Icon>
+  ),
+  rectangle: (
+    <Icon>
+      <rect x="4" y="6" width="16" height="12" />
+    </Icon>
+  ),
+  line: (
+    <Icon>
+      <path d="M5 19L19 5" />
+      <circle cx="5" cy="19" r="1.3" />
+      <circle cx="19" cy="5" r="1.3" />
+    </Icon>
+  ),
+  circle: (
+    <Icon>
+      <circle cx="12" cy="12" r="8" />
+    </Icon>
+  ),
+  arc: (
+    <Icon>
+      <path d="M4 17a8 8 0 0 1 16 0" />
+      <circle cx="12" cy="17" r="1" />
+    </Icon>
+  ),
+  text: (
+    <Icon>
+      <path d="M5 5h14M12 5v14M9 19h6" />
+    </Icon>
+  ),
+  pin: (
+    <Icon>
+      <path d="M2 12h11" />
+      <circle cx="2.5" cy="12" r="1.3" />
+      <rect x="13" y="6" width="8" height="12" />
+    </Icon>
+  ),
+  origin: (
+    <Icon>
+      <circle cx="12" cy="12" r="5" />
+      <path d="M12 3v18M3 12h18" />
+    </Icon>
+  ),
+  pad: (
+    <Icon>
+      <rect x="5" y="7" width="14" height="10" rx="2" />
+      <circle cx="12" cy="12" r="2.2" />
+    </Icon>
+  ),
+  table: (
+    <Icon>
+      <rect x="3" y="5" width="18" height="14" />
+      <path d="M3 10h18M3 14.5h18M9 5v14" />
+    </Icon>
+  ),
+  ruler: (
+    <Icon>
+      <path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2" />
+    </Icon>
+  ),
+  settings: (
+    <Icon>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
+    </Icon>
+  ),
   plus: (
     <Icon>
       <path d="M12 5v14M5 12h14" />
@@ -196,6 +274,13 @@ export const icons = {
   extensions: (
     <Icon>
       <path d="M10 4h4v3h3a1 1 0 0 1 1 1v3h3v4h-3v3a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-3H3v-4h3V8a1 1 0 0 1 1-1h3z" />
+    </Icon>
+  ),
+  donate: (
+    <Icon>
+      <path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" />
+      <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+      <path d="M8 3.5c-.6.8.6 1.7 0 2.5M12 3.5c-.6.8.6 1.7 0 2.5" />
     </Icon>
   ),
   help: (
@@ -215,9 +300,12 @@ export const icons = {
       <path d="M11 12l8-8M16 7l3 3M13.5 9.5l2 2" />
     </Icon>
   ),
+  // Two people, one behind the other.
   team: (
     <Icon>
-      <path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5z" />
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+      <path d="M15.5 5.3a3 3 0 0 1 0 5.4M17 14.2a5.5 5.5 0 0 1 3.5 4.8" />
     </Icon>
   ),
 };

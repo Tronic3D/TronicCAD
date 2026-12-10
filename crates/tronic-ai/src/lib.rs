@@ -9,8 +9,12 @@
 pub mod analysis;
 pub mod consent;
 pub mod context;
+pub mod datasheet;
+pub mod dimensions;
+pub mod pinout;
 pub mod proposal;
 pub mod provider;
+pub mod translate;
 
 pub use analysis::{analyze, Finding};
 pub use consent::{Consent, ConsentStore};

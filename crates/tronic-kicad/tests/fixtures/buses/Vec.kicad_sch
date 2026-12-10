@@ -1,0 +1,30 @@
+(kicad_sch
+	(version 20250114)
+	(generator "tronic_test")
+	(uuid "0b0b0b0b-0000-4000-8000-000000000d01")
+	(paper "A4")
+	(lib_symbols
+		(symbol "Test:R"
+			(property "Reference" "R" (at 0 0 0))
+			(property "Value" "R" (at 0 0 0))
+			(symbol "R_0_1" (rectangle (start -1.016 -2.54) (end 1.016 2.54)))
+			(symbol "R_1_1"
+				(pin passive line (at 0 3.81 270) (length 1.27) (name "~") (number "1"))
+				(pin passive line (at 0 -3.81 90) (length 1.27) (name "~") (number "2"))
+			)
+		)
+	)
+	(hierarchical_label "D[0..1]" (shape bidirectional) (at 25.4 25.4 180) (uuid "0b0b0b0b-0000-4000-8000-000000000d02"))
+	(bus (pts (xy 25.4 25.4) (xy 35.56 25.4)) (uuid "0b0b0b0b-0000-4000-8000-000000000d03"))
+	(symbol (lib_id "Test:R") (at 50.8 30.48 0) (unit 1) (uuid "0b0b0b0b-0000-4000-8000-000000000d04")
+		(property "Reference" "R30" (at 0 0 0)) (property "Value" "1k" (at 0 0 0))
+		(instances
+			(project "Buses"
+				(path "/0b0b0b0b-0000-4000-8000-000000000001/0b0b0b0b-0000-4000-8000-000000000601" (reference "R30") (unit 1))
+				(path "/0b0b0b0b-0000-4000-8000-000000000001/0b0b0b0b-0000-4000-8000-000000000611" (reference "R31") (unit 1))
+			)
+		)
+	)
+	(label "D0" (at 50.8 26.67 0) (uuid "0b0b0b0b-0000-4000-8000-000000000d05"))
+	(label "D1" (at 50.8 34.29 0) (uuid "0b0b0b0b-0000-4000-8000-000000000d06"))
+)

@@ -24,7 +24,12 @@ function ToolButton(props: {
   );
 }
 
+// The program name in the colours of troniccad.de; the same in every language.
+const BRAND_FIRST = "Tronic";
+const BRAND_SECOND = "CAD";
+
 export function Toolbar(props: {
+  menu: ReactNode;
   hasProject: boolean;
   canSave: boolean;
   onNew: () => void;
@@ -34,14 +39,19 @@ export function Toolbar(props: {
   onClose: () => void;
   language: string;
   onLanguage: (language: string) => void;
+  onDonate: () => void;
 }) {
   const { t } = useTranslation();
   return (
     <header className="toolbar">
       <div className="brand">
         {icons.logo}
-        <span className="brand-name">TronicCAD</span>
+        <span className="brand-name">
+          {BRAND_FIRST}
+          <span className="brand-cad">{BRAND_SECOND}</span>
+        </span>
       </div>
+      {props.menu}
       <div className="tool-group">
         <ToolButton icon={icons.newFile} label={t("toolbar.new")} shortcut="Ctrl+N" onClick={props.onNew} />
         <ToolButton icon={icons.open} label={t("toolbar.open")} shortcut="Ctrl+O" onClick={props.onOpen} />
@@ -68,6 +78,10 @@ export function Toolbar(props: {
           onClick={props.onClose}
         />
       </div>
+      <button type="button" className="donate-button" aria-label={t("donate.label")} title={t("donate.hint")} onClick={props.onDonate}>
+        {icons.donate}
+        <span>{t("donate.label")}</span>
+      </button>
       <label className="language-picker">
         <span>{t("toolbar.language")}</span>
         <select value={props.language} onChange={(event) => props.onLanguage(event.target.value)}>

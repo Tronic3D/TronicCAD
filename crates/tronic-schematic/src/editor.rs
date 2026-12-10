@@ -35,10 +35,27 @@ pub enum EditError {
     DuplicateSheetName,
     #[error("nothing to undo or redo")]
     NothingToRestore,
+    #[error("a datasheet is a web address (http or https) or a complete file path")]
+    InvalidLink,
+    #[error("a text of a part must stay within 100 mm of it")]
+    TextTooFar,
+    #[error("the drawing frame is not valid: {0}")]
+    Frame(crate::frame::FrameError),
+}
+
+/// How far the reference or value may be moved from its part.
+pub const MAX_TEXT_OFFSET: i64 = 100_000_000;
+
+/// The texts of a part that can be moved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextField {
+    Reference,
+    Value,
 }
 
 /// Elements on the clipboard. Ids and references are reassigned on paste.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Clip {
     #[serde(default)]
     pub components: Vec<Component>,
@@ -65,6 +82,10 @@ pub enum EditCommand {
         rotation: Rotation,
         #[serde(default)]
         mirror: bool,
+        /// Places the part in this package instead of the symbol's default,
+        /// in the same undo step.
+        #[serde(default)]
+        footprint: Option<String>,
     },
     AddWires {
         sheet: ElementId,
@@ -100,6 +121,15 @@ pub enum EditCommand {
         sheet: ElementId,
         name: String,
     },
+    /// Sets or removes the drawing frame of all sheets.
+    SetFrame {
+        frame: Option<crate::frame::DrawingFrame>,
+    },
+    /// Gives one sheet a paper format of its own, or takes it back.
+    SetSheetFormat {
+        sheet: ElementId,
+        format: Option<crate::frame::PaperFormat>,
+    },
     DeleteSheet {
         sheet: ElementId,
     },
@@ -131,10 +161,37 @@ pub enum EditCommand {
         id: ElementId,
         footprint: Option<String>,
     },
+    /// The footprints of many parts at once, as the footprint assignment
+    /// applies them: one step to undo. None goes back to the symbol's own.
+    AssignFootprints {
+        assignments: Vec<FootprintAssignment>,
+    },
+    /// Links a datasheet to a part, or removes the link with None.
+    SetDatasheet {
+        sheet: ElementId,
+        id: ElementId,
+        datasheet: Option<String>,
+    },
+    /// Sets manufacturer and part number of one part; empty text removes them.
+    SetPartNumber {
+        sheet: ElementId,
+        id: ElementId,
+        manufacturer: Option<String>,
+        part_number: Option<String>,
+    },
     SetLabel {
         sheet: ElementId,
         id: ElementId,
         name: String,
+    },
+    /// Moves the reference or the value of a part, so that it covers nothing.
+    /// `offset` is where the text starts, from the part's origin; None puts it
+    /// back beside the symbol.
+    MoveText {
+        sheet: ElementId,
+        id: ElementId,
+        field: TextField,
+        offset: Option<Point>,
     },
     Paste {
         sheet: ElementId,
@@ -143,6 +200,17 @@ pub enum EditCommand {
     },
     Annotate,
 }
+
+/// One part's footprint in `EditCommand::AssignFootprints`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FootprintAssignment {
+    pub sheet: ElementId,
+    pub id: ElementId,
+    pub footprint: Option<String>,
+}
+
+/// Longest footprint id a part can be given.
+const MAX_FOOTPRINT_ID: usize = 300;
 
 /// What a command produced, for selecting new elements.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -243,6 +311,29 @@ fn check_text(text: &str) -> Result<String, EditError> {
     Ok(text.to_owned())
 }
 
+const MAX_LINK_CHARS: usize = 2000;
+
+/// A datasheet link: a web address, or a complete path on Windows, macOS or
+/// Linux. Anything else, such as `file:` or `javascript:`, is refused,
+/// because the link is opened by the system.
+pub fn check_link(link: &str) -> Result<String, EditError> {
+    let link = link.trim();
+    let lower = link.to_ascii_lowercase();
+    let web = (lower.starts_with("https://") || lower.starts_with("http://"))
+        && link.len() > "http://".len() + 1;
+    let bytes = link.as_bytes();
+    let drive = bytes.len() > 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'\\' || bytes[2] == b'/');
+    let path = drive || link.starts_with('/') || link.starts_with("\\\\");
+    if link.chars().count() > MAX_LINK_CHARS || link.chars().any(char::is_control) || !(web || path)
+    {
+        return Err(EditError::InvalidLink);
+    }
+    Ok(link.to_owned())
+}
+
 /// Sheet names appear in net names, which must stay unique.
 fn check_sheet_name(
     doc: &Schematic,
@@ -314,7 +405,9 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
             at,
             rotation,
             mirror,
+            footprint,
         } => {
+            let footprint = footprint.as_deref().map(check_text).transpose()?;
             let definition = doc
                 .symbols
                 .get(&symbol)
@@ -323,6 +416,8 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
             let reference = ReferenceAllocator::new(doc).next(&definition.reference_prefix);
             let id = allocate_id(doc);
             sheet_mut(doc, sheet)?.components.push(Component {
+                reference_at: None,
+                value_at: None,
                 id,
                 symbol,
                 reference,
@@ -330,7 +425,10 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 at,
                 rotation,
                 mirror,
-                footprint: None,
+                footprint,
+                datasheet: None,
+                manufacturer: None,
+                part_number: None,
             });
             applied.created.push(id);
             touched = Some(sheet);
@@ -350,13 +448,14 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
             kind,
         } => {
             let name = check_text(&name)?;
+            let rotation = label_direction(doc, sheet, at)?;
             let id = allocate_id(doc);
             sheet_mut(doc, sheet)?.labels.push(Label {
                 id,
                 at,
                 name,
                 kind,
-                rotation: Rotation::R0,
+                rotation,
             });
             applied.created.push(id);
         }
@@ -399,6 +498,24 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 ports: Vec::new(),
             });
             applied.created.push(block);
+        }
+        EditCommand::SetFrame { frame } => {
+            if let Some(frame) = &frame {
+                frame.check().map_err(EditError::Frame)?;
+                for sheet in &doc.sheets {
+                    if let Some(format) = sheet.format {
+                        crate::frame::check_template(&frame.template, format)
+                            .map_err(EditError::Frame)?;
+                    }
+                }
+            }
+            doc.frame = frame;
+        }
+        EditCommand::SetSheetFormat { sheet, format } => {
+            if let (Some(format), Some(frame)) = (format, &doc.frame) {
+                crate::frame::check_template(&frame.template, format).map_err(EditError::Frame)?;
+            }
+            sheet_mut(doc, sheet)?.format = format;
         }
         EditCommand::RenameSheet { sheet, name } => {
             let name = check_sheet_name(doc, &name, Some(sheet))?;
@@ -451,6 +568,27 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
             component.reference = reference;
             component.value = value.trim().to_owned();
         }
+        EditCommand::MoveText {
+            sheet,
+            id,
+            field,
+            offset,
+        } => {
+            if let Some(offset) = offset {
+                if offset.x.abs() > MAX_TEXT_OFFSET || offset.y.abs() > MAX_TEXT_OFFSET {
+                    return Err(EditError::TextTooFar);
+                }
+            }
+            let component = sheet_mut(doc, sheet)?
+                .components
+                .iter_mut()
+                .find(|component| component.id == id)
+                .ok_or(EditError::UnknownElement)?;
+            match field {
+                TextField::Reference => component.reference_at = offset,
+                TextField::Value => component.value_at = offset,
+            }
+        }
         EditCommand::SetFootprint {
             sheet,
             id,
@@ -462,6 +600,65 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 .find(|component| component.id == id)
                 .ok_or(EditError::UnknownElement)?
                 .footprint = footprint;
+        }
+        EditCommand::AssignFootprints { assignments } => {
+            for assignment in assignments {
+                let footprint = match assignment.footprint {
+                    Some(id) => {
+                        let id = id.trim().to_owned();
+                        if id.is_empty()
+                            || id.chars().count() > MAX_FOOTPRINT_ID
+                            || id.chars().any(char::is_control)
+                        {
+                            return Err(EditError::InvalidText);
+                        }
+                        Some(id)
+                    }
+                    None => None,
+                };
+                sheet_mut(doc, assignment.sheet)?
+                    .components
+                    .iter_mut()
+                    .find(|component| component.id == assignment.id)
+                    .ok_or(EditError::UnknownElement)?
+                    .footprint = footprint;
+            }
+        }
+        EditCommand::SetPartNumber {
+            sheet,
+            id,
+            manufacturer,
+            part_number,
+        } => {
+            let clean = |text: Option<String>| {
+                text.map(|text| text.trim().to_owned())
+                    .filter(|text| !text.is_empty())
+            };
+            let component = sheet_mut(doc, sheet)?
+                .components
+                .iter_mut()
+                .find(|component| component.id == id)
+                .ok_or(EditError::UnknownElement)?;
+            component.manufacturer = clean(manufacturer);
+            component.part_number = clean(part_number);
+        }
+        EditCommand::SetDatasheet {
+            sheet,
+            id,
+            datasheet,
+        } => {
+            let datasheet = datasheet
+                .as_deref()
+                .map(str::trim)
+                .filter(|link| !link.is_empty())
+                .map(check_link)
+                .transpose()?;
+            sheet_mut(doc, sheet)?
+                .components
+                .iter_mut()
+                .find(|component| component.id == id)
+                .ok_or(EditError::UnknownElement)?
+                .datasheet = datasheet;
         }
         EditCommand::SetLabel { sheet, id, name } => {
             let name = check_text(&name)?;
@@ -567,6 +764,62 @@ fn delete_elements(
 }
 
 /// The grid point nearest to the centre of the selected elements.
+/// The direction a new label grows in: away from the part when it sits on a
+/// pin end, along the wire at a wire end, to the right elsewhere.
+fn label_direction(doc: &Schematic, sheet: ElementId, at: Point) -> Result<Rotation, EditError> {
+    let sheet = doc.sheet(sheet).ok_or(EditError::UnknownSheet)?;
+    let along = |v: Point| match (v.x.signum(), v.y.signum()) {
+        (1, 0) => Some(Rotation::R0),
+        (0, 1) => Some(Rotation::R90),
+        (-1, 0) => Some(Rotation::R180),
+        (0, -1) => Some(Rotation::R270),
+        _ => None,
+    };
+    for component in &sheet.components {
+        let Some(symbol) = doc.symbols.get(&component.symbol) else {
+            continue;
+        };
+        for pin in &symbol.pins {
+            if crate::geometry::place(pin.at, component.at, component.rotation, component.mirror)
+                != at
+            {
+                continue;
+            }
+            // The pin direction points into the body; the label points out.
+            let outward = match pin.direction {
+                PinDirection::Left => Point::new(1, 0),
+                PinDirection::Right => Point::new(-1, 0),
+                PinDirection::Up => Point::new(0, 1),
+                PinDirection::Down => Point::new(0, -1),
+            };
+            let outward = crate::geometry::place(
+                outward,
+                Point::default(),
+                component.rotation,
+                component.mirror,
+            );
+            if let Some(rotation) = along(outward) {
+                return Ok(rotation);
+            }
+        }
+    }
+    let mut ends = sheet.wires.iter().filter_map(|wire| {
+        if wire.a == at {
+            Some(Point::new(at.x - wire.b.x, at.y - wire.b.y))
+        } else if wire.b == at {
+            Some(Point::new(at.x - wire.a.x, at.y - wire.a.y))
+        } else {
+            None
+        }
+    });
+    if let (Some(only), None) = (ends.next(), ends.next()) {
+        if let Some(rotation) = along(only) {
+            return Ok(rotation);
+        }
+    }
+    Ok(Rotation::R0)
+}
+
 fn pivot_of(doc: &Schematic, sheet: ElementId, ids: &[ElementId]) -> Result<Point, EditError> {
     let sheet = doc.sheet(sheet).ok_or(EditError::UnknownSheet)?;
     let ids: HashSet<ElementId> = ids.iter().copied().collect();
@@ -649,6 +902,12 @@ fn transform(
                 component.at = transformation.point(component.at);
                 let (rotation, mirror) =
                     transformation.orientation(component.rotation, component.mirror);
+                // Texts moved by hand go back beside the turned or mirrored
+                // symbol; a move takes them along.
+                if (rotation, mirror) != (component.rotation, component.mirror) {
+                    component.reference_at = None;
+                    component.value_at = None;
+                }
                 component.rotation = rotation;
                 component.mirror = mirror;
             }
@@ -815,8 +1074,10 @@ fn sync_ports(doc: &mut Schematic) {
             let mut names: Vec<String> = sheet
                 .labels
                 .iter()
+                // Bus ports carry their member signals; a malformed bus name gets none.
                 .filter(|label| {
-                    label.kind == LabelKind::Hierarchical && parse_bus_name(&label.name).is_none()
+                    label.kind == LabelKind::Hierarchical
+                        && parse_bus_name(&label.name).is_none_or(|parsed| parsed.is_ok())
                 })
                 .map(|label| label.name.clone())
                 .collect();

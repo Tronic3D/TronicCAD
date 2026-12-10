@@ -197,6 +197,14 @@ for (const { text, users } of [...texts.values()].sort((a, b) => b.users.size - 
 }
 // Not a package of either ecosystem, but part of what the Windows installer consists of.
 notices += `\n## NSIS and nsis_tauri_utils (Windows installer)\n\nThe Windows installer is made with NSIS and contains its installer code. nsis_tauri_utils (github.com/tauri-apps/nsis-tauri-utils) is under MIT or Apache-2.0.\n\n\`\`\`\n${readFileSync(join(repo, "assets/third-party/NSIS-COPYING.txt"), "utf8").trim()}\n\`\`\`\n`;
+// Fonts embedded in the PDF files the program writes (crates/tronic-pdf/fonts).
+for (const [name, file] of [
+  ["Noto Sans (Regular, Bold)", "OFL-NotoSans.txt"],
+  ["Noto Sans SC (Regular, Bold)", "OFL-NotoSansSC.txt"],
+]) {
+  const license = readFileSync(join(repo, "crates/tronic-pdf/fonts", file), "utf8").trim();
+  notices += `\n## ${name}: font for PDF files\n\nShipped unchanged in the program and embedded as a subset in the PDF files it writes. SIL Open Font License 1.1.\n\n\`\`\`\n${license}\n\`\`\`\n`;
+}
 writeFileSync(join(repo, "THIRD_PARTY_NOTICES.md"), notices);
 
 console.log(`${packages.length} shipped components, ${counts.size} license expressions`);

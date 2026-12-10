@@ -62,6 +62,7 @@ export function TeamPanel(props: {
   project: ProjectView;
   onProject: (view: ProjectView) => void;
   guarded: (action: () => void | Promise<void>) => void;
+  onOpenSettings: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { project, onProject, guarded } = props;
@@ -237,6 +238,9 @@ export function TeamPanel(props: {
       <div className="panel">
         <h2>{t("team.title")}</h2>
         <p className="muted">{t("team.noCloud")}</p>
+        <button type="button" onClick={props.onOpenSettings}>
+          {t("team.openSettings")}
+        </button>
       </div>
     );
   }

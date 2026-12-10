@@ -19,20 +19,32 @@ const checks = [
   ["Rust-Formatierung", "Qualität", "cargo", ["fmt", "--all", "--check"], repo],
   ["Rust-Lint (clippy, Warnungen sind Fehler)", "Qualität", "cargo", ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], repo],
   ["Rust-Tests", "Tests", "cargo", ["test", "--workspace", "--no-fail-fast"], repo],
+  ["KiCad-Vergleich der zwei größten Beispielprojekte (optimiert)", "Tests", "cargo", ["test", "--profile", "fast-test", "-p", "tronic-kicad", "--test", "fixtures_and_real", "--", "--ignored"], repo],
   ["Rust-Schwachstellen (cargo audit)", "Sicherheit", "cargo", ["audit"], repo],
   ["Rust-Lizenzen und Quellen (cargo deny)", "Lizenz", "cargo", ["deny", "check", "licenses", "sources", "bans"], repo],
   ["TypeScript-Typprüfung", "Qualität", npx, ["tsc", "--noEmit"], ui],
   ["UI-Tests (vitest)", "Tests", npx, ["vitest", "run"], ui],
+  ["Tests der Skripte (Setup-Name, Programmart)", "Tests", "node", ["--test", "scripts/setup.test.mjs"], repo],
   ["npm-Schwachstellen, ausgelieferte Pakete", "Sicherheit", npm, ["audit", "--omit=dev"], ui],
   ["Lizenzliste, SBOM und Positivliste", "Lizenz", "node", ["scripts/licenses.mjs", "--check"], repo],
   ["Keine Schlüssel und Zugangsdaten im Repository", "Sicherheit", "node", ["scripts/secrets_check.mjs"], repo],
+  ["Eine Version für Programm, Installer und Oberfläche", "Release", "node", ["scripts/check_versions.mjs"], repo],
 ];
 if (!skipE2e) {
   checks.push(["Anwendung und Installer bauen", "Tests", npx, ["tauri", "build", "--debug", "--bundles", "nsis"], ui]);
   checks.push(["End-to-End gegen die echte Anwendung", "Tests", "node", ["e2e/smoke.mjs"], ui]);
   checks.push(["End-to-End Schaltplan mit Maus und Tastatur", "Tests", "node", ["e2e/schematic.mjs"], ui]);
   checks.push(["End-to-End Absturz und Wiederherstellung", "Tests", "node", ["e2e/recovery.mjs"], ui]);
+  checks.push(["End-to-End Menü, Einstellungen und Projektordner", "Tests", "node", ["e2e/ui.mjs"], ui]);
   checks.push(["End-to-End Leiterplatte mit Maus und Tastatur", "Tests", "node", ["e2e/pcb.mjs"], ui]);
+  checks.push(["End-to-End Bauformen, Datenblätter und Footprint-Tausch", "Tests", "node", ["e2e/parts.mjs"], ui]);
+  checks.push(["End-to-End Symboleditor, Footprinteditor, Zuweisung und eigene Bibliothek", "Tests", "node", ["e2e/designer.mjs"], ui]);
+  checks.push(["End-to-End Bauteil aus dem Datenblatt (KI)", "Tests", "node", ["e2e/datasheet.mjs"], ui]);
+  checks.push(["End-to-End Zeichnungsrahmen, PDF und Druck", "Tests", "node", ["e2e/frame.mjs"], ui]);
+  checks.push(["End-to-End Bauteile teilen gegen einen Testserver", "Tests", "node", ["e2e/share.mjs"], ui]);
+  checks.push(["End-to-End KiCad-Bibliotheksquellen", "Tests", "node", ["e2e/kicad.mjs"], ui]);
+  checks.push(["End-to-End EasyEDA-Projekt importieren", "Tests", "node", ["e2e/easyeda.mjs"], ui]);
+  checks.push(["End-to-End Projektarchiv", "Tests", "node", ["e2e/archive.mjs"], ui]);
   checks.push(["End-to-End Autorouter", "Tests", "node", ["e2e/router.mjs"], ui]);
   checks.push(["End-to-End Simulation und 3D", "Tests", "node", ["e2e/sim3d.mjs"], ui]);
   checks.push(["End-to-End KI-Assistent", "Tests", "node", ["e2e/ai.mjs"], ui]);
@@ -40,9 +52,16 @@ if (!skipE2e) {
   checks.push(["End-to-End Team mit zwei Konten", "Tests", "node", ["e2e/team.mjs"], ui]);
   checks.push(["End-to-End Updates mit manipulierten Paketen", "Tests", "node", ["e2e/update.mjs"], ui]);
   checks.push(["End-to-End Erweiterungen und Fremdkomponenten", "Tests", "node", ["e2e/extensions.mjs"], ui]);
+  checks.push(["End-to-End Stückliste und Preise gegen einen nachgebildeten Händler", "Tests", "node", ["e2e/prices.mjs"], ui]);
   checks.push(["End-to-End Installer", "Tests", "node", ["e2e/installer.mjs"], ui]);
   checks.push(["Website bauen", "Tests", "node", ["website/build.mjs"], repo]);
   checks.push(["Website im Browser prüfen", "Tests", "node", ["website/check.mjs"], repo]);
+}
+
+// Real EasyEDA exports of the user, kept outside the repository, if there are any.
+const easyedaFolder = process.env.TRONICCAD_EASYEDA_DIR ?? join(repo, "EasyEDA");
+if (existsSync(easyedaFolder)) {
+  checks.push(["EasyEDA-Exporte: Pads und Pins an ihrer Stelle, Schaltplan und Leiterplatte stimmen überein", "Tests", "cargo", ["test", "-p", "tronic-easyeda", "--test", "real_exports", "--", "--ignored"], repo]);
 }
 
 // Independent check of the manufacturing files, if the parser is available.
@@ -53,7 +72,17 @@ if (verifyPython) {
     const directory = join(samples, String(layers));
     checks.push([`Gerber erzeugen, ${layers} Lagen`, "Tests", "cargo", ["run", "-q", "-p", "tronic-fab", "--example", "fab_sample", "--", directory, String(layers)], repo]);
     checks.push([`Gerber mit fremdem Parser prüfen, ${layers} Lagen`, "Tests", verifyPython, ["scripts/verify_gerber.py", directory, String(layers)], repo]);
+    const own = join(samples, `own-reader-${layers}.json`);
+    checks.push([`Eigenen Gerber-Leser lesen lassen, ${layers} Lagen`, "Tests", "cargo", ["run", "-q", "-p", "tronic-gerber", "--example", "summary", "--", directory, own], repo]);
+    checks.push([`Eigenen Gerber-Leser mit fremdem Parser vergleichen, ${layers} Lagen`, "Tests", verifyPython, ["scripts/gerber_crosscheck.py", directory, own], repo]);
   }
+}
+
+// Independent check of the STEP files with Open CASCADE as FreeCAD ships it.
+const freecad = process.env.TRONICCAD_FREECAD;
+if (freecad) {
+  checks.push(["STEP-Dateien bekannter Platinen schreiben", "Tests", "cargo", ["run", "-q", "-p", "tronic-step", "--example", "crosscheck", "--", join(repo, "target", "step-sample")], repo]);
+  checks.push(["STEP-Dateien mit FreeCAD zurücklesen: Körper, Maße, Bohrungen", "Tests", freecad, ["scripts/step_crosscheck.py"], repo]);
 }
 
 // Independent check of the simulator, if ngspice is available. Development only:
@@ -119,7 +148,7 @@ for (const result of results) {
 report += `\n## Fehlgeschlagen\n\n${failed.length ? failed.map((r) => `- ${r.name}`).join("\n") : "Keine."}\n`;
 report += `\n## Sicherheitsprobleme\n\n${inArea("Sicherheit").some((r) => !r.ok) ? "Siehe fehlgeschlagene Sicherheitsprüfungen." : "Keine bekannten Schwachstellen in den geprüften Datenbanken. Das ersetzt keine manuelle Sicherheitsprüfung."}\n`;
 report += `\n## Lizenzprobleme\n\n${inArea("Lizenz").some((r) => !r.ok) ? "Siehe fehlgeschlagene Lizenzprüfungen." : "Keine Verstöße gegen die Positivliste. Die rechtliche Freigabe steht aus, siehe IP_COMPLIANCE.md."}\n`;
-report += `\n## Nicht ausgeführt\n\n${skipE2e ? "- Anwendungs-Build und End-to-End-Test\n" : ""}${verifyPython ? "" : "- Prüfung der Gerber-Dateien mit fremdem Parser: TRONICCAD_VERIFY_PYTHON ist nicht gesetzt\n"}${ngspice ? "" : "- Vergleich der Simulation mit ngspice: TRONICCAD_NGSPICE ist nicht gesetzt\n"}${process.env.TRONICCAD_RCLONE ? "" : "- S3 und WebDAV gegen echte Server: TRONICCAD_RCLONE ist nicht gesetzt\n"}${process.env.TRONICCAD_TEST_DATABASE_URL ? "" : "- Cloud-Dienst gegen PostgreSQL: TRONICCAD_TEST_DATABASE_URL ist nicht gesetzt\n"}- Speichertests: noch nicht eingerichtet, siehe TESTPLAN.md\n- Prüfung der Fertigungsdaten durch einen Fertiger: steht aus\n- Tests auf macOS und Linux: nur über die CI vorgesehen\n`;
+report += `\n## Nicht ausgeführt\n\n${skipE2e ? "- Anwendungs-Build und End-to-End-Test\n" : ""}${verifyPython ? "" : "- Prüfung der Gerber-Dateien mit fremdem Parser: TRONICCAD_VERIFY_PYTHON ist nicht gesetzt\n"}${freecad ? "" : "- Rücklesen der STEP-Dateien mit FreeCAD: TRONICCAD_FREECAD ist nicht gesetzt\n"}${ngspice ? "" : "- Vergleich der Simulation mit ngspice: TRONICCAD_NGSPICE ist nicht gesetzt\n"}${process.env.TRONICCAD_RCLONE ? "" : "- S3 und WebDAV gegen echte Server: TRONICCAD_RCLONE ist nicht gesetzt\n"}${process.env.TRONICCAD_TEST_DATABASE_URL ? "" : "- Cloud-Dienst gegen PostgreSQL: TRONICCAD_TEST_DATABASE_URL ist nicht gesetzt\n"}- Speichertests: noch nicht eingerichtet, siehe TESTPLAN.md\n- Prüfung der Fertigungsdaten durch einen Fertiger: steht aus\n- Tests auf macOS und Linux: nur über die CI vorgesehen\n`;
 report += `\n## Bekannte Fehler, Performanceprobleme und offene Aufgaben\n\n`;
 report += existsSync(knownIssues) ? readFileSync(knownIssues, "utf8") : "Keine Datei reports/KNOWN_ISSUES.md gefunden.\n";
 

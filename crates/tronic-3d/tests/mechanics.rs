@@ -23,8 +23,10 @@ fn tall_part(id: &str, half: i64, height: i64) -> FootprintDef {
             author: "t".to_owned(),
             license: "t".to_owned(),
             reviewed: false,
+            changes: Vec::new(),
         },
         body: vec![BodyPart {
+            shape: None,
             kind: BodyKind::Box,
             center: p(0, 0),
             size: p(2 * half, 2 * half),
@@ -33,6 +35,7 @@ fn tall_part(id: &str, half: i64, height: i64) -> FootprintDef {
             color: [10, 10, 10],
         }],
         model: None,
+        graphics: Vec::new(),
     }
 }
 
@@ -49,6 +52,7 @@ fn board(parts: &[(&str, FootprintDef, Point, bool)]) -> Board {
         let id = board.next_id;
         board.next_id += 1;
         instances.push(FootprintInstance {
+            reference_at: None,
             id,
             reference: (*reference).to_owned(),
             value: String::new(),
@@ -57,6 +61,7 @@ fn board(parts: &[(&str, FootprintDef, Point, bool)]) -> Board {
             rotation: Rotation::R0,
             bottom: *bottom,
             pad_nets: BTreeMap::new(),
+            locked: false,
         });
     }
     board.footprints = Arc::new(instances);
@@ -258,12 +263,13 @@ fn the_board_body_is_closed_and_has_the_right_size() {
 }
 
 #[test]
-fn a_board_without_outline_has_no_body_but_still_parts() {
-    let mut b = board(&[("A", tall_part("a", 2, 5), p(10, 10), false)]);
+fn a_board_without_outline_or_parts_has_no_body() {
+    let mut b = board(&[]);
     b.outline.clear();
     let scene = build_scene(&b);
     assert_eq!(scene.board.triangle_count(), 0);
-    assert_eq!(scene.parts.len(), 1);
+    assert!(!scene.provisional_outline);
+    assert!(scene.parts.is_empty());
 }
 
 #[test]
@@ -278,4 +284,31 @@ fn through_hole_pins_reach_parts_on_the_other_side() {
     assert!(!codes(&free).contains(&"collision"));
     let hit = board(&[("U", dip, at, false), ("C", chip, under_pin, true)]);
     assert_eq!(codes(&hit), ["collision"]);
+}
+
+#[test]
+fn a_board_without_outline_gets_a_provisional_plate_around_its_parts() {
+    let mut board = board(&[
+        ("U1", tall_part("a", 2, 3), p(10, 10), false),
+        ("U2", tall_part("b", 1, 1), p(30, 20), false),
+    ]);
+    board.outline.clear();
+    let scene = build_scene(&board);
+    assert!(scene.provisional_outline);
+    assert!(!scene.board.positions.is_empty(), "the plate is drawn");
+    // Around both courtyards, 3 mm beyond them; Y points up in the scene.
+    let xs: Vec<f32> = scene.outline.iter().map(|c| c[0]).collect();
+    let ys: Vec<f32> = scene.outline.iter().map(|c| c[1]).collect();
+    let min = |v: &[f32]| v.iter().copied().fold(f32::MAX, f32::min);
+    let max = |v: &[f32]| v.iter().copied().fold(f32::MIN, f32::max);
+    assert_eq!((min(&xs), max(&xs)), (5.0, 34.0));
+    assert_eq!((min(&ys), max(&ys)), (-24.0, -5.0));
+
+    let with_outline = build_scene(&self::board(&[(
+        "U1",
+        tall_part("a", 2, 3),
+        p(10, 10),
+        false,
+    )]));
+    assert!(!with_outline.provisional_outline);
 }

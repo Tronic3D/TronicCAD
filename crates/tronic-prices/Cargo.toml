@@ -1,0 +1,23 @@
+[package]
+name = "tronic-prices"
+description = "TronicCAD's price and stock queries for the bill of materials: Mouser, Digi-Key, TME and own sources. Only part numbers and quantities leave the computer, and only after consent."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tronic-schematic.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq = "3"
+url = "2"
+
+[dev-dependencies]
+serde_json.workspace = true
+tronic-library.workspace = true
+
+[lints]
+workspace = true

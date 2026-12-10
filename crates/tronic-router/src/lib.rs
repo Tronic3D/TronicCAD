@@ -17,7 +17,7 @@ use tronic_pcb::geom::polygon_is_invalid;
 use tronic_pcb::{analyze, Airwire, Board, NewTrack, NewVia, Shape, Track, Via};
 
 use grid::RouteGrid;
-use search::{find_path, Connection, SearchLimits};
+use search::{find_path, Connection, Costs, SearchLimits};
 
 /// A connection that was blocked is retried after making room this many times.
 const MAX_ATTEMPTS: u32 = 4;
@@ -40,6 +40,8 @@ pub enum RouteError {
     NoOutline,
     #[error("the board is too large for the routing grid")]
     BoardTooLarge,
+    #[error("a routing run stopped unexpectedly")]
+    Failed,
 }
 
 pub struct RouteOptions<'a> {
@@ -181,8 +183,84 @@ fn rebuild(base: &RouteGrid, routes: &[Route]) -> RouteGrid {
     grid
 }
 
-/// Routes all open connections of a board.
+/// In which order the connections are routed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// Short connections first: they have the fewest ways around each other.
+    ShortFirst,
+    /// Long connections first: they get the straight runs.
+    LongFirst,
+}
+
+/// One way of routing a board. Each gives a valid proposal of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Strategy {
+    /// Stable name, translated by the interface.
+    pub id: &'static str,
+    pub order: Order,
+    pub costs: Costs,
+}
+
+/// The strategies offered side by side, the standard one first.
+pub const STRATEGIES: [Strategy; 5] = [
+    Strategy {
+        id: "standard",
+        order: Order::ShortFirst,
+        costs: Costs {
+            via: 3000,
+            off_direction: 25,
+            vertical_first: false,
+        },
+    },
+    Strategy {
+        id: "few_vias",
+        order: Order::ShortFirst,
+        costs: Costs {
+            via: 12_000,
+            off_direction: 10,
+            vertical_first: false,
+        },
+    },
+    Strategy {
+        id: "short_tracks",
+        order: Order::ShortFirst,
+        costs: Costs {
+            via: 800,
+            off_direction: 25,
+            vertical_first: false,
+        },
+    },
+    Strategy {
+        id: "turned",
+        order: Order::ShortFirst,
+        costs: Costs {
+            via: 3000,
+            off_direction: 25,
+            vertical_first: true,
+        },
+    },
+    Strategy {
+        id: "long_first",
+        order: Order::LongFirst,
+        costs: Costs {
+            via: 3000,
+            off_direction: 25,
+            vertical_first: false,
+        },
+    },
+];
+
+/// Routes all open connections of a board with the standard strategy.
 pub fn route_board(board: &Board, options: &RouteOptions<'_>) -> Result<RouteResult, RouteError> {
+    route_board_with(board, options, &STRATEGIES[0])
+}
+
+/// Routes all open connections of a board with one strategy.
+pub fn route_board_with(
+    board: &Board,
+    options: &RouteOptions<'_>,
+    strategy: &Strategy,
+) -> Result<RouteResult, RouteError> {
     if polygon_is_invalid(&board.outline) {
         return Err(RouteError::NoOutline);
     }
@@ -191,10 +269,13 @@ pub fn route_board(board: &Board, options: &RouteOptions<'_>) -> Result<RouteRes
     let analysis = analyze(board);
 
     let mut wires = analysis.airwires.clone();
-    // Short connections first: they have the fewest ways around each other.
     wires.sort_by_key(|wire| {
-        let length = ((wire.a.x - wire.b.x) as f64).hypot((wire.a.y - wire.b.y) as f64);
-        (length as i64, wire.net.clone(), wire.a, wire.b)
+        let length = ((wire.a.x - wire.b.x) as f64).hypot((wire.a.y - wire.b.y) as f64) as i64;
+        let length = match strategy.order {
+            Order::ShortFirst => length,
+            Order::LongFirst => -length,
+        };
+        (length, wire.net.clone(), wire.a, wire.b)
     });
     let total = wires.len();
 
@@ -220,6 +301,7 @@ pub fn route_board(board: &Board, options: &RouteOptions<'_>) -> Result<RouteRes
     let limits = SearchLimits {
         deadline,
         cancel: options.cancel,
+        costs: strategy.costs,
     };
     let mut finished = 0;
 
@@ -300,4 +382,91 @@ pub fn route_board(board: &Board, options: &RouteOptions<'_>) -> Result<RouteRes
         rip_ups,
         elapsed_ms: started.elapsed().as_millis() as u64,
     })
+}
+
+/// One proposal of the router, with what tells proposals apart.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Proposal {
+    /// The strategy that found it, see [`STRATEGIES`].
+    pub strategy: &'static str,
+    pub result: RouteResult,
+    /// Length of all new tracks in nanometres.
+    pub length: i64,
+}
+
+impl Proposal {
+    fn new(strategy: &'static str, result: RouteResult) -> Self {
+        let length = result
+            .tracks
+            .iter()
+            .map(|t| ((t.a.x - t.b.x) as f64).hypot((t.a.y - t.b.y) as f64))
+            .sum::<f64>()
+            .round() as i64;
+        Self {
+            strategy,
+            result,
+            length,
+        }
+    }
+}
+
+/// Up to five different proposals, found side by side with the
+/// [`STRATEGIES`]: the most complete first, then those with fewer vias and
+/// shorter tracks. Proposals with the same copper are given once.
+pub fn route_proposals(
+    board: &Board,
+    options: &RouteOptions<'_>,
+) -> Result<Vec<Proposal>, RouteError> {
+    if polygon_is_invalid(&board.outline) {
+        return Err(RouteError::NoOutline);
+    }
+    let done: Vec<std::sync::atomic::AtomicUsize> = STRATEGIES
+        .iter()
+        .map(|_| std::sync::atomic::AtomicUsize::new(0))
+        .collect();
+    let total = std::sync::atomic::AtomicUsize::new(0);
+    let report = |index: usize, finished: usize, all: usize| {
+        done[index].store(finished, Ordering::Relaxed);
+        total.store(all, Ordering::Relaxed);
+        let sum: usize = done.iter().map(|d| d.load(Ordering::Relaxed)).sum();
+        (options.progress)(sum, all * STRATEGIES.len());
+    };
+    let results: Vec<Result<RouteResult, RouteError>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = STRATEGIES
+            .iter()
+            .enumerate()
+            .map(|(index, strategy)| {
+                let report = &report;
+                scope.spawn(move || {
+                    let progress = move |finished: usize, all: usize| report(index, finished, all);
+                    route_board_with(
+                        board,
+                        &RouteOptions {
+                            time_limit: options.time_limit,
+                            cancel: options.cancel,
+                            progress: &progress,
+                        },
+                        strategy,
+                    )
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap_or(Err(RouteError::Failed)))
+            .collect()
+    });
+    let mut proposals: Vec<Proposal> = Vec::new();
+    for (strategy, result) in STRATEGIES.iter().zip(results) {
+        let result = result?;
+        let same = proposals
+            .iter()
+            .any(|p| p.result.tracks == result.tracks && p.result.vias == result.vias);
+        if !same {
+            proposals.push(Proposal::new(strategy.id, result));
+        }
+    }
+    // Stable: on equal terms the earlier strategy stays first.
+    proposals.sort_by_key(|p| (p.result.remaining.len(), p.result.vias.len(), p.length));
+    Ok(proposals)
 }

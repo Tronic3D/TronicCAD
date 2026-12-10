@@ -6,7 +6,7 @@ use i_overlay::float::single::SingleFloatOverlay;
 use serde::Serialize;
 use tronic_schematic::{ElementId, Point};
 
-use crate::copper::pad_shape;
+use crate::copper::{copper_drawings, pad_shape};
 use crate::geom::{in_polygons, polygon_is_invalid, Shape};
 use crate::model::*;
 
@@ -52,6 +52,7 @@ fn edge_keepouts(points: &[Point], margin: f64) -> Vec<Vec<[f64; 2]>> {
 pub fn fill_zones(board: &Board) -> Vec<ZoneFill> {
     let pads = board.resolved_pads();
     let clearance = board.rules.min_clearance as f64;
+    let drawings = copper_drawings(board);
     let mut fills = Vec::with_capacity(board.zones.len());
 
     for (index, zone) in board.zones.iter().enumerate() {
@@ -117,6 +118,27 @@ pub fn fill_zones(board: &Board) -> Vec<ZoneFill> {
                 obstacles.push(counter_clockwise(contour(&earlier.outline)));
                 obstacles.extend(edge_keepouts(&earlier.outline, clearance));
             }
+        }
+
+        // Text and graphics in copper have no net: the fill keeps its clearance
+        // from them and leaves the holes of a graphic empty.
+        for drawing in drawings.iter().filter(|d| d.layer == zone.layer) {
+            for stroke in &drawing.strokes {
+                obstacles.push(counter_clockwise(stroke.polygon(clearance)));
+            }
+            for contour in drawing.areas.iter().flatten() {
+                obstacles.push(counter_clockwise(contour.clone()));
+                let points: Vec<Point> = contour
+                    .iter()
+                    .map(|p| Point::new(p[0].round() as i64, p[1].round() as i64))
+                    .collect();
+                obstacles.extend(edge_keepouts(&points, clearance));
+            }
+        }
+
+        // Keepouts hold no copper on any layer, so the fill goes around them.
+        for keepout in board.keepouts() {
+            obstacles.push(counter_clockwise(contour(&keepout)));
         }
 
         let result = subject.overlay(&obstacles, OverlayRule::Difference, FillRule::NonZero);

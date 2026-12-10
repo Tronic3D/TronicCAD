@@ -126,6 +126,18 @@ impl AppData {
         name: &str,
         opened_at: &str,
     ) -> Result<(), AppDataError> {
+        // The same file under another spelling replaces its older entry.
+        let key = file_key(path);
+        let others: Vec<String> = self
+            .connection
+            .prepare("SELECT path FROM recent_projects")?
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<Result<_, _>>()?;
+        for other in others {
+            if other != path && file_key(&other) == key {
+                self.remove_recent(&other)?;
+            }
+        }
         self.connection.execute(
             "INSERT INTO recent_projects (path, name, opened_at, seq)
              VALUES (?1, ?2, ?3, (SELECT COALESCE(MAX(seq), 0) + 1 FROM recent_projects))
@@ -161,6 +173,16 @@ impl AppData {
         self.connection
             .execute("DELETE FROM recent_projects WHERE path = ?1", [path])?;
         Ok(())
+    }
+}
+
+/// What makes two spellings of a path the same file: on Windows, case and the
+/// kind of slash do not matter.
+fn file_key(path: &str) -> String {
+    if cfg!(windows) {
+        path.replace('/', "\\").to_lowercase()
+    } else {
+        path.to_owned()
     }
 }
 
@@ -233,6 +255,24 @@ mod tests {
         assert_eq!(recent[0].name, "A neu");
         assert_eq!(recent[0].opened_at, "t3");
         assert_eq!(recent[1].path, "/b");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_same_file_written_differently_is_listed_once() {
+        let db = AppData::in_memory().unwrap();
+        db.touch_recent(r"C:\Projekte\Lampe.tronic", "Lampe", "t1")
+            .unwrap();
+        db.touch_recent("c:/projekte/lampe.tronic", "Lampe", "t2")
+            .unwrap();
+        db.touch_recent(r"C:\Projekte\Other.tronic", "Other", "t3")
+            .unwrap();
+        let recent = db.recent().unwrap();
+        assert_eq!(recent.len(), 2);
+        assert_eq!(recent[0].path, r"C:\Projekte\Other.tronic");
+        // The latest spelling is the one kept.
+        assert_eq!(recent[1].path, "c:/projekte/lampe.tronic");
+        assert_eq!(recent[1].opened_at, "t2");
     }
 
     #[test]

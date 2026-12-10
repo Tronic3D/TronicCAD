@@ -1,4 +1,4 @@
-//! A small stroke font for silkscreen text, drawn for this project.
+//! A small stroke font for text on silkscreen and copper, drawn for this project.
 //! Glyphs sit on a grid 4 wide and 6 high, with Y pointing down.
 
 use tronic_schematic::Point;

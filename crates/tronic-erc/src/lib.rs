@@ -382,6 +382,17 @@ fn check_shorted_components(doc: &Schematic, connectivity: &Connectivity, report
     }
 }
 
+/// How far beside a pin a wire end still counts as "meant for that pin": a
+/// millimetre grid puts ends up to half a millimetre beside the 50 mil pins.
+const NEAR_PIN: i64 = 1_270_000;
+
+/// Distance of two points in nanometres, rounded.
+fn distance(a: Point, b: Point) -> i64 {
+    let dx = (a.x - b.x) as f64;
+    let dy = (a.y - b.y) as f64;
+    dx.hypot(dy).round() as i64
+}
+
 fn check_sheets(doc: &Schematic, connectivity: &Connectivity, report: &mut Report) {
     for sheet in &doc.sheets {
         let wire_index = SegmentIndex::new(&sheet.wires);
@@ -469,14 +480,40 @@ fn check_sheets(doc: &Schematic, connectivity: &Connectivity, report: &mut Repor
                     || label_points.contains(&end)
                     || bus_index.at(end).next().is_some();
                 if !attached {
-                    report.add(
-                        "wire_dangling",
-                        Severity::Warning,
-                        sheet.id,
-                        end,
-                        vec![wire.id],
-                        &[],
-                    );
+                    // A pin just beside the end: drawn on another grid than the
+                    // pins, it looks connected but is not.
+                    let near = sheet
+                        .components
+                        .iter()
+                        .flat_map(|component| {
+                            doc.pin_points(component)
+                                .into_iter()
+                                .map(move |pin| (component, pin))
+                        })
+                        .map(|(component, pin)| (component, distance(pin, end)))
+                        .filter(|(_, d)| *d <= NEAR_PIN)
+                        .min_by_key(|(_, d)| *d);
+                    match near {
+                        Some((component, d)) => report.add(
+                            "wire_near_pin",
+                            Severity::Warning,
+                            sheet.id,
+                            end,
+                            vec![wire.id, component.id],
+                            &[
+                                ("reference", component.reference.clone()),
+                                ("distance_nm", d.to_string()),
+                            ],
+                        ),
+                        None => report.add(
+                            "wire_dangling",
+                            Severity::Warning,
+                            sheet.id,
+                            end,
+                            vec![wire.id],
+                            &[],
+                        ),
+                    }
                 }
             }
         }

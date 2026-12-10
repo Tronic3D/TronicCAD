@@ -1184,6 +1184,7 @@ mod from_schematic {
                     at: Point::grid(x, y),
                     rotation: Default::default(),
                     mirror: false,
+                    footprint: None,
                 })
                 .unwrap()
                 .created[0];

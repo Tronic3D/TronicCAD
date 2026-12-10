@@ -1,12 +1,12 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { backend } from "../api/backend";
-import { parseMm, toMm } from "../pcb/geometry";
+import { backend, StepSummary } from "../api/backend";
+import { MM, parseMm, toMm } from "../pcb/geometry";
 import { BoardView, Mechanics } from "../pcb/types";
 import { boundsOf, Camera, eyePosition, fitted, panned, Preset, PRESETS, radiusOf, rotated, viewProjection, zoomed } from "./camera";
 import { Renderer } from "./renderer";
 import { faceRect, paintFace } from "./texture";
-import { Scene, ScenePart } from "./types";
+import { RING_RGB, Scene, ScenePart } from "./types";
 
 type Tab = "check" | "parts" | "rules";
 const TABS: Tab[] = ["check", "parts", "rules"];
@@ -46,9 +46,12 @@ function PartsTab(props: {
   onPick: (id: number) => void;
   onImport: (part: ScenePart, scale: number, zOffset: number) => void;
   onRemove: (part: ScenePart) => void;
+  onKicadModels: () => void;
+  kicadResult: { loaded: number; missing: string[] } | null;
 }) {
   const { t, i18n } = useTranslation();
   const { scene, selected } = props;
+  const kicadParts = scene.parts.some((item) => item.footprint.startsWith("kicad:") && !item.model_name);
   const [scale, setScale] = useState("1");
   const [zOffset, setZOffset] = useState("0");
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
@@ -89,6 +92,19 @@ function PartsTab(props: {
         <div>
           <p className="muted">{t("view3d.footprint", { id: part.footprint, interpolation: { escapeValue: false } })}</p>
           <p className="muted">{t("view3d.footprintNote")}</p>
+          {part.color_code && (
+            <div className="color-code" data-testid="color-code">
+              <span>{t("view3d.colorCode.label")}</span>
+              <ol aria-label={t("view3d.colorCode.label")}>
+                {part.color_code.map((ring, index) => (
+                  <li key={index}>
+                    <span className="ring-swatch" style={{ background: RING_RGB[ring] }} aria-hidden="true" />
+                    {t(`view3d.colorCode.${ring}`)}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
           <label className="field">
             <span>{t("view3d.scale")}</span>
             <input value={scale} aria-invalid={scaleValue === null || scaleValue <= 0} onChange={(event) => setScale(event.target.value)} />
@@ -110,6 +126,20 @@ function PartsTab(props: {
         </div>
       ) : (
         <p className="muted">{t("view3d.selectHint")}</p>
+      )}
+      {(kicadParts || props.kicadResult) && (
+        <div className="sim-actions">
+          {kicadParts && (
+            <button type="button" onClick={props.onKicadModels}>
+              {t("view3d.kicadModels.load")}
+            </button>
+          )}
+          {props.kicadResult && (
+            <p className="muted" role="status" data-testid="kicad-models">
+              {t("view3d.kicadModels.result", { loaded: props.kicadResult.loaded, missing: props.kicadResult.missing.length })}
+            </p>
+          )}
+        </div>
       )}
       <p className="review-note">{t("view3d.importNote")}</p>
       <p className="review-note">{t("view3d.bodiesNote")}</p>
@@ -177,9 +207,43 @@ function RulesTab(props: { mechanics: Mechanics; onApply: (mechanics: Mechanics)
   );
 }
 
-export function View3D(props: { onDirty: (dirty: boolean) => void; onError: (error: unknown) => void }) {
+export function View3D(props: {
+  onDirty: (dirty: boolean) => void;
+  onError: (error: unknown) => void;
+  /** The menu asked for a STEP export; `onStepHandled` takes the request back. */
+  stepRequested?: boolean;
+  onStepHandled?: () => void;
+}) {
   const { t } = useTranslation();
   const { onDirty, onError } = props;
+  const [modelWarning, setModelWarning] = useState<string | null>(null);
+  const [kicadResult, setKicadResult] = useState<{ loaded: number; missing: string[] } | null>(null);
+  const loadKicadModels = async () => {
+    try {
+      const result = await backend.view3d.loadKicadModels();
+      setScene(result.scene);
+      setKicadResult({ loaded: result.loaded, missing: result.missing });
+      if (result.loaded > 0) onDirty(true);
+    } catch (error) {
+      onError(error);
+    }
+  };
+  const [stepWritten, setStepWritten] = useState<{ path: string; summary: StepSummary } | null>(null);
+  const exportStep = useCallback(async () => {
+    try {
+      const path = await backend.pickSaveFile(t("view3d.step.filter"), "step");
+      if (!path) return;
+      setStepWritten({ path, summary: await backend.view3d.exportStep(path) });
+    } catch (error) {
+      onError(error);
+    }
+  }, [onError, t]);
+  const { stepRequested, onStepHandled } = props;
+  useEffect(() => {
+    if (!stepRequested) return;
+    onStepHandled?.();
+    void exportStep();
+  }, [stepRequested, onStepHandled, exportStep]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const renderer = useRef<Renderer | null>(null);
   const [scene, setScene] = useState<Scene | null>(null);
@@ -216,7 +280,7 @@ export function View3D(props: { onDirty: (dirty: boolean) => void; onError: (err
     const element = canvas.current;
     if (!element) return;
     const create = () => {
-      const gl = element.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true });
+      const gl = element.getContext("webgl2", { antialias: true, preserveDrawingBuffer: true, stencil: true });
       if (!gl) {
         setGraphics("unavailable");
         return;
@@ -269,12 +333,18 @@ export function View3D(props: { onDirty: (dirty: boolean) => void; onError: (err
     if (scene) renderer.current?.setScene(scene);
   }, [scene, generation]);
 
+  // Without an outline, pads and print go on the plate that stands in for it.
+  const face = useMemo(() => {
+    if (!board || !scene?.provisional_outline) return board;
+    return { ...board, outline: scene.outline.map(([x, y]) => ({ x: Math.round(x * MM), y: Math.round(-y * MM) })) };
+  }, [board, scene]);
+
   useEffect(() => {
-    if (!board || !renderer.current) return;
-    const rect = faceRect(board);
-    if (rect) renderer.current.setFaces(rect, paintFace(board, rect, false), paintFace(board, rect, true));
+    if (!face || !renderer.current) return;
+    const rect = faceRect(face);
+    if (rect) renderer.current.setFaces(rect, paintFace(face, rect, false), paintFace(face, rect, true));
     else renderer.current.setFaces(null, null, null);
-  }, [board, generation]);
+  }, [face, generation]);
 
   const colliding = useMemo(
     () =>
@@ -352,7 +422,9 @@ export function View3D(props: { onDirty: (dirty: boolean) => void; onError: (err
     try {
       const path = await backend.pickModelFile(t("fileFilter.model"));
       if (!path) return;
-      setScene(await backend.view3d.importModel(part.footprint, path, scale, zOffset));
+      const result = await backend.view3d.importModel(part.footprint, path, scale, zOffset);
+      setScene(result.scene);
+      setModelWarning(result.warning ? t(`errors.${result.warning.code}`, result.warning.params) : null);
       onDirty(true);
     } catch (error) {
       onError(error);
@@ -403,7 +475,27 @@ export function View3D(props: { onDirty: (dirty: boolean) => void; onError: (err
           <input type="checkbox" checked={showParts} onChange={(event) => setShowParts(event.target.checked)} />
           {t("view3d.parts")}
         </label>
+        <section className="view3d-step">
+          <button type="button" onClick={() => void exportStep()}>
+            {t("view3d.step.export")}
+          </button>
+          {stepWritten && (
+            <p className="muted hint" role="status" data-testid="step-written">
+              {t("view3d.step.written", {
+                file: stepWritten.path,
+                parts: stepWritten.summary.parts,
+                holes: stepWritten.summary.holes,
+              })}
+              {stepWritten.summary.model_boxes > 0 && ` ${t("view3d.step.modelBoxes", { models: stepWritten.summary.model_boxes })}`}
+            </p>
+          )}
+        </section>
         {scene && scene.parts.length === 0 && <p className="muted hint">{t("view3d.empty")}</p>}
+        {scene?.provisional_outline && (
+          <p className="muted hint" role="note" data-testid="provisional-outline">
+            {t("view3d.provisionalOutline")}
+          </p>
+        )}
       </aside>
       <div className="editor-main">
         {graphics !== "ok" && (
@@ -449,7 +541,14 @@ export function View3D(props: { onDirty: (dirty: boolean) => void; onError: (err
               onPick={setSelected}
               onImport={(part, scale, zOffset) => void importModel(part, scale, zOffset)}
               onRemove={(part) => void removeModel(part)}
+              onKicadModels={() => void loadKicadModels()}
+              kicadResult={kicadResult}
             />
+          )}
+          {tab === "parts" && modelWarning && (
+            <p className="review-note" role="alert" data-testid="model-warning">
+              {modelWarning}
+            </p>
           )}
           {scene && tab === "rules" && <RulesTab mechanics={scene.rules} onApply={(next) => void applyMechanics(next)} />}
         </div>

@@ -1,0 +1,64 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Length 176 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 780 Td
+(TST358 Test Dual Amplifier) Tj T*
+(Made-up datasheet for TronicCAD tests.) Tj T*
+(Package: SOIC-8, body 3.9 mm x 4.9 mm, height 1.75 mm.) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 349 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+56 780 Td
+(Pin configuration) Tj T*
+(Pin 1 OUTA output) Tj T*
+(Pin 2 INA- input) Tj T*
+(Pin 3 INA+ input) Tj T*
+(Pin 4 GND power) Tj T*
+(Pin 5 INB+ input) Tj T*
+(Pin 6 INB- input) Tj T*
+(Pin 7 OUTB output) Tj T*
+(Pin 8 VCC power) Tj T*
+(Recommended land pattern: pitch 1.27 mm, row distance 5.4 mm, pad 1.55 mm x 0.6 mm.) Tj T*
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000445 00000 n 
+0000000571 00000 n 
+0000000971 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1097
+%%EOF

@@ -23,6 +23,18 @@
     },
     {
       "type": "library",
+      "name": "adobe-cmap-parser",
+      "version": "0.4.1",
+      "purl": "pkg:cargo/adobe-cmap-parser@0.4.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Jeff Muizelaar <jmuizelaar@mozilla.com>"
+    },
+    {
+      "type": "library",
       "name": "aes",
       "version": "0.8.4",
       "purl": "pkg:cargo/aes@0.8.4",
@@ -71,6 +83,18 @@
     },
     {
       "type": "library",
+      "name": "allocator-api2",
+      "version": "0.2.21",
+      "purl": "pkg:cargo/allocator-api2@0.2.21",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Zakarum <zaq.dev@icloud.com>"
+    },
+    {
+      "type": "library",
       "name": "android_system_properties",
       "version": "0.1.6",
       "purl": "pkg:cargo/android_system_properties@0.1.6",
@@ -95,6 +119,18 @@
     },
     {
       "type": "library",
+      "name": "approx",
+      "version": "0.4.0",
+      "purl": "pkg:cargo/approx@0.4.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Brendan Zabarauskas <bjzaba@yahoo.com.au>"
+    },
+    {
+      "type": "library",
       "name": "argon2",
       "version": "0.5.3",
       "purl": "pkg:cargo/argon2@0.5.3",
@@ -104,6 +140,42 @@
         }
       ],
       "author": "RustCrypto Developers"
+    },
+    {
+      "type": "library",
+      "name": "array-macro",
+      "version": "2.1.8",
+      "purl": "pkg:cargo/array-macro@2.1.8",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Kamila Borowska <kamila@borowska.pw>"
+    },
+    {
+      "type": "library",
+      "name": "arrayref",
+      "version": "0.3.9",
+      "purl": "pkg:cargo/arrayref@0.3.9",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "author": "David Roundy <roundyd@physics.oregonstate.edu>"
+    },
+    {
+      "type": "library",
+      "name": "arrayvec",
+      "version": "0.7.9",
+      "purl": "pkg:cargo/arrayvec@0.7.9",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "bluss"
     },
     {
       "type": "library",
@@ -464,6 +536,18 @@
     },
     {
       "type": "library",
+      "name": "branches",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/branches@0.3.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Khashayar Fereidani"
+    },
+    {
+      "type": "library",
       "name": "brotli",
       "version": "9.1.1",
       "purl": "pkg:cargo/brotli@9.1.1",
@@ -514,6 +598,18 @@
       "name": "bytemuck",
       "version": "1.25.2",
       "purl": "pkg:cargo/bytemuck@1.25.2",
+      "licenses": [
+        {
+          "expression": "Zlib OR Apache-2.0 OR MIT"
+        }
+      ],
+      "author": "Lokathor <zefria@gmail.com>"
+    },
+    {
+      "type": "library",
+      "name": "bytemuck_derive",
+      "version": "1.12.1",
+      "purl": "pkg:cargo/bytemuck_derive@1.12.1",
       "licenses": [
         {
           "expression": "Zlib OR Apache-2.0 OR MIT"
@@ -665,6 +761,18 @@
     },
     {
       "type": "library",
+      "name": "cff-parser",
+      "version": "0.2.0",
+      "purl": "pkg:cargo/cff-parser@0.2.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Evgeniy Reizner <razrfalcon@gmail.com>, Jeff Muizelaar <jrmuizel@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "cfg_aliases",
       "version": "0.2.2",
       "purl": "pkg:cargo/cfg_aliases@0.2.2",
@@ -698,6 +806,18 @@
         }
       ],
       "author": "Alex Crichton <alex@alexcrichton.com>"
+    },
+    {
+      "type": "library",
+      "name": "cgmath",
+      "version": "0.18.0",
+      "purl": "pkg:cargo/cgmath@0.18.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Rust game-developers"
     },
     {
       "type": "library",
@@ -796,15 +916,39 @@
     },
     {
       "type": "library",
+      "name": "convert_case",
+      "version": "0.4.0",
+      "purl": "pkg:cargo/convert_case@0.4.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "David Purdum <purdum41@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "cookie",
-      "version": "0.18.2",
-      "purl": "pkg:cargo/cookie@0.18.2",
+      "version": "0.18.3",
+      "purl": "pkg:cargo/cookie@0.18.3",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
         }
       ],
       "author": "Sergio Benitez <sb@sergio.bz>, Alex Crichton <alex@alexcrichton.com>"
+    },
+    {
+      "type": "library",
+      "name": "core_detect",
+      "version": "1.0.0",
+      "purl": "pkg:cargo/core_detect@1.0.0",
+      "licenses": [
+        {
+          "expression": "MIT/Apache-2.0"
+        }
+      ],
+      "author": "Thom Chiovoloni <chiovolonit@gmail.com>"
     },
     {
       "type": "library",
@@ -907,6 +1051,28 @@
       "name": "crossbeam-channel",
       "version": "0.5.17",
       "purl": "pkg:cargo/crossbeam-channel@0.5.17",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "crossbeam-deque",
+      "version": "0.8.8",
+      "purl": "pkg:cargo/crossbeam-deque@0.8.8",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "crossbeam-epoch",
+      "version": "0.9.21",
+      "purl": "pkg:cargo/crossbeam-epoch@0.9.21",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -1068,6 +1234,18 @@
     },
     {
       "type": "library",
+      "name": "data-url",
+      "version": "0.3.2",
+      "purl": "pkg:cargo/data-url@0.3.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Simon Sapin <simon.sapin@exyr.org>"
+    },
+    {
+      "type": "library",
       "name": "dbus",
       "version": "0.9.12",
       "purl": "pkg:cargo/dbus@0.9.12",
@@ -1189,6 +1367,18 @@
     {
       "type": "library",
       "name": "derive_more",
+      "version": "0.99.20",
+      "purl": "pkg:cargo/derive_more@0.99.20",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Jelte Fennema <github-tech@jeltef.nl>"
+    },
+    {
+      "type": "library",
+      "name": "derive_more",
       "version": "2.1.1",
       "purl": "pkg:cargo/derive_more@2.1.1",
       "licenses": [
@@ -1209,6 +1399,18 @@
         }
       ],
       "author": "Jelte Fennema <github-tech@jeltef.nl>"
+    },
+    {
+      "type": "library",
+      "name": "derive-new",
+      "version": "0.5.9",
+      "purl": "pkg:cargo/derive-new@0.5.9",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Nick Cameron <ncameron@mozilla.com>"
     },
     {
       "type": "library",
@@ -1379,6 +1581,18 @@
     },
     {
       "type": "library",
+      "name": "ecb",
+      "version": "0.1.2",
+      "purl": "pkg:cargo/ecb@0.1.2",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "RustCrypto Developers, magic-akari"
+    },
+    {
+      "type": "library",
       "name": "ed25519",
       "version": "2.2.3",
       "purl": "pkg:cargo/ed25519@2.2.3",
@@ -1403,6 +1617,17 @@
     },
     {
       "type": "library",
+      "name": "either",
+      "version": "1.19.0",
+      "purl": "pkg:cargo/either@1.19.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "embed_plist",
       "version": "1.2.2",
       "purl": "pkg:cargo/embed_plist@1.2.2",
@@ -1424,6 +1649,18 @@
         }
       ],
       "author": "наб <nabijaczleweli@nabijaczleweli.xyz>, Cat Plus Plus <piotrlegnica@piotrl.pl>, Liigo <liigo@qq.com>, azyobuzin <azyobuzin@users.sourceforge.jp>, Peter Atashian <retep998@gmail.com>, pravic <ehysta@gmail.com>, Gabriel Majeri <gabriel.majeri6@gmail.com>, SonnyX, Johan Andersson <repi@repi.se>, Jordan Poles <jpdev.noreply@gmail.com>, MSxDOS <melcodos@gmail.com>, Jim McGrath <jimmc2@gmail.com>, roblabla <unfiltered@roblab.la>, Jasper Bekkers <jasper@traverseresearch.nl>, Richard Markiewicz <rmarkiewicz@devolutions.net>, Emerson de Freitas Barcelos <emersonfxbx@gmail.com>, Li Keqing <me@kaze.ai>, Alexis Bourget <alexis.bourget@gmail.com>, Michael Farrell <micolous+git@gmail.com>, Jacob Okamoto <oko@oko.io>, Marijn Suijten <marijn@traverseresearch.nl>, Lucas Nogueira <lucas@tauri.app>, CharlesChen0823 <yongchen0823@gmail.com>, Daniel Schaefer <dhs@frame.work>, Rene Leonhardt, ssrlive, Kan-Ru Chen <kanru@kanru.info>, Tony <legendmastertony@gmail.com>, Berrysoft <Strawberry_Str@hotmail.com>, Marcus Ahlberg <marcus.ahlberg@kvaser.com>, Thomas Eizinger <thomas@eizinger.io>"
+    },
+    {
+      "type": "library",
+      "name": "encoding_rs",
+      "version": "0.8.44",
+      "purl": "pkg:cargo/encoding_rs@0.8.44",
+      "licenses": [
+        {
+          "expression": "(Apache-2.0 OR MIT) AND BSD-3-Clause"
+        }
+      ],
+      "author": "Henri Sivonen <hsivonen@hsivonen.fi>"
     },
     {
       "type": "library",
@@ -1495,6 +1732,30 @@
         }
       ],
       "author": "Chris Wong <lambda.fairy@gmail.com>, Dan Gohman <dev@sunfishcode.online>"
+    },
+    {
+      "type": "library",
+      "name": "euclid",
+      "version": "0.20.14",
+      "purl": "pkg:cargo/euclid@0.20.14",
+      "licenses": [
+        {
+          "expression": "MIT / Apache-2.0"
+        }
+      ],
+      "author": "The Servo Project Developers"
+    },
+    {
+      "type": "library",
+      "name": "euclid",
+      "version": "0.22.14",
+      "purl": "pkg:cargo/euclid@0.22.14",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "The Servo Project Developers"
     },
     {
       "type": "library",
@@ -1629,6 +1890,18 @@
     },
     {
       "type": "library",
+      "name": "float-cmp",
+      "version": "0.9.0",
+      "purl": "pkg:cargo/float-cmp@0.9.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Mike Dilger <mike@mikedilger.com>"
+    },
+    {
+      "type": "library",
       "name": "fnv",
       "version": "1.0.7",
       "purl": "pkg:cargo/fnv@1.0.7",
@@ -1650,6 +1923,17 @@
         }
       ],
       "author": "Orson Peters <orsonpeters@gmail.com>"
+    },
+    {
+      "type": "library",
+      "name": "font-types",
+      "version": "0.11.3",
+      "purl": "pkg:cargo/font-types@0.11.3",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
     },
     {
       "type": "library",
@@ -1690,8 +1974,8 @@
     {
       "type": "library",
       "name": "form_urlencoded",
-      "version": "1.2.2",
-      "purl": "pkg:cargo/form_urlencoded@1.2.2",
+      "version": "1.2.3",
+      "purl": "pkg:cargo/form_urlencoded@1.2.3",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -2056,6 +2340,18 @@
       "name": "hashbrown",
       "version": "0.12.3",
       "purl": "pkg:cargo/hashbrown@0.12.3",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Amanieu d'Antras <amanieu@gmail.com>"
+    },
+    {
+      "type": "library",
+      "name": "hashbrown",
+      "version": "0.16.1",
+      "purl": "pkg:cargo/hashbrown@0.16.1",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -2493,6 +2789,18 @@
     },
     {
       "type": "library",
+      "name": "imagesize",
+      "version": "0.15.0",
+      "purl": "pkg:cargo/imagesize@0.15.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Maid Dog <maiddogsrl@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "indexmap",
       "version": "1.9.3",
       "purl": "pkg:cargo/indexmap@1.9.3",
@@ -2524,6 +2832,18 @@
         }
       ],
       "author": "Bojan <dbojan@gmail.com>"
+    },
+    {
+      "type": "library",
+      "name": "Inflector",
+      "version": "0.11.4",
+      "purl": "pkg:cargo/Inflector@0.11.4",
+      "licenses": [
+        {
+          "expression": "BSD-2-Clause"
+        }
+      ],
+      "author": "Josh Teeter<joshteeter@gmail.com>"
     },
     {
       "type": "library",
@@ -2572,6 +2892,30 @@
         }
       ],
       "author": "Sean Larkin <TheLarkInn@users.noreply.github.com>"
+    },
+    {
+      "type": "library",
+      "name": "itertools",
+      "version": "0.10.5",
+      "purl": "pkg:cargo/itertools@0.10.5",
+      "licenses": [
+        {
+          "expression": "MIT/Apache-2.0"
+        }
+      ],
+      "author": "bluss"
+    },
+    {
+      "type": "library",
+      "name": "itertools",
+      "version": "0.13.0",
+      "purl": "pkg:cargo/itertools@0.13.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "bluss"
     },
     {
       "type": "library",
@@ -2777,6 +3121,17 @@
     },
     {
       "type": "library",
+      "name": "katexit",
+      "version": "0.1.5",
+      "purl": "pkg:cargo/katexit@0.1.5",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "keyboard-types",
       "version": "0.8.3",
       "purl": "pkg:cargo/keyboard-types@0.8.3",
@@ -2798,6 +3153,29 @@
         }
       ],
       "author": "Walther Chen <walther.chen@gmail.com>, Daniel Brotsky <dev@brotsky.com>"
+    },
+    {
+      "type": "library",
+      "name": "kurbo",
+      "version": "0.13.1",
+      "purl": "pkg:cargo/kurbo@0.13.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "lazy_static",
+      "version": "1.5.1",
+      "purl": "pkg:cargo/lazy_static@1.5.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Marvin Löbel <loebel.marvin@gmail.com>"
     },
     {
       "type": "library",
@@ -2942,6 +3320,18 @@
     },
     {
       "type": "library",
+      "name": "lopdf",
+      "version": "0.42.0",
+      "purl": "pkg:cargo/lopdf@0.42.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Junfeng Liu <china.liujunfeng@gmail.com>, Emulator <emulator@hotmail.it>"
+    },
+    {
+      "type": "library",
       "name": "markup5ever",
       "version": "0.39.0",
       "purl": "pkg:cargo/markup5ever@0.39.0",
@@ -2963,6 +3353,30 @@
         }
       ],
       "author": "Ibraheem Ahmed <ibraheem@ibraheem.ca>"
+    },
+    {
+      "type": "library",
+      "name": "matext4cgmath",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/matext4cgmath@0.1.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
+      "name": "md-5",
+      "version": "0.10.6",
+      "purl": "pkg:cargo/md-5@0.10.6",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "RustCrypto Developers"
     },
     {
       "type": "library",
@@ -3014,6 +3428,18 @@
     },
     {
       "type": "library",
+      "name": "minimal-lexical",
+      "version": "0.2.1",
+      "purl": "pkg:cargo/minimal-lexical@0.2.1",
+      "licenses": [
+        {
+          "expression": "MIT/Apache-2.0"
+        }
+      ],
+      "author": "Alex Huszagh <ahuszagh@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "miniz_oxide",
       "version": "0.8.9",
       "purl": "pkg:cargo/miniz_oxide@0.8.9",
@@ -3058,6 +3484,18 @@
           "expression": "Apache-2.0 OR MIT"
         }
       ]
+    },
+    {
+      "type": "library",
+      "name": "multiversion_no_op",
+      "version": "1.0.0",
+      "purl": "pkg:cargo/multiversion_no_op@1.0.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "author": "Henri Sivonen <hsivonen@hsivonen.fi>"
     },
     {
       "type": "library",
@@ -3118,6 +3556,30 @@
         }
       ],
       "author": "The nix-rust Project Developers"
+    },
+    {
+      "type": "library",
+      "name": "nom",
+      "version": "7.1.3",
+      "purl": "pkg:cargo/nom@7.1.3",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "contact@geoffroycouprie.com"
+    },
+    {
+      "type": "library",
+      "name": "nom",
+      "version": "8.0.0",
+      "purl": "pkg:cargo/nom@8.0.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "contact@geoffroycouprie.com"
     },
     {
       "type": "library",
@@ -3597,6 +4059,30 @@
     },
     {
       "type": "library",
+      "name": "pdf-extract",
+      "version": "0.12.1",
+      "purl": "pkg:cargo/pdf-extract@0.12.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Jeff Muizelaar <jmuizelaar@mozilla.com>"
+    },
+    {
+      "type": "library",
+      "name": "pdf-writer",
+      "version": "0.15.0",
+      "purl": "pkg:cargo/pdf-writer@0.15.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Laurenz <laurmaedje@gmail.com>, Martin Haug <mhaug@live.de>"
+    },
+    {
+      "type": "library",
       "name": "percent-encoding",
       "version": "2.3.2",
       "purl": "pkg:cargo/percent-encoding@2.3.2",
@@ -3666,6 +4152,18 @@
         }
       ],
       "author": "Steven Fackler <sfackler@gmail.com>"
+    },
+    {
+      "type": "library",
+      "name": "pico-args",
+      "version": "0.5.0",
+      "purl": "pkg:cargo/pico-args@0.5.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Yevhenii Reizner <razrfalcon@gmail.com>"
     },
     {
       "type": "library",
@@ -3752,6 +4250,29 @@
     },
     {
       "type": "library",
+      "name": "polycool",
+      "version": "0.4.0",
+      "purl": "pkg:cargo/polycool@0.4.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pom",
+      "version": "1.1.0",
+      "purl": "pkg:cargo/pom@1.1.0",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Junfeng Liu <china.liujunfeng@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "portable-atomic",
       "version": "1.15.0",
       "purl": "pkg:cargo/portable-atomic@1.15.0",
@@ -3795,6 +4316,18 @@
         }
       ],
       "author": "Steven Fackler <sfackler@gmail.com>"
+    },
+    {
+      "type": "library",
+      "name": "postscript",
+      "version": "0.14.1",
+      "purl": "pkg:cargo/postscript@0.14.1",
+      "licenses": [
+        {
+          "expression": "Apache-2.0/MIT"
+        }
+      ],
+      "author": "Ivan Ukhov <ivan.ukhov@gmail.com>"
     },
     {
       "type": "library",
@@ -4059,6 +4592,18 @@
     },
     {
       "type": "library",
+      "name": "rangemap",
+      "version": "1.8.0",
+      "purl": "pkg:cargo/rangemap@1.8.0",
+      "licenses": [
+        {
+          "expression": "MIT/Apache-2.0"
+        }
+      ],
+      "author": "Jeff Parsons <jeff@parsons.io>"
+    },
+    {
+      "type": "library",
       "name": "raw-window-handle",
       "version": "0.6.2",
       "purl": "pkg:cargo/raw-window-handle@0.6.2",
@@ -4068,6 +4613,51 @@
         }
       ],
       "author": "Osspial <osspial@gmail.com>"
+    },
+    {
+      "type": "library",
+      "name": "rayon",
+      "version": "1.12.0",
+      "purl": "pkg:cargo/rayon@1.12.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rayon-core",
+      "version": "1.13.0",
+      "purl": "pkg:cargo/rayon-core@1.13.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rclite",
+      "version": "0.2.8",
+      "purl": "pkg:cargo/rclite@0.2.8",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Khashayar Fereidani"
+    },
+    {
+      "type": "library",
+      "name": "read-fonts",
+      "version": "0.39.2",
+      "purl": "pkg:cargo/read-fonts@0.39.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
     },
     {
       "type": "library",
@@ -4187,6 +4777,30 @@
           "expression": "Apache-2.0 AND ISC"
         }
       ]
+    },
+    {
+      "type": "library",
+      "name": "robust",
+      "version": "1.2.0",
+      "purl": "pkg:cargo/robust@1.2.0",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "The Spade Developers, The GeoRust Developers"
+    },
+    {
+      "type": "library",
+      "name": "roxmltree",
+      "version": "0.21.2",
+      "purl": "pkg:cargo/roxmltree@0.21.2",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Yevhenii Reizner <razrfalcon@gmail.com>"
     },
     {
       "type": "library",
@@ -4311,6 +4925,30 @@
           "expression": "ISC"
         }
       ]
+    },
+    {
+      "type": "library",
+      "name": "ruststep",
+      "version": "0.4.0",
+      "purl": "pkg:cargo/ruststep@0.4.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Toshiki Teramura <teramura@ricos.co.jp>, Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
+      "name": "ruststep-derive",
+      "version": "0.4.0",
+      "purl": "pkg:cargo/ruststep-derive@0.4.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>, Toshiki Teramura <toshiki.teramura@gmail.com>"
     },
     {
       "type": "library",
@@ -4543,8 +5181,8 @@
     {
       "type": "library",
       "name": "serde_json",
-      "version": "1.0.154",
-      "purl": "pkg:cargo/serde_json@1.0.154",
+      "version": "1.0.157",
+      "purl": "pkg:cargo/serde_json@1.0.157",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -4791,6 +5429,17 @@
     },
     {
       "type": "library",
+      "name": "simplecss",
+      "version": "0.2.2",
+      "purl": "pkg:cargo/simplecss@0.2.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "siphasher",
       "version": "1.0.4",
       "purl": "pkg:cargo/siphasher@1.0.4",
@@ -4800,6 +5449,17 @@
         }
       ],
       "author": "Frank Denis <github@pureftpd.org>"
+    },
+    {
+      "type": "library",
+      "name": "skrifa",
+      "version": "0.42.1",
+      "purl": "pkg:cargo/skrifa@0.42.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
     },
     {
       "type": "library",
@@ -4873,6 +5533,18 @@
     },
     {
       "type": "library",
+      "name": "spade",
+      "version": "2.15.1",
+      "purl": "pkg:cargo/spade@2.15.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Stefan Altmayer <stoeoef@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "spki",
       "version": "0.7.3",
       "purl": "pkg:cargo/spki@0.7.3",
@@ -4932,6 +5604,18 @@
     },
     {
       "type": "library",
+      "name": "strict-num",
+      "version": "0.1.1",
+      "purl": "pkg:cargo/strict-num@0.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Yevhenii Reizner <razrfalcon@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "string_cache",
       "version": "0.9.0",
       "purl": "pkg:cargo/string_cache@0.9.0",
@@ -4980,6 +5664,18 @@
     },
     {
       "type": "library",
+      "name": "subsetter",
+      "version": "0.2.6",
+      "purl": "pkg:cargo/subsetter@0.2.6",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Laurenz Mädje <laurmaedje@gmail.com>, Laurenz Stampfl <laurenz.stampfl@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "subtle",
       "version": "2.6.1",
       "purl": "pkg:cargo/subtle@2.6.1",
@@ -4989,6 +5685,17 @@
         }
       ],
       "author": "Isis Lovecruft <isis@patternsinthevoid.net>, Henry de Valence <hdevalence@hdevalence.ca>"
+    },
+    {
+      "type": "library",
+      "name": "svgtypes",
+      "version": "0.16.2",
+      "purl": "pkg:cargo/svgtypes@0.16.2",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ]
     },
     {
       "type": "library",
@@ -5376,6 +6083,18 @@
     },
     {
       "type": "library",
+      "name": "tiny-skia-path",
+      "version": "0.12.0",
+      "purl": "pkg:cargo/tiny-skia-path@0.12.0",
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ],
+      "author": "Yevhenii Reizner <razrfalcon@gmail.com>"
+    },
+    {
+      "type": "library",
       "name": "tinystr",
       "version": "0.8.5",
       "purl": "pkg:cargo/tinystr@0.8.5",
@@ -5658,6 +6377,112 @@
     },
     {
       "type": "library",
+      "name": "truck-base",
+      "version": "0.5.0",
+      "purl": "pkg:cargo/truck-base@0.5.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
+      "name": "truck-derivers",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/truck-derivers@0.1.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "truck-geometry",
+      "version": "0.5.0",
+      "purl": "pkg:cargo/truck-geometry@0.5.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
+      "name": "truck-geotrait",
+      "version": "0.4.0",
+      "purl": "pkg:cargo/truck-geotrait@0.4.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
+      "name": "truck-meshalgo",
+      "version": "0.4.0",
+      "purl": "pkg:cargo/truck-meshalgo@0.4.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "truck-modeling",
+      "version": "0.6.0",
+      "purl": "pkg:cargo/truck-modeling@0.6.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
+      "name": "truck-polymesh",
+      "version": "0.6.0",
+      "purl": "pkg:cargo/truck-polymesh@0.6.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
+      "name": "truck-stepio",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/truck-stepio@0.3.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
+      "name": "truck-topology",
+      "version": "0.6.0",
+      "purl": "pkg:cargo/truck-topology@0.6.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0"
+        }
+      ],
+      "author": "Yoshinori Tanimura <tanimura@ricos.co.jp>"
+    },
+    {
+      "type": "library",
       "name": "try-lock",
       "version": "0.2.5",
       "purl": "pkg:cargo/try-lock@0.2.5",
@@ -5670,6 +6495,18 @@
     },
     {
       "type": "library",
+      "name": "ttf-parser",
+      "version": "0.25.1",
+      "purl": "pkg:cargo/ttf-parser@0.25.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "Caleb Maclennan <caleb@alerque.com>, Laurenz Stampfl <laurenz.stampfl@gmail.com>, Yevhenii Reizner <razrfalcon@gmail.com>, خالد حسني (Khaled Hosny) <khaled@aliftype.com>"
+    },
+    {
+      "type": "library",
       "name": "tungstenite",
       "version": "0.29.0",
       "purl": "pkg:cargo/tungstenite@0.29.0",
@@ -5679,6 +6516,18 @@
         }
       ],
       "author": "Alexey Galakhov, Daniel Abramov"
+    },
+    {
+      "type": "library",
+      "name": "type1-encoding-parser",
+      "version": "0.1.1",
+      "purl": "pkg:cargo/type1-encoding-parser@0.1.1",
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ],
+      "author": "Jeff Muizelaar <jmuizelaar@mozilla.com>"
     },
     {
       "type": "library",
@@ -5814,8 +6663,8 @@
     {
       "type": "library",
       "name": "url",
-      "version": "2.5.8",
-      "purl": "pkg:cargo/url@2.5.8",
+      "version": "2.5.9",
+      "purl": "pkg:cargo/url@2.5.9",
       "licenses": [
         {
           "expression": "MIT OR Apache-2.0"
@@ -5834,6 +6683,17 @@
         }
       ],
       "author": "the Deno authors, crowlKats <crowlkats@toaxl.com>"
+    },
+    {
+      "type": "library",
+      "name": "usvg",
+      "version": "0.50.0",
+      "purl": "pkg:cargo/usvg@0.50.0",
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ]
     },
     {
       "type": "library",
@@ -6195,6 +7055,18 @@
           "expression": "MIT"
         }
       ]
+    },
+    {
+      "type": "library",
+      "name": "weezl",
+      "version": "0.1.12",
+      "purl": "pkg:cargo/weezl@0.1.12",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "author": "The image-rs Developers"
     },
     {
       "type": "library",
@@ -6911,6 +7783,17 @@
         }
       ],
       "author": "Alex Crichton <alex@alexcrichton.com>"
+    },
+    {
+      "type": "library",
+      "name": "write-fonts",
+      "version": "0.48.1",
+      "purl": "pkg:cargo/write-fonts@0.48.1",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
     },
     {
       "type": "library",

@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "id": "pcbway-standard",
+  "revision": 1,
+  "name": "PCBWay Standard PCB",
+  "manufacturer": "PCBWay",
+  "source": "https://www.pcbway.com/capabilities.html",
+  "retrieved": "2026-11-20",
+  "reviewed": false,
+  "thickness": {
+    "mm": 1.6,
+    "quote": "0.2,0.4, 0.6, 0.8, 1.0, 1.2, 1.6, 2.0, 2.4, 2.6, 2.8, 3.0, 3.2mm"
+  },
+  "thicknesses": [
+    0.2,
+    0.4,
+    0.6,
+    0.8,
+    1.0,
+    1.2,
+    1.6,
+    2.0,
+    2.4,
+    2.6,
+    2.8,
+    3.0,
+    3.2
+  ],
+  "rules": {
+    "min_clearance": {
+      "mm": 0.1,
+      "quote": "Min manufacturable spacing is 4mil(0.1mm)"
+    },
+    "min_track_width": {
+      "mm": 0.1,
+      "quote": "Min manufacturable trace is 4mil(0.1mm)"
+    },
+    "min_drill": {
+      "mm": 0.15,
+      "quote": "Min drill size is 0.15mm, max drill is 6.0mm."
+    },
+    "max_drill": {
+      "mm": 6.0,
+      "quote": "Min drill size is 0.15mm, max drill is 6.0mm."
+    },
+    "min_annular_ring": {
+      "mm": 0.15,
+      "quote": "0.15mm(6mil)"
+    }
+  }
+}

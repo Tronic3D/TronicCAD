@@ -4,9 +4,9 @@
 use std::fs;
 use tempfile::tempdir;
 use tronic_library::{builtin, find_footprint};
-use tronic_pcb::{compare_with_netlist, PcbCommand, MM};
+use tronic_pcb::{compare_with_netlist, PcbCommand, PcbError, MM};
 use tronic_project::format::sha256_hex;
-use tronic_project::{ProjectSession, SaveMode};
+use tronic_project::{PartEdit, PartEditError, ProjectSession, SaveMode};
 use tronic_schematic::{EditCommand, Point};
 
 const SHEET: u64 = 1;
@@ -19,6 +19,7 @@ fn place(session: &mut ProjectSession, symbol: &str, x: i64, y: i64) {
             at: Point::grid(x, y),
             rotation: Default::default(),
             mirror: false,
+            footprint: None,
         })
         .unwrap();
 }
@@ -177,4 +178,179 @@ fn a_board_edit_counts_as_an_unsaved_change_and_can_be_undone() {
     assert!(session.needs_autosave());
     session.undo_pcb().unwrap();
     assert_eq!(session.board().copper_layers, 2);
+}
+
+#[test]
+fn a_part_changes_its_footprint_and_keeps_its_place() {
+    let dir = tempdir().unwrap();
+    let mut session = led_circuit(&dir.path().join("swap.tronic"));
+    session.sync_board(&find_footprint);
+    let r1 = session
+        .board()
+        .footprints
+        .iter()
+        .find(|f| f.reference == "R1")
+        .unwrap()
+        .clone();
+    assert_eq!(r1.footprint, "chip:0805");
+    session
+        .apply_pcb(PcbCommand::Move {
+            ids: vec![r1.id],
+            delta: Point::new(3 * MM, 2 * MM),
+        })
+        .unwrap();
+
+    let report = session
+        .swap_footprint("R1", "axial:p10.16", &find_footprint)
+        .unwrap();
+    assert_eq!(report.updated, ["R1"]);
+    let swapped = session
+        .board()
+        .footprints
+        .iter()
+        .find(|f| f.reference == "R1")
+        .unwrap()
+        .clone();
+    assert_eq!(swapped.footprint, "axial:p10.16");
+    assert_eq!(
+        swapped.at,
+        Point::new(r1.at.x + 3 * MM, r1.at.y + 2 * MM),
+        "kept its place"
+    );
+    assert_eq!(swapped.pad_nets, r1.pad_nets, "kept its nets");
+    assert!(compare_with_netlist(session.board(), &session.netlist()).is_empty());
+    // The choice is stored in the schematic, so a later sync keeps it.
+    session.sync_board(&find_footprint);
+    let again = session
+        .board()
+        .footprints
+        .iter()
+        .find(|f| f.reference == "R1")
+        .unwrap()
+        .clone();
+    assert_eq!(again.footprint, "axial:p10.16");
+    assert!(session
+        .swap_footprint("R99", "chip:0402", &find_footprint)
+        .is_err());
+}
+
+fn on_board(session: &ProjectSession, reference: &str) -> Option<tronic_pcb::FootprintInstance> {
+    session
+        .board()
+        .footprints
+        .iter()
+        .find(|f| f.reference == reference)
+        .cloned()
+}
+
+#[test]
+fn a_part_renamed_on_the_board_keeps_its_place_and_its_nets() {
+    let dir = tempdir().unwrap();
+    let mut session = led_circuit(&dir.path().join("rename.tronic"));
+    session.sync_board(&find_footprint);
+    let r1 = on_board(&session, "R1").unwrap();
+    session
+        .apply_pcb(PcbCommand::Move {
+            ids: vec![r1.id],
+            delta: Point::new(5 * MM, 0),
+        })
+        .unwrap();
+
+    session
+        .edit_part(
+            "R1",
+            PartEdit::Component {
+                reference: "R10".to_owned(),
+                value: "4k7".to_owned(),
+            },
+            &find_footprint,
+        )
+        .unwrap();
+    assert!(on_board(&session, "R1").is_none());
+    let renamed = on_board(&session, "R10").unwrap();
+    assert_eq!(renamed.id, r1.id, "the same part, not a new one");
+    assert_eq!(renamed.at, Point::new(r1.at.x + 5 * MM, r1.at.y));
+    assert_eq!(renamed.value, "4k7");
+    assert_eq!(renamed.pad_nets, r1.pad_nets);
+    // The schematic holds the change, so the next sync keeps it.
+    assert!(session.component_by_reference("R10").is_some());
+    assert!(compare_with_netlist(session.board(), &session.netlist()).is_empty());
+}
+
+#[test]
+fn the_board_editor_changes_footprint_and_datasheet_in_the_schematic() {
+    let dir = tempdir().unwrap();
+    let mut session = led_circuit(&dir.path().join("edit.tronic"));
+    session.sync_board(&find_footprint);
+    let report = session
+        .edit_part(
+            "D1",
+            PartEdit::Footprint {
+                footprint: Some("chip:1206".to_owned()),
+            },
+            &find_footprint,
+        )
+        .unwrap();
+    assert_eq!(report.updated, ["D1"]);
+    assert_eq!(on_board(&session, "D1").unwrap().footprint, "chip:1206");
+    session
+        .edit_part(
+            "D1",
+            PartEdit::Datasheet {
+                datasheet: Some("https://example.com/led.pdf".to_owned()),
+            },
+            &find_footprint,
+        )
+        .unwrap();
+    let (sheet, id, _) = session.component_by_reference("D1").unwrap();
+    let datasheet = session
+        .schematic()
+        .sheets
+        .iter()
+        .find(|s| s.id == sheet)
+        .and_then(|s| s.components.iter().find(|c| c.id == id))
+        .and_then(|c| c.datasheet.clone());
+    assert_eq!(datasheet.as_deref(), Some("https://example.com/led.pdf"));
+}
+
+#[test]
+fn a_reference_taken_on_the_board_is_refused_and_nothing_changes() {
+    let dir = tempdir().unwrap();
+    let mut session = led_circuit(&dir.path().join("taken.tronic"));
+    session.sync_board(&find_footprint);
+    let before = session.schematic().clone();
+    let taken = session.edit_part(
+        "R1",
+        PartEdit::Component {
+            reference: "D1".to_owned(),
+            value: String::new(),
+        },
+        &find_footprint,
+    );
+    assert_eq!(
+        taken,
+        Err(PartEditError::Board(PcbError::ReferenceTaken(
+            "D1".to_owned()
+        )))
+    );
+    assert_eq!(session.schematic(), &before);
+    assert!(session
+        .edit_part(
+            "R99",
+            PartEdit::Datasheet { datasheet: None },
+            &find_footprint
+        )
+        .is_err());
+    // Invalid text is refused by the schematic as when typed there.
+    assert!(session
+        .edit_part(
+            "R1",
+            PartEdit::Component {
+                reference: " ".to_owned(),
+                value: String::new(),
+            },
+            &find_footprint
+        )
+        .is_err());
+    assert!(on_board(&session, "R1").is_some());
 }

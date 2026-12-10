@@ -3,13 +3,16 @@ import {
   boardToScreen,
   copperAt,
   elementsInBox,
+  footprintShown,
+  hiddenIds,
   fitBoard,
   hitElement,
+  padShown,
   MM,
   padContains,
   parseMm,
   pointInPolygon,
-  route45,
+  rectangle,
   screenToBoard,
   snapTo,
   zoomCamera,
@@ -57,14 +60,17 @@ const board: BoardView = {
       at: p(0, 0),
       rotation: 0,
       bottom: false,
+      locked: false,
       silk: [],
       courtyard: [p(-2, -2), p(2, 2)],
+      bodies: [],
     },
   ],
   pads: [pad],
   tracks: [{ id: 2, net: "B", layer: 1, a: p(10, 0), b: p(20, 0), width: MM }],
   vias: [{ id: 3, net: "C", at: p(30, 0), drill: MM / 2, diameter: MM }],
   zones: [{ id: 4, net: "D", layer: 0, outline: [p(40, 0), p(50, 0), p(50, 10), p(40, 10)] }],
+  drawings: [],
   fills: [],
   airwires: [],
   net_lengths: {},
@@ -95,18 +101,6 @@ describe("routing", () => {
   it("snaps to the chosen grid", () => {
     expect(snapTo({ x: 1.3 * MM, y: -0.3 * MM }, 0.5 * MM)).toEqual({ x: 1.5 * MM, y: -0.5 * MM });
   });
-
-  it("goes straight when it can", () => {
-    expect(route45(p(0, 0), p(5, 0))).toEqual([p(5, 0)]);
-    expect(route45(p(0, 0), p(0, -5))).toEqual([p(0, -5)]);
-    expect(route45(p(0, 0), p(5, 5))).toEqual([p(5, 5)]);
-    expect(route45(p(0, 0), p(0, 0))).toEqual([]);
-  });
-
-  it("combines a straight part with a 45 degree part", () => {
-    expect(route45(p(0, 0), p(10, 4))).toEqual([p(6, 0), p(10, 4)]);
-    expect(route45(p(0, 0), p(-4, -10))).toEqual([p(0, -6), p(-4, -10)]);
-  });
 });
 
 describe("hit testing", () => {
@@ -122,6 +116,37 @@ describe("hit testing", () => {
 
   it("ignores copper on hidden layers", () => {
     expect(hitElement(board, p(15, 0), 0, new Set([0]))).toBeNull();
+  });
+
+  it("leaves parts out while the silkscreen of their side is off", () => {
+    expect(hitElement(board, p(1, 1), 0, all, new Set(["silk_bottom"]))).toBeNull();
+    expect(hitElement(board, p(1, 1), 0, all, new Set(["silk_top"]))).toBe(1);
+    expect(footprintShown({ bottom: true }, new Set(["silk_top"]))).toBe(false);
+    expect(footprintShown({ bottom: true }, undefined)).toBe(true);
+  });
+
+  it("picks no via while all copper is off", () => {
+    expect(hitElement(board, p(30, 0), 0, new Set())).toBeNull();
+  });
+
+  it("shows pads with their copper layer, through-hole pads with any", () => {
+    expect(padShown({ layer: 1 }, new Set([0]))).toBe(false);
+    expect(padShown({ layer: 0 }, new Set([0]))).toBe(true);
+    expect(padShown({ layer: null }, new Set([1]))).toBe(true);
+    expect(padShown({ layer: null }, new Set())).toBe(false);
+  });
+
+  it("leaves hidden things out of the box", () => {
+    const tracksOnly = { copper: new Set([1]), draw: new Set<never>() };
+    expect(elementsInBox(board, p(-5, -5), p(25, 5), tracksOnly)).toEqual([2]);
+    expect(elementsInBox(board, p(-5, -5), p(25, 5), { copper: new Set([0]), draw: new Set(["silk_top" as const]) })).toEqual([1]);
+    const drawing = { ...board, drawings: [{ id: 9, layer: "silk_top" as const, shape: { kind: "line" as const, points: [p(1, 1), p(2, 2)] }, width: MM, filled: false }] };
+    expect(elementsInBox(drawing, p(-5, -5), p(25, 5), tracksOnly)).toEqual([2]);
+  });
+
+  it("names what is hidden, to drop it from the selection", () => {
+    expect([...hiddenIds(board, { copper: new Set([1]), draw: new Set() })].sort()).toEqual([1, 4]);
+    expect([...hiddenIds(board, { copper: new Set(), draw: new Set(["silk_top"]) })].sort()).toEqual([2, 3, 4]);
   });
 
   it("selects only what lies completely in the box", () => {
@@ -173,5 +198,23 @@ describe("length input", () => {
 
   it.each(["", "abc", "-1"])("rejects %j", (text) => {
     expect(parseMm(text)).toBeNull();
+  });
+});
+
+describe("rectangle", () => {
+  it("gives the corners in order, whichever way it was dragged", () => {
+    const corners = [
+      { x: 0, y: 0 },
+      { x: 4 * MM, y: 0 },
+      { x: 4 * MM, y: 3 * MM },
+      { x: 0, y: 3 * MM },
+    ];
+    expect(rectangle({ x: 0, y: 0 }, { x: 4 * MM, y: 3 * MM })).toEqual(corners);
+    expect(rectangle({ x: 4 * MM, y: 3 * MM }, { x: 0, y: 0 })).toEqual(corners);
+  });
+
+  it("has none without an area", () => {
+    expect(rectangle({ x: 0, y: 0 }, { x: 5 * MM, y: 0 })).toBeNull();
+    expect(rectangle({ x: 1, y: 1 }, { x: 1, y: 1 })).toBeNull();
   });
 });

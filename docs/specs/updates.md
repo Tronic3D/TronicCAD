@@ -2,7 +2,7 @@
 
 Stand 05.11.2026, Phase 9. Code: `crates/tronic-update`, `apps/desktop/src-tauri/src/update.rs`, `apps/desktop/src/update`. Ablauf einer Veröffentlichung: [RELEASE.md](../RELEASE.md).
 
-**Es gibt keinen Update-Server und keine veröffentlichte Fassung.** Eine Fassung ohne eingebaute Adresse und ohne Schlüssel sucht nicht nach Updates und sagt das. Der ganze Weg lief nur gegen einen lokalen Testserver.
+**Seit 10.12.2026 sind Update-Server und Download GitHub Releases** in `Tronic3D/TronicCAD` (Adresse beim Bauen: `https://github.com/Tronic3D/TronicCAD/releases/latest/download`, Ablauf in [RELEASE.md](../RELEASE.md#verteilung-über-github)). Eine Fassung ohne eingebaute Adresse und ohne Schlüssel sucht nicht nach Updates, sagt das und öffnet die Release-Seite auf GitHub (Befehl `open_download_page`, eine feste Adresse). Der ganze Weg lief nur gegen einen lokalen Testserver.
 
 **Direkt installieren geht nur unter Windows, und nur dort ist es geprüft.** Auf macOS und Linux kann die Anwendung Updates finden und anzeigen, installiert aber nichts und sagt das auch.
 
@@ -27,7 +27,7 @@ Je Kanal eine Datei `<url>/stable.json`, `beta.json` oder `developer.json`: die 
 | Adresse: https, http nur zu diesem Rechner | Ungesicherter Download | `update.badAddress` |
 | Größe und SHA-256 des Downloads, vor der Installation noch einmal | Verändertes, gekürztes, verlängertes Paket | `update.wrongContent` |
 
-Die Größe begrenzt das Lesen: Mehr als signiert wird nicht geladen. Weiterleitungen werden nicht verfolgt. Ein fehlgeschlagener Check verwirft ein vorheriges Angebot.
+Die Größe begrenzt das Lesen: Mehr als signiert wird nicht geladen. Weiterleitungen werden nur über https und nur zu `github.com` und `*.githubusercontent.com` (oder zum Server der Adresse selbst) verfolgt, höchstens fünf (`tronic_storage::get_following`); GitHub liefert Release-Dateien so aus. Was ankommt, prüfen Signatur und SHA-256 wie bisher. Ein fehlgeschlagener Check verwirft ein vorheriges Angebot.
 
 ## Installation
 

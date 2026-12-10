@@ -1,11 +1,62 @@
-//! Reads 3D models: STL (binary and text), Wavefront OBJ and VRML 2 (WRL).
-//!
-//! STEP is not supported: reading it reliably needs a CAD kernel whose licence
-//! has not been cleared (see IP_COMPLIANCE.md).
+//! Reads 3D models: STL (binary and text), Wavefront OBJ, VRML 2 (WRL) and
+//! STEP. STEP goes through `tronic-stepread` (truck, see ADR 0002), with a
+//! time limit and without colours.
+
+use std::time::Duration;
 
 use thiserror::Error;
 
 use crate::mesh::{Mesh, V3};
+
+/// Longest time a STEP file may take; most KiCad models need well under a second.
+pub const STEP_LIMIT: Duration = Duration::from_secs(30);
+
+fn parse_step(bytes: &[u8]) -> Result<Mesh, ImportError> {
+    parse_step_within(bytes, STEP_LIMIT)
+}
+
+/// A STEP file with a time limit of its own.
+pub fn parse_step_within(bytes: &[u8], limit: Duration) -> Result<Mesh, ImportError> {
+    use tronic_stepread::StepReadError;
+    let positions = tronic_stepread::read(bytes, limit).map_err(|error| match error {
+        StepReadError::Timeout => ImportError::StepTimeout,
+        StepReadError::UnknownUnit => ImportError::StepUnit,
+        StepReadError::Empty => ImportError::Empty,
+        StepReadError::Invalid => ImportError::Invalid,
+    })?;
+    if positions.len() / 9 > MAX_TRIANGLES {
+        return Err(ImportError::TooLarge);
+    }
+    let mut mesh = Mesh::default();
+    for t in positions.as_chunks::<9>().0 {
+        mesh.triangle([t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]);
+    }
+    checked(mesh)
+}
+
+/// How far, in millimetres, a model reaches beyond the courtyard of its
+/// footprint, seen from above. Model coordinates have Y up, the footprint's
+/// Y down. A large overhang points at a wrong unit, a wrong origin or a wrong
+/// model; small ones are normal for leads and connectors.
+pub fn overhang(positions: &[f32], scale: f32, courtyard: [tronic_schematic::Point; 2]) -> f64 {
+    let nm = tronic_pcb::MM as f64;
+    let (x0, x1) = (courtyard[0].x as f64 / nm, courtyard[1].x as f64 / nm);
+    let (y0, y1) = (-(courtyard[1].y as f64) / nm, -(courtyard[0].y as f64) / nm);
+    let mut worst: f64 = 0.0;
+    for p in positions.as_chunks::<3>().0 {
+        let (x, y) = (f64::from(p[0] * scale), f64::from(p[1] * scale));
+        worst = worst.max(x0 - x).max(x - x1).max(y0 - y).max(y - y1);
+    }
+    worst
+}
+
+/// Whether an overhang is worth a warning: more than 2 mm and more than half
+/// the courtyard's larger side.
+pub fn overhang_is_suspicious(overhang: f64, courtyard: [tronic_schematic::Point; 2]) -> bool {
+    let nm = tronic_pcb::MM as f64;
+    let side = ((courtyard[1].x - courtyard[0].x).max(courtyard[1].y - courtyard[0].y)) as f64 / nm;
+    overhang > 2.0 && overhang > side / 2.0
+}
 
 /// Upper limit, to keep projects and the viewer usable.
 pub const MAX_TRIANGLES: usize = 200_000;
@@ -14,8 +65,10 @@ pub const MAX_TRIANGLES: usize = 200_000;
 pub enum ImportError {
     #[error("the file format is not supported")]
     UnsupportedFormat,
-    #[error("STEP files are not supported")]
-    StepNotSupported,
+    #[error("reading the STEP file took too long")]
+    StepTimeout,
+    #[error("the length unit of the STEP file is not known")]
+    StepUnit,
     #[error("the file is damaged or not a valid model")]
     Invalid,
     #[error("the model contains no triangles")]
@@ -195,7 +248,7 @@ pub fn parse_model(extension: &str, bytes: &[u8]) -> Result<Mesh, ImportError> {
         "stl" => parse_stl(bytes),
         "obj" => parse_obj(bytes),
         "wrl" | "vrml" => parse_wrl(bytes),
-        "step" | "stp" => Err(ImportError::StepNotSupported),
+        "step" | "stp" => parse_step(bytes),
         _ => Err(ImportError::UnsupportedFormat),
     }
 }
@@ -260,11 +313,32 @@ mod tests {
     }
 
     #[test]
-    fn reports_step_as_not_supported() {
+    fn a_model_far_outside_its_footprint_is_suspicious() {
+        let courtyard = [
+            tronic_schematic::Point::new(-1_000_000, -1_000_000),
+            tronic_schematic::Point::new(1_000_000, 1_000_000),
+        ];
+        // A 2 × 2 mm footprint: a model 1.5 mm across fits, one in inches read as mm does not.
+        let small = [-0.75f32, -0.75, 0.0, 0.75, 0.75, 0.0, 0.0, 0.0, 1.0];
+        assert_eq!(overhang(&small, 1.0, courtyard), 0.0);
+        assert!(!overhang_is_suspicious(
+            overhang(&small, 1.0, courtyard),
+            courtyard
+        ));
+        let off = overhang(&small, 25.4, courtyard);
+        assert!((off - (0.75 * 25.4 - 1.0)).abs() < 1e-4, "{off}");
+        assert!(overhang_is_suspicious(off, courtyard));
+        // Y of the model points up: a model above the footprint lies at negative footprint Y.
+        let up = [0.0f32, 5.0, 0.0, 0.1, 5.0, 0.0, 0.0, 5.1, 0.0];
+        assert!((overhang(&up, 1.0, courtyard) - 4.1).abs() < 1e-4);
+    }
+
+    #[test]
+    fn reads_step_and_refuses_a_broken_one() {
         for extension in ["step", "stp", "STEP"] {
             assert_eq!(
                 parse_model(extension, b"ISO-10303-21;"),
-                Err(ImportError::StepNotSupported)
+                Err(ImportError::Invalid)
             );
         }
         assert_eq!(parse_model("dxf", b""), Err(ImportError::UnsupportedFormat));

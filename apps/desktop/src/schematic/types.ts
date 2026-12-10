@@ -22,6 +22,9 @@ export type PinKind =
 
 export type PinDirection = "left" | "right" | "up" | "down";
 
+/** How a pin is drawn, like KiCad's graphic styles; absent means a plain line. */
+export type PinStyle = "line" | "inverted" | "clock" | "inverted_clock" | "input_low" | "output_low" | "falling_edge" | "non_logic";
+
 export interface PinDef {
   number: string;
   name: string;
@@ -31,6 +34,7 @@ export interface PinDef {
   length: number;
   hide_name: boolean;
   hide_number: boolean;
+  style?: PinStyle;
 }
 
 export type Graphic =
@@ -58,8 +62,13 @@ export interface SymbolDef {
     part_number: string | null;
     datasheet: string | null;
     limits: { parameter: string; value: string; unit: string }[];
+    /** Words for the search; absent when empty. */
+    keywords?: string;
+    /** Footprint name patterns with `*` and `?`; absent when empty. */
+    footprint_filters?: string[];
   };
-  provenance: { source: string; author: string; license: string; reviewed: boolean };
+  /** `changes`: what differs from the original it was converted from, as translation keys. */
+  provenance: { source: string; author: string; license: string; reviewed: boolean; changes?: string[] };
 }
 
 export interface Component {
@@ -71,6 +80,14 @@ export interface Component {
   rotation: Rotation;
   mirror: boolean;
   footprint?: string | null;
+  /** Web address or file path of the datasheet; none uses the symbol's. */
+  datasheet?: string | null;
+  /** For ordering; none uses the symbol's. */
+  manufacturer?: string | null;
+  part_number?: string | null;
+  /** Where reference and value start when moved by hand, from `at`; absent puts them beside the symbol. */
+  reference_at?: Point | null;
+  value_at?: Point | null;
 }
 
 export interface Segment {
@@ -113,6 +130,8 @@ export interface Sheet {
   no_connects: Marker[];
   junctions: Marker[];
   instances: SheetInstance[];
+  /** A paper format of its own, other than the frame's. */
+  format?: import("./frame").PaperFormat | null;
 }
 
 export interface SheetEntry {
@@ -163,7 +182,7 @@ export interface Clip {
 }
 
 export type EditCommand =
-  | { type: "place_component"; sheet: number; symbol: string; at: Point; rotation: Rotation; mirror: boolean }
+  | { type: "place_component"; sheet: number; symbol: string; at: Point; rotation: Rotation; mirror: boolean; footprint?: string | null }
   | { type: "add_wires"; sheet: number; points: Point[] }
   | { type: "add_buses"; sheet: number; points: Point[] }
   | { type: "add_label"; sheet: number; at: Point; name: string; kind: LabelKind }
@@ -179,9 +198,14 @@ export type EditCommand =
   | { type: "delete"; sheet: number; ids: number[] }
   | { type: "set_component"; sheet: number; id: number; reference: string; value: string }
   | { type: "set_footprint"; sheet: number; id: number; footprint: string | null }
+  | { type: "set_datasheet"; sheet: number; id: number; datasheet: string | null }
+  | { type: "set_part_number"; sheet: number; id: number; manufacturer: string | null; part_number: string | null }
   | { type: "set_label"; sheet: number; id: number; name: string }
+  | { type: "move_text"; sheet: number; id: number; field: "reference" | "value"; offset: Point | null }
   | { type: "paste"; sheet: number; clip: Clip; delta: Point }
-  | { type: "annotate" };
+  | { type: "annotate" }
+  | { type: "set_frame"; frame: import("./frame").DrawingFrame | null }
+  | { type: "set_sheet_format"; sheet: number; format: import("./frame").PaperFormat | null };
 
 export interface CustomPartSpec {
   id: string;

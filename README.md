@@ -14,7 +14,7 @@ Elektronik-CAD für Schaltplan und Leiterplatte. Rust-Kern, Tauri-Desktop-App, R
 - Liste zuletzt verwendeter Projekte
 - Sprachen de-DE, en-US, zh-CN und fr-FR, jederzeit umschaltbar und dauerhaft gespeichert
 - Schaltplan: Bauteile, Leitungen, Busse, Netzlabel, mehrere Seiten, hierarchische Blöcke, Rückgängig, Kopieren, Spiegeln, Drehen, Referenznummerierung
-- Eigene Bauteilbibliothek mit 18 Kategorien, eigene Bauteile, Bibliotheksdateien
+- Eigene Bauteilbibliothek mit 18 Kategorien, Bauteil-Designer, eigene Bibliotheksordner mit einer Datei je Bauteil ([Spezifikation](docs/specs/libraries.md)), KiCad-Bibliotheken als Quelle
 - ERC mit Markierung in der Grafik, Netzliste mit Export
 - Leiterplatte: 1 bis 8 Lagen, Abgleich mit dem Schaltplan, Platzieren, Leiterbahnen, Vias, Kupferflächen, Luftlinien, Längenanzeige
 - Autorouter mit Vorschau und Rückgängig, dessen Ergebnisse den DRC bestehen
@@ -28,9 +28,9 @@ Elektronik-CAD für Schaltplan und Leiterplatte. Rust-Kern, Tauri-Desktop-App, R
 - Erweiterungen: eigene Werkzeuge in jeder Sprache ([Anleitung](docs/EXTENSIONS.md)), nur nach Zustimmung und nur in der geprüften Fassung.
 - Fremdkomponenten: Alle verwendeten Programme und Quelltexte mit ihren Lizenzen stehen in der Anwendung unter Hilfe.
 - Teamarbeit: Teams mit fünf Rollen, Einladungen, Bereiche und Sperren, die der Server am Inhalt prüft, automatisches Zusammenführen getrennter Bereiche, Kommentare, Audit-Protokoll, Teamserver zum Selbstbetrieb ([Grenzen](docs/specs/team.md), [Anleitung](docs/SELF_HOSTING.md))
-- 3D-Ansicht: Platte mit Kupfer und Bauteilen, Import von STL, OBJ und WRL, Kollisions-, Abstands- und Höhenprüfung. STEP wird nicht gelesen ([Grenzen](docs/specs/view3d.md))
+- 3D-Ansicht: Platte mit Kupfer und Bauteilen, Import von STEP, STL, OBJ und WRL, Kollisions-, Abstands- und Höhenprüfung, Export der Platine als STEP. STEP-Modelle ohne Farben ([Grenzen](docs/specs/view3d.md))
 
-Vollständig geprüft nur unter Windows 11. Unter Ubuntu 26.04 in WSL laufen alle Rust- und Oberflächentests, und die Anwendung installiert und startet (`scripts/verify_linux.py`), wurde dort aber nicht bedient. macOS ist ungetestet.
+Vollständig geprüft nur unter Windows 11. Unter Ubuntu 26.04 in WSL laufen alle Rust- und Oberflächentests, und die Anwendung installiert und startet (`scripts/verify_linux.py`). In der CI bedient `e2e/linux.mjs` einen Teil der Oberfläche unter Linux. Unter macOS liefen nur die Rust-Tests.
 
 ## Entwicklung
 
@@ -55,20 +55,30 @@ node scripts/quality.mjs
 | Pfad | Inhalt |
 |---|---|
 | `crates/tronic-core` | Domänenmodell, ohne I/O und UI |
-| `crates/tronic-project` | Dateiformat, atomares Speichern, Sitzung |
+| `crates/tronic-project` | Dateiformat, atomares Speichern, Sitzung, automatische Sicherung, Archiv, Bibliotheksordner |
 | `crates/tronic-appdata` | Einstellungen und Projektliste in SQLite |
 | `crates/tronic-schematic` | Schaltplan-Modell, Befehle, Verbindungen, Netzliste |
-| `crates/tronic-library` | Eigene Bauteilbibliothek |
+| `crates/tronic-library` | Eingebaute Bauteilbibliothek, Bibliotheksdatei |
 | `crates/tronic-erc` | Elektrische Regelprüfung |
 | `crates/tronic-pcb` | Platinenmodell, Befehle, Kupferanalyse, Flächen |
 | `crates/tronic-drc` | Designregelprüfung |
 | `crates/tronic-router` | Autorouter |
 | `crates/tronic-fab` | Gerber, Excellon, Listen |
+| `crates/tronic-gerber` | Eigener Leser für Gerber und Excellon, Vergleich mit der Platine |
+| `crates/tronic-readiness` | Prüfliste „bestellbereit“ |
+| `crates/tronic-profiles` | Fertigerprofile |
+| `crates/tronic-prices` | Preise und Verfügbarkeit der Stückliste |
+| `crates/tronic-step` | STEP-Export der Platine |
+| `crates/tronic-stepread` | STEP-Leser für 3D-Modelle |
 | `crates/tronic-sim` | Eigene Simulations-Engine |
 | `crates/tronic-3d` | 3D-Szene, Modellimport, mechanische Prüfung |
 | `crates/tronic-storage` | Speicheranbieter, Synchronisierung, Sicherung |
 | `services/cloud` | Clouddienst: Konten, Speicher, Ereignisse |
 | `crates/tronic-ai` | KI-Anbieter, Zustimmung, Änderungsvorschläge, Regelanalyse |
+| `crates/tronic-kicad` | Import von KiCad-Bibliotheken, -Schaltplänen und -Leiterplatten |
+| `crates/tronic-easyeda` | Import von EasyEDA-Standard-Dateien |
+| `crates/tronic-update` | Signierte Updates |
+| `crates/tronic-extensions` | Erweiterungen |
 | `apps/desktop/src-tauri` | Dünne Tauri-Befehlsschicht |
 | `apps/desktop/src` | React-Oberfläche und Übersetzungen |
 | `apps/desktop/e2e` | End-to-End-Test gegen die echte Anwendung |
@@ -80,4 +90,4 @@ node scripts/quality.mjs
 
 ## Lizenz
 
-[Apache-2.0](LICENSE), siehe auch [NOTICE](NOTICE). Fremdkomponenten stehen unter ihren eigenen Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[Apache-2.0](LICENSE), siehe auch [NOTICE](NOTICE) und die [Haftungsbeschränkung](DISCLAIMER.md). Fremdkomponenten stehen unter ihren eigenen Lizenzen: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

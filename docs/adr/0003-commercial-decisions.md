@@ -2,7 +2,7 @@
 
 **Überholt durch [ADR 0004](0004-open-source.md): TronicCAD ist freie Software. Dieses Dokument ist nur noch Geschichte.**
 
-Stand 04.11.2026. Status: vom Auftraggeber entschieden und in Phase 8 technisch umgesetzt, siehe [docs/specs/license.md](../specs/license.md). Die Anbindung an Paddle ist nicht gegen Paddle geprüft, weil das Konto fehlt.
+Stand 04.11.2026. Status: vom Auftraggeber entschieden und in Phase 8 technisch umgesetzt, Die Spezifikation `docs/specs/license.md` ist mit ADR 0004 entfernt worden, sie liegt in der Git-Geschichte (Commit 14a237e). Die Anbindung an Paddle ist nicht gegen Paddle geprüft, weil das Konto fehlt.
 
 Rechtlich ungeprüft: Diese Festlegungen sind Produktentscheidungen, keine geprüften Vertragsbedingungen.
 

@@ -1,0 +1,29 @@
+[package]
+name = "tronic-pdf"
+description = "TronicCAD's PDF writer: vector pages with embedded Noto fonts (Latin and Chinese), images and bookmarks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Writes the PDF objects (MIT OR Apache-2.0).
+pdf-writer = "0.15"
+# Keeps only the glyphs used, so a page does not carry a whole Chinese font (MIT OR Apache-2.0).
+subsetter = "0.2"
+# Reads glyph ids and widths of the fonts (MIT OR Apache-2.0).
+ttf-parser = "0.25"
+# Decodes a PNG logo into pixels for the PDF (MIT OR Apache-2.0).
+png = "0.18"
+# Compresses streams and fonts (MIT OR Zlib OR Apache-2.0).
+miniz_oxide = "0.8"
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+# An independent reader for the tests (MIT).
+pdf-extract = "0.12"

@@ -1,0 +1,22 @@
+[package]
+name = "tronic-step"
+description = "TronicCAD's STEP writer: the board with its holes and parts as exact solids (AP214) for enclosure CAD."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tronic-pcb.workspace = true
+tronic-3d.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tronic-fab.workspace = true
+tronic-library.workspace = true
+tronic-schematic.workspace = true
+
+[lints]
+workspace = true

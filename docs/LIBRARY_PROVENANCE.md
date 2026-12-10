@@ -8,50 +8,170 @@ Alle Symbole wurden für dieses Projekt neu gezeichnet. **Geprüft** bedeutet: E
 
 | ID | Name | Kategorie | Pins | Quelle | Autor | Lizenz | Geprüft |
 |---|---|---|---|---|---|---|---|
-| `device:resistor` | Resistor | resistors | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:potentiometer` | Potentiometer | resistors | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:capacitor` | Capacitor | capacitors | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:capacitor_polarized` | Capacitor, polarized | capacitors | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:inductor` | Inductor | inductors | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:diode` | Diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:diode_zener` | Zener diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:diode_schottky` | Schottky diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:led` | LED | leds | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:npn` | NPN transistor | transistors | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:pnp` | PNP transistor | transistors | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:nmos` | N-channel MOSFET | mosfets | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `device:pmos` | P-channel MOSFET | mosfets | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `analog:opamp` | Op-amp | opamps | 5 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `analog:lm358` | LM358 | opamps | 8 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `mcu:generic_24` | Microcontroller, generic 24 pin | microcontrollers | 24 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `cpu:generic_30` | Processor, generic 30 pin | processors | 30 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `power:regulator_linear` | Linear regulator | regulators | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `power:7805` | 7805 | regulators | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `relay:spdt` | Relay SPDT | relays | 5 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `sensor:analog` | Sensor, analog output | sensors | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `sensor:i2c` | Sensor, I2C | sensors | 4 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `display:i2c` | Display, I2C | displays | 4 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `display:char_16x2` | Character LCD 16x2 | displays | 16 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `timer:ne555` | NE555 | logic | 8 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `logic:not` | Inverter | logic | 4 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `logic:and2` | AND 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `logic:nand2` | NAND 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `logic:or2` | OR 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `logic:nor2` | NOR 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `logic:xor2` | XOR 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `supply:gnd` | GND | supply | 1 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `supply:vcc` | VCC | supply | 1 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `supply:5v` | +5V | supply | 1 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `supply:3v3` | +3V3 | supply | 1 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `supply:12v` | +12V | supply | 1 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `connector:1x02` | Conn 1x02 | connectors | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `connector:1x03` | Conn 1x03 | connectors | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `connector:1x04` | Conn 1x04 | connectors | 4 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `connector:1x06` | Conn 1x06 | connectors | 6 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `connector:1x08` | Conn 1x08 | connectors | 8 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `connector:1x10` | Conn 1x10 | connectors | 10 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `sim:vsource` | Voltage source | simulation | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `sim:isource` | Current source | simulation | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
+| `device:resistor` | Resistor | resistors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:potentiometer` | Potentiometer | resistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:capacitor` | Capacitor | capacitors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:capacitor_polarized` | Capacitor, polarized | capacitors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:inductor` | Inductor | inductors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode` | Diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode_zener` | Zener diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode_schottky` | Schottky diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:led` | LED | leds | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:npn` | NPN transistor | transistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:pnp` | PNP transistor | transistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:nmos` | N-channel MOSFET | mosfets | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:pmos` | P-channel MOSFET | mosfets | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `analog:opamp` | Op-amp | opamps | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `analog:lm358` | LM358 | opamps | 8 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `mcu:generic_24` | Microcontroller, generic 24 pin | microcontrollers | 24 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `cpu:generic_30` | Processor, generic 30 pin | processors | 30 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `power:regulator_linear` | Linear regulator | regulators | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `power:7805` | 7805 | regulators | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `relay:spdt` | Relay SPDT | relays | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `sensor:analog` | Sensor, analog output | sensors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `sensor:i2c` | Sensor, I2C | sensors | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `display:i2c` | Display, I2C | displays | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `display:char_16x2` | Character LCD 16x2 | displays | 16 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `timer:ne555` | NE555 | logic | 8 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:not` | Inverter | logic | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:and2` | AND 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:nand2` | NAND 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:or2` | OR 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:nor2` | NOR 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:xor2` | XOR 2 | logic | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:gnd` | GND | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:vcc` | VCC | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:5v` | +5V | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:3v3` | +3V3 | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:12v` | +12V | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:trimmer` | Trimmer | resistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:thermistor_ntc` | Thermistor NTC | resistors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:varistor` | Varistor | resistors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:ferrite_bead` | Ferrite bead | inductors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:photodiode` | Photodiode | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diac` | Diac | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:thyristor` | Thyristor | thyristors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:triac` | Triac | thyristors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:bridge_rectifier` | Bridge rectifier | diodes | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:crystal` | Crystal | crystals | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `switch:push` | Push button | switches | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `switch:spst` | Switch | switches | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `switch:reed` | Reed switch | switches | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `switch:spdt` | Changeover switch | switches | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:fuse` | Fuse | fuses | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:buzzer` | Buzzer | acoustics | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:speaker` | Speaker | acoustics | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:motor_dc` | DC motor | motors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `driver:uln2003` | ULN2003 | drivers | 16 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:74hc595` | 74HC595 | logic | 16 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:cd4060` | CD4060 | logic | 16 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `analog:lm324` | LM324 | opamps | 14 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `analog:lm386` | LM386 | opamps | 8 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `analog:lm393` | LM393 | comparators | 8 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `devboard:arduino_nano` | Arduino Nano | devboards | 30 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `devboard:rpi_pico` | Raspberry Pi Pico | devboards | 40 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `devboard:arduino_uno` | Arduino Uno R3 (shield) | devboards | 32 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `devboard:rpi_gpio` | Raspberry Pi GPIO header | devboards | 40 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `connector:1x02` | Conn 1x02 | connectors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `connector:1x03` | Conn 1x03 | connectors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `connector:1x04` | Conn 1x04 | connectors | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `connector:1x06` | Conn 1x06 | connectors | 6 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `connector:1x08` | Conn 1x08 | connectors | 8 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `connector:1x10` | Conn 1x10 | connectors | 10 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `sim:vsource` | Voltage source | simulation | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `sim:isource` | Current source | simulation | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:earth` | Earth | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:earth_protective` | Protective earth | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:earth_functional` | Functional earth | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:chassis` | Chassis | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `supply:equipotential` | Equipotential bonding | supply | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:source_voltage` | Voltage source | sources | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:source_current` | Current source | sources | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:cell` | Cell | sources | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:battery` | Battery | sources | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:signal_generator` | Signal generator | sources | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:sine_generator` | Sine generator | sources | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:square_generator` | Square wave generator | sources | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:transformer` | Transformer | inductors | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:current_transformer` | Current transformer | inductors | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:filter_highpass` | High-pass filter | filters | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:filter_lowpass` | Low-pass filter | filters | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:filter_bandpass` | Band-pass filter | filters | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:filter_bandstop` | Band-stop filter | filters | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:filter_allpass` | All-pass filter | filters | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:surge_arrester` | Surge arrester | protection | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:spark_gap` | Spark gap | protection | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:gas_discharge_tube` | Gas discharge tube | protection | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:circuit_breaker` | Circuit breaker | fuses | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:switch_nc` | Switch, normally closed | switches | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:pushbutton_nc` | Push button, normally closed | switches | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:limit_switch_no` | Limit switch, normally open | switches | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:limit_switch_nc` | Limit switch, normally closed | switches | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:switch_delayed` | Make contact, delayed on operation | switches | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:switch_center_off` | Two-way switch with centre off | switches | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:switch_changeover_mbb` | Changeover contact without interruption | switches | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:switch_rotary4` | Rotary switch, 4 positions | switches | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `relay:coil` | Relay coil | relays | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `relay:coil_slow_release` | Relay coil, slow release | relays | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `relay:coil_slow_operate` | Relay coil, slow operate | relays | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `relay:thermal` | Thermal relay | relays | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `relay:latching` | Latching relay coil | relays | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:resistor_tapped` | Resistor with tap | resistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:shunt` | Shunt | resistors | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:resistor_variable` | Variable resistor | resistors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:thermistor_ptc` | PTC thermistor | resistors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:heater` | Heating element | resistors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:photoresistor` | Photoresistor | optoelectronics | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:capacitor_variable` | Variable capacitor | capacitors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:capacitor_trimmer` | Trimmer capacitor | capacitors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:capacitor_feedthrough` | Feed-through capacitor | capacitors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:lamp` | Lamp | lamps | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:glow_lamp` | Glow lamp | lamps | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:fluorescent_lamp` | Fluorescent lamp | lamps | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:inductor_tapped` | Inductor with tap | inductors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:inductor_core` | Inductor with magnetic core | inductors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:inductor_core_gap` | Inductor, core with air gap | inductors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:inductor_variable` | Variable inductor | inductors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:crystal_3pin` | Crystal, three electrodes | crystals | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode_tunnel` | Tunnel diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode_tvs` | Suppressor diode, bidirectional | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode_varactor` | Varactor diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode_backward` | Backward diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode_temperature` | Temperature-sensing diode | diodes | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:diode_shockley` | Shockley diode | thyristors | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:thyristor_ngate` | Thyristor, anode gate | thyristors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:thyristor_gto` | Gate turn-off thyristor (GTO) | thyristors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:thyristor_tetrode` | Thyristor tetrode | thyristors | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:phototransistor` | Phototransistor | optoelectronics | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:optocoupler` | Optocoupler | optoelectronics | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:npn_darlington` | NPN Darlington transistor | transistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:ujt_n` | Unijunction transistor | transistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:jfet_n` | N-channel JFET | transistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:jfet_p` | P-channel JFET | transistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:nmos_depletion` | N-channel MOSFET, depletion | mosfets | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:pmos_depletion` | P-channel MOSFET, depletion | mosfets | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:igbt_n` | IGBT, N-channel | transistors | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:xnor2` | XNOR 2 | logic | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:buffer` | Buffer | logic | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:schmitt_inverter` | Schmitt trigger inverter | logic | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:and3` | AND 3 | logic | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:nand3` | NAND 3 | logic | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:or3` | OR 3 | logic | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:monoflop` | Monostable | flipflops | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:astable` | Astable multivibrator | flipflops | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:rs_flipflop` | RS flip-flop | flipflops | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:d_flipflop` | D flip-flop | flipflops | 6 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:jk_flipflop` | JK flip-flop | flipflops | 6 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:counter4` | Binary counter, 4 bits | flipflops | 7 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `logic:shift_register4` | Shift register, 4 bits | flipflops | 7 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `analog:opamp_din` | Op-amp, DIN symbol | opamps | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `analog:amplifier` | Amplifier | opamps | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `analog:ota` | Transconductance amplifier | opamps | 5 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:microphone` | Microphone | acoustics | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:microphone_electret` | Electret microphone | acoustics | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:headphone` | Headphone | acoustics | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:antenna` | Antenna | antennas | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `device:antenna_dipole` | Dipole antenna | antennas | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
 
 ## Footprints
 
@@ -59,25 +179,50 @@ Maße sind typische Werte gängiger Gehäuse, **nicht gegen Herstellerzeichnunge
 
 | ID | Name | Pads | Quelle | Autor | Lizenz | Geprüft |
 |---|---|---|---|---|---|---|
-| `chip:0603` | Chip 0603 | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `chip:0805` | Chip 0805 | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `chip:1206` | Chip 1206 | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `sot:23` | SOT-23 | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `sot:223` | SOT-223 | 4 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `to:220_vertical` | TO-220 vertical | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `led:5mm` | LED 5 mm | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `hole:m3` | Mounting hole M3 | 1 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `soic:8` | SOIC-8 | 8 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `soic:14` | SOIC-14 | 14 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `soic:16` | SOIC-16 | 16 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `soic:24w` | SOIC-24 wide | 24 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `dip:8` | DIP-8 | 8 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `dip:14` | DIP-14 | 14 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `dip:16` | DIP-16 | 16 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `header:1x02` | Header 1x02 2.54 mm | 2 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `header:1x03` | Header 1x03 2.54 mm | 3 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `header:1x04` | Header 1x04 2.54 mm | 4 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `header:1x06` | Header 1x06 2.54 mm | 6 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `header:1x08` | Header 1x08 2.54 mm | 8 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `header:1x10` | Header 1x10 2.54 mm | 10 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
-| `header:1x16` | Header 1x16 2.54 mm | 16 | TronicCAD built-in library | TronicCAD project | TronicCAD proprietary | nein |
+| `chip:0201` | Chip 0201 | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `chip:0402` | Chip 0402 | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `chip:0603` | Chip 0603 | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `chip:0805` | Chip 0805 | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `chip:1206` | Chip 1206 | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `sot:23` | SOT-23 | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `sot:223` | SOT-223 | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `to:220_vertical` | TO-220 vertical | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `led:5mm` | LED 5 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `led:3mm` | LED 3 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `axial:p10.16` | Axial 0207, 10.16 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `axial:r_carbon_0.5w_p12.70` | Resistor carbon film 0.5 W (3.2 x 9 mm), 12.70 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `axial:r_metal_0207_p10.16` | Resistor metal film 0207 (2.5 x 6.3 mm), 10.16 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `axial:do41` | DO-41, 10.16 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `radial:elko_d5_p2.0` | Radial elko 5 mm, 2.0 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `radial:disc_p5.08` | Ceramic disc, 5.08 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `hole:m3` | Mounting hole M3 | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `hole:m2_5` | Mounting hole M2.5 (HAT) | 1 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `board:arduino_uno` | Arduino Uno R3 headers | 32 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `soic:8` | SOIC-8 | 8 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `soic:14` | SOIC-14 | 14 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `soic:16` | SOIC-16 | 16 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `soic:24w` | SOIC-24 wide | 24 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `dip:8` | DIP-8 | 8 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `dip:14` | DIP-14 | 14 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `dip:16` | DIP-16 | 16 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `header:1x02` | Header 1x02 2.54 mm | 2 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `header:1x03` | Header 1x03 2.54 mm | 3 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `header:1x04` | Header 1x04 2.54 mm | 4 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `header:1x06` | Header 1x06 2.54 mm | 6 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `header:1x08` | Header 1x08 2.54 mm | 8 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `header:1x10` | Header 1x10 2.54 mm | 10 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `header:1x16` | Header 1x16 2.54 mm | 16 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `header:2x20` | Header 2x20 2.54 mm | 40 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `module:arduino_nano` | Arduino Nano | 30 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+| `module:rpi_pico` | Raspberry Pi Pico | 40 | TronicCAD built-in library | TronicCAD project | Apache-2.0 | nein |
+
+## Vorlagen
+
+Umriss, Bohrungen und Leistenlage der Vorlagen (`crates/tronic-library/src/templates.rs`). Die Zahlen sind Maße aus den genannten Zeichnungen; übernommen wurde keine Datei. **Von einer Person gegen die Zeichnung zu prüfen**, bevor eine Platine danach gefertigt wird.
+
+| Vorlage | Quelle der Maße | Eigene Festlegungen |
+|---|---|---|
+| `rpi_hat` | Raspberry Pi, „HAT board mechanical specification“ (2014/2018), `hat-board-mechanical.pdf` im Repository raspberrypi/hats: 65 × 56,5 mm, Ecken R 3 mm, Bohrungen 2,75 mm mit Lötauge 6,2 mm 3,5 mm vom Rand, GPIO-Leiste mittig auf der Lochlinie, Displayausschnitt 5 × 17 mm | Lage von Pin 1 und der geraden Pins am Rand nach der Belegung des Raspberry Pi; Kameraschlitz fehlt (keine inneren Ausschnitte) |
+| `arduino_uno_shield` | Uno-R3-Zeichnung in mil von Wayne and Layne (`arduino_uno_drawing.svg`, für Rev3 aktualisiert): Umriss 2700 × 2100 mil, Bohrungen 125 mil; Leistenlage abgeglichen mit dem KiCad-Footprint `Module:Arduino_UNO_R3_WithMountingHoles` und der Pinbelegung des KiCad-Symbols `MCU_Module:Arduino_UNO_R3` | Pinnummern 1–32 wie das KiCad-Symbol; Abstände exakt in mil statt der auf 0,01 mm gerundeten KiCad-Werte |
+| `pico_carrier` | Raspberry-Pi-Pico-Footprint der eigenen Bibliothek | Größe 40 × 64 mm und M3-Bohrungen 3,5 mm vom Rand sind ein Vorschlag von TronicCAD |
+| `eurocard` | Europakarte 160 × 100 mm | M3-Bohrungen 5 mm vom Rand sind ein Vorschlag von TronicCAD; die Norm sieht keine vor |

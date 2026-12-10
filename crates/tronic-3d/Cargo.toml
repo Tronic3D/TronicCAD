@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 tronic-pcb.workspace = true
 tronic-schematic.workspace = true
+tronic-stepread.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 

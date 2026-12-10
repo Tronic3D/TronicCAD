@@ -1,0 +1,192 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 2230 >>
+stream
+BT /F1 14 Tf 1 0 0 1 60 800 Tm (TST8051 Data Sheet) Tj ET
+BT /F1 10 Tf 1 0 0 1 60 780 Tm (1. Pin Configuration) Tj ET
+BT /F1 6 Tf 1 0 0 1 120 700 Tm (1) Tj ET
+BT /F1 6 Tf 1 0 0 1 92 700 Tm (VCC) Tj ET
+BT /F1 6 Tf 1 0 0 1 120 688 Tm (2) Tj ET
+BT /F1 6 Tf 1 0 0 1 92 688 Tm (RX) Tj ET
+BT /F1 6 Tf 1 0 0 1 120 676 Tm (3) Tj ET
+BT /F1 6 Tf 1 0 0 1 92 676 Tm (TX) Tj ET
+BT /F1 6 Tf 1 0 0 1 120 664 Tm (4) Tj ET
+BT /F1 6 Tf 1 0 0 1 92 664 Tm (GND) Tj ET
+BT /F1 6 Tf 1 0 0 1 160 664 Tm (5) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 664 Tm (SCK) Tj ET
+BT /F1 6 Tf 1 0 0 1 160 676 Tm (6) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 676 Tm (MISO) Tj ET
+BT /F1 6 Tf 1 0 0 1 160 688 Tm (7) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 688 Tm (MOSI) Tj ET
+BT /F1 6 Tf 1 0 0 1 160 700 Tm (8) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 700 Tm (RESET) Tj ET
+BT /F1 7 Tf 1 0 0 1 125 640 Tm (8 PDIP) Tj ET
+BT /F1 6 Tf 1 0 0 1 398 695 Tm (1) Tj ET
+BT /F1 6 Tf 1 0 0 1 376 695 Tm (P1) Tj ET
+BT /F1 6 Tf 0 1 -1 0 405 658 Tm (5) Tj ET
+BT /F1 6 Tf 0 1 -1 0 405 632 Tm (B1) Tj ET
+BT /F1 6 Tf 1 0 0 1 442 665 Tm (9) Tj ET
+BT /F1 6 Tf 1 0 0 1 454 665 Tm (R1) Tj ET
+BT /F1 6 Tf 0 1 -1 0 435 702 Tm (13) Tj ET
+BT /F1 6 Tf 0 1 -1 0 435 712 Tm (T1) Tj ET
+BT /F1 6 Tf 1 0 0 1 398 685 Tm (2) Tj ET
+BT /F1 6 Tf 1 0 0 1 376 685 Tm (P2) Tj ET
+BT /F1 6 Tf 0 1 -1 0 415 658 Tm (6) Tj ET
+BT /F1 6 Tf 0 1 -1 0 415 632 Tm (B2) Tj ET
+BT /F1 6 Tf 1 0 0 1 442 675 Tm (10) Tj ET
+BT /F1 6 Tf 1 0 0 1 454 675 Tm (R2) Tj ET
+BT /F1 6 Tf 0 1 -1 0 425 702 Tm (14) Tj ET
+BT /F1 6 Tf 0 1 -1 0 425 712 Tm (T2) Tj ET
+BT /F1 6 Tf 1 0 0 1 398 675 Tm (3) Tj ET
+BT /F1 6 Tf 1 0 0 1 376 675 Tm (P3) Tj ET
+BT /F1 6 Tf 0 1 -1 0 425 658 Tm (7) Tj ET
+BT /F1 6 Tf 0 1 -1 0 425 632 Tm (B3) Tj ET
+BT /F1 6 Tf 1 0 0 1 442 685 Tm (11) Tj ET
+BT /F1 6 Tf 1 0 0 1 454 685 Tm (R3) Tj ET
+BT /F1 6 Tf 0 1 -1 0 415 702 Tm (15) Tj ET
+BT /F1 6 Tf 0 1 -1 0 415 712 Tm (T3) Tj ET
+BT /F1 6 Tf 1 0 0 1 398 665 Tm (4) Tj ET
+BT /F1 6 Tf 1 0 0 1 376 665 Tm (P4) Tj ET
+BT /F1 6 Tf 0 1 -1 0 435 658 Tm (8) Tj ET
+BT /F1 6 Tf 0 1 -1 0 435 632 Tm (B4) Tj ET
+BT /F1 6 Tf 1 0 0 1 442 695 Tm (12) Tj ET
+BT /F1 6 Tf 1 0 0 1 454 695 Tm (R4) Tj ET
+BT /F1 6 Tf 0 1 -1 0 405 702 Tm (16) Tj ET
+BT /F1 6 Tf 0 1 -1 0 405 712 Tm (T4) Tj ET
+BT /F1 7 Tf 1 0 0 1 395 610 Tm (16 QFN) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 4419 >>
+stream
+BT /F1 10 Tf 1 0 0 1 60 800 Tm (2. Package Outline Dimensions) Tj ET
+BT /F1 8 Tf 1 0 0 1 60 760 Tm (8-Lead PDIP \(300 mil\)) Tj ET
+BT /F1 6 Tf 1 0 0 1 130 744 Tm (MILLIMETERS) Tj ET
+BT /F1 6 Tf 1 0 0 1 252 744 Tm (INCHES) Tj ET
+BT /F1 6 Tf 1 0 0 1 60 732 Tm (SYMBOL) Tj ET
+BT /F1 6 Tf 1 0 0 1 110 732 Tm (MIN) Tj ET
+BT /F1 6 Tf 1 0 0 1 144 732 Tm (NOM) Tj ET
+BT /F1 6 Tf 1 0 0 1 178 732 Tm (MAX) Tj ET
+BT /F1 6 Tf 1 0 0 1 232 732 Tm (MIN) Tj ET
+BT /F1 6 Tf 1 0 0 1 266 732 Tm (NOM) Tj ET
+BT /F1 6 Tf 1 0 0 1 300 732 Tm (MAX) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 720 Tm (A) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 720 Tm (5.33) Tj ET
+BT /F1 6 Tf 1 0 0 1 298 720 Tm (.210) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 710 Tm (A1) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 710 Tm (0.38) Tj ET
+BT /F1 6 Tf 1 0 0 1 230 710 Tm (.015) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 700 Tm (b) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 700 Tm (0.36) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 700 Tm (0.46) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 700 Tm (0.56) Tj ET
+BT /F1 6 Tf 1 0 0 1 230 700 Tm (.014) Tj ET
+BT /F1 6 Tf 1 0 0 1 264 700 Tm (.018) Tj ET
+BT /F1 6 Tf 1 0 0 1 298 700 Tm (.022) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 690 Tm (c) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 690 Tm (0.20) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 690 Tm (0.25) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 690 Tm (0.36) Tj ET
+BT /F1 6 Tf 1 0 0 1 230 690 Tm (.008) Tj ET
+BT /F1 6 Tf 1 0 0 1 264 690 Tm (.010) Tj ET
+BT /F1 6 Tf 1 0 0 1 298 690 Tm (.014) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 680 Tm (D) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 680 Tm (9.02) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 680 Tm (9.27) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 680 Tm (10.16) Tj ET
+BT /F1 6 Tf 1 0 0 1 230 680 Tm (.355) Tj ET
+BT /F1 6 Tf 1 0 0 1 264 680 Tm (.365) Tj ET
+BT /F1 6 Tf 1 0 0 1 298 680 Tm (.400) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 670 Tm (E1) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 670 Tm (6.10) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 670 Tm (6.35) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 670 Tm (7.11) Tj ET
+BT /F1 6 Tf 1 0 0 1 230 670 Tm (.240) Tj ET
+BT /F1 6 Tf 1 0 0 1 264 670 Tm (.250) Tj ET
+BT /F1 6 Tf 1 0 0 1 298 670 Tm (.280) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 660 Tm (e) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 660 Tm (2.54 BSC) Tj ET
+BT /F1 6 Tf 1 0 0 1 264 660 Tm (.100 BSC) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 650 Tm (eA) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 650 Tm (7.62 BSC) Tj ET
+BT /F1 6 Tf 1 0 0 1 264 650 Tm (.300 BSC) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 640 Tm (L) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 640 Tm (2.92) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 640 Tm (3.30) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 640 Tm (3.81) Tj ET
+BT /F1 6 Tf 1 0 0 1 230 640 Tm (.115) Tj ET
+BT /F1 6 Tf 1 0 0 1 264 640 Tm (.130) Tj ET
+BT /F1 6 Tf 1 0 0 1 298 640 Tm (.150) Tj ET
+BT /F1 6 Tf 1 0 0 1 60 616 Tm (Notes: dimensions D and E1 do not include mold flash.) Tj ET
+BT /F1 8 Tf 1 0 0 1 60 560 Tm (16-Lead QFN 3x3 mm) Tj ET
+BT /F1 6 Tf 1 0 0 1 130 544 Tm (MILLIMETERS) Tj ET
+BT /F1 6 Tf 1 0 0 1 60 532 Tm (SYMBOL) Tj ET
+BT /F1 6 Tf 1 0 0 1 110 532 Tm (MIN) Tj ET
+BT /F1 6 Tf 1 0 0 1 144 532 Tm (TYP) Tj ET
+BT /F1 6 Tf 1 0 0 1 178 532 Tm (MAX) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 520 Tm (A) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 520 Tm (0.80) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 520 Tm (0.90) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 520 Tm (1.00) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 510 Tm (A1) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 510 Tm (0.00) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 510 Tm (0.02) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 510 Tm (0.05) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 500 Tm (b) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 500 Tm (0.18) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 500 Tm (0.25) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 500 Tm (0.30) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 490 Tm (D) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 490 Tm (2.90) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 490 Tm (3.00) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 490 Tm (3.10) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 480 Tm (D2) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 480 Tm (1.55) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 480 Tm (1.70) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 480 Tm (1.80) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 470 Tm (E) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 470 Tm (2.90) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 470 Tm (3.00) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 470 Tm (3.10) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 460 Tm (E2) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 460 Tm (1.55) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 460 Tm (1.70) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 460 Tm (1.80) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 450 Tm (e) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 450 Tm (0.50) Tj ET
+BT /F1 6 Tf 1 0 0 1 66 440 Tm (L) Tj ET
+BT /F1 6 Tf 1 0 0 1 108 440 Tm (0.30) Tj ET
+BT /F1 6 Tf 1 0 0 1 142 440 Tm (0.40) Tj ET
+BT /F1 6 Tf 1 0 0 1 176 440 Tm (0.50) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000002529 00000 n 
+0000002655 00000 n 
+0000007126 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+7223
+%%EOF

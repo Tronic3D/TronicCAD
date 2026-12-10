@@ -364,6 +364,7 @@ mod tests {
                 at: Point::new(0, 0),
                 rotation: Rotation::R0,
                 mirror: false,
+                footprint: None,
             })
             .unwrap();
         ours.schematic = editor.doc().clone();

@@ -52,6 +52,69 @@ fn create_refuses_to_replace_an_existing_file() {
 }
 
 #[test]
+fn create_in_makes_a_folder_for_the_project() {
+    let dir = tempdir().unwrap();
+    let session = ProjectSession::create_in(dir.path(), "Blinker", "", true).unwrap();
+    let expected = dir.path().join("Blinker").join("Blinker.tronic");
+    assert_eq!(session.path(), expected);
+    assert!(expected.is_file());
+    let flat = ProjectSession::create_in(dir.path(), "Flach", "", false).unwrap();
+    assert_eq!(flat.path(), dir.path().join("Flach.tronic"));
+}
+
+#[test]
+fn a_board_given_at_creation_is_saved_and_not_undoable() {
+    let dir = tempdir().unwrap();
+    let mm = 1_000_000;
+    let board = tronic_pcb::Board {
+        outline: vec![
+            tronic_schematic::Point { x: 0, y: 0 },
+            tronic_schematic::Point { x: 100 * mm, y: 0 },
+            tronic_schematic::Point {
+                x: 100 * mm,
+                y: 80 * mm,
+            },
+            tronic_schematic::Point { x: 0, y: 80 * mm },
+        ],
+        ..Default::default()
+    };
+    let session = ProjectSession::create_in_with(
+        dir.path(),
+        "Platine",
+        "",
+        true,
+        Default::default(),
+        board.clone(),
+    )
+    .unwrap();
+    assert_eq!(session.board().outline, board.outline);
+    assert!(!session.pcb_can_undo(), "the outline is no step to undo");
+    assert!(!session.is_dirty(), "nothing unsaved");
+    let reopened = ProjectSession::open(session.path()).unwrap();
+    assert_eq!(reopened.board().outline, board.outline);
+}
+
+#[test]
+fn create_in_leaves_no_folder_behind_when_it_fails() {
+    let dir = tempdir().unwrap();
+    assert!(matches!(
+        ProjectSession::create_in(dir.path(), "   ", "", true),
+        Err(ProjectError::Validation(_))
+    ));
+    assert!(matches!(
+        ProjectSession::create_in(dir.path(), "CON", "", true),
+        Err(ProjectError::InvalidFileName { .. })
+    ));
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+    // A second project of the same name does not touch the first.
+    ProjectSession::create_in(dir.path(), "Zweimal", "", true).unwrap();
+    assert!(matches!(
+        ProjectSession::create_in(dir.path(), "Zweimal", "", true),
+        Err(ProjectError::AlreadyExists { .. })
+    ));
+}
+
+#[test]
 fn create_with_invalid_name_writes_nothing() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("a.tronic");
@@ -212,4 +275,78 @@ fn paths_with_non_ascii_characters_work() {
     let path = sub.join("Größe 电源.tronic");
     ProjectSession::create(&path, "X", "").unwrap();
     assert!(ProjectSession::open(&path).is_ok());
+}
+
+/// The project file rewritten as format 1 wrote it: no schematic, no board.
+fn write_format_1(path: &std::path::Path) -> Vec<u8> {
+    let full: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    let mut body = full["project"].clone();
+    let fields = body.as_object_mut().unwrap();
+    fields.remove("schematic");
+    fields.remove("board");
+    let text = serde_json::to_string(&body).unwrap();
+    let file = format!(
+        "{{\"format\":\"{}\",\"format_version\":1,\"checksum\":{{\"algorithm\":\"sha-256\",\"value\":\"{}\"}},\"project\":{text}}}\n",
+        tronic_project::format::FORMAT_ID,
+        tronic_project::format::sha256_hex(text.as_bytes())
+    );
+    fs::write(path, &file).unwrap();
+    file.into_bytes()
+}
+
+#[test]
+fn an_older_project_is_saved_in_the_current_format_and_the_old_file_kept() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Alt.tronic");
+    ProjectSession::create(&path, "Alt", "aus Format 1").unwrap();
+    let old = write_format_1(&path);
+
+    let (mut session, upgrade) = ProjectSession::open_checked(&path).unwrap();
+    let upgrade = upgrade.unwrap();
+    assert_eq!(
+        (upgrade.from, upgrade.to),
+        (1, tronic_project::FORMAT_VERSION)
+    );
+    session.upgrade_file().unwrap();
+    assert!(!session.is_dirty());
+
+    assert_eq!(
+        fs::read(backup_path(&path)).unwrap(),
+        old,
+        "the old file is kept as .bak"
+    );
+    let (reopened, again) = ProjectSession::open_checked(&path).unwrap();
+    assert!(again.is_none(), "saved in the current format");
+    assert_eq!(reopened.project().description, "aus Format 1");
+}
+
+#[test]
+fn a_current_project_is_not_rewritten_on_opening() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Neu.tronic");
+    ProjectSession::create(&path, "Neu", "").unwrap();
+    let before = fs::read(&path).unwrap();
+    let (_, upgrade) = ProjectSession::open_checked(&path).unwrap();
+    assert!(upgrade.is_none());
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+#[test]
+fn an_upgrade_that_cannot_be_written_leaves_the_project_unsaved() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("Schreibgeschützt.tronic");
+    ProjectSession::create(&path, "S", "").unwrap();
+    let old = write_format_1(&path);
+    let (mut session, upgrade) = ProjectSession::open_checked(&path).unwrap();
+    assert!(upgrade.is_some());
+    // Someone else changed the file meanwhile: the upgrade must not overwrite it.
+    fs::write(&path, [old.as_slice(), b" "].concat()).unwrap();
+    assert!(matches!(
+        session.upgrade_file(),
+        Err(ProjectError::Conflict { .. })
+    ));
+    assert!(
+        session.is_dirty(),
+        "the filled-in project counts as unsaved"
+    );
 }

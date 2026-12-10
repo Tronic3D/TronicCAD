@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openProjectPage } from "./lib.mjs";
 
 const PORT = 9338;
 const GRID = 1_270_000;
@@ -12,7 +12,7 @@ const MM = 1_000_000;
 const dataDir = useIsolatedData();
 const root = mkdtempSync(join(tmpdir(), "troniccad-rt-"));
 mkdirSync(artifacts, { recursive: true });
-const projectPath = join(root, "Blinker.tronic");
+const projectPath = join(root, "Blinker", "Blinker.tronic");
 const problems = [];
 const results = [];
 
@@ -86,7 +86,7 @@ async function placeOnBoard(positions, width, height) {
 }
 
 const reopenBoardModule = async () => {
-  await page.getByRole("button", { name: "Projekt", exact: true }).click();
+  await openProjectPage(page);
   await page.getByRole("button", { name: "Leiterplatte" }).click();
   await page.locator(".editor-canvas").waitFor();
   await settled();
@@ -96,11 +96,12 @@ let exitCode = 0;
 try {
   await step("sets up a 555 flasher from schematic to placed board", async () => {
     await selectLanguage(page, "de-DE");
-    await answerDialogsWith(page, projectPath);
+    await answerDialogsWith(page, projectFolder(projectPath));
     await page.getByRole("button", { name: /Neues Projekt/ }).click();
     await page.getByLabel("Projektname").fill("Blinker");
     await page.getByRole("button", { name: "Auswählen …" }).click();
-    await page.getByText(projectPath).waitFor();
+    await page.getByText(projectFolder(projectPath), { exact: true }).waitFor();
+    await page.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await page.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(page, "Projekt angelegt");
     await schematic(
@@ -144,29 +145,40 @@ try {
   await step("shows a preview without touching the board", async () => {
     const before = await board();
     await page.getByRole("button", { name: "Autorouter" }).click();
-    await page.locator(".route-banner").waitFor({ timeout: 60000 });
-    const text = await page.locator(".route-banner").textContent();
+    await page.locator(".route-proposals").waitFor({ timeout: 120000 });
+    const options = page.locator(".route-proposals [role=option]");
+    const count = await options.count();
+    assert(count >= 1 && count <= 5, `${count} proposals`);
+    const text = await options.first().textContent();
     const total = before.airwires.length;
     assert(text.includes(`${total} von ${total} Verbindungen`), text);
     await settled();
-    const banner = await page.locator(".route-banner").boundingBox();
-    const canvas = await page.locator(".editor-canvas").boundingBox();
-    assert(banner && banner.height > 10, "banner has no height");
-    assert(banner.y + banner.height <= canvas.y + 1, "banner overlaps the canvas");
+    // The window lies at the right of the board, beside the side panel.
+    const panel = await page.locator(".route-proposals").boundingBox();
+    const side = await page.locator(".side-panel").boundingBox();
+    assert(panel && panel.width > 100, "the proposals have no width");
+    assert(panel.x + panel.width <= side.x + 1, "the proposals cover the side panel");
     await shot("02-preview");
+    // Another proposal is shown on a click; the board stays as it is.
+    if (count > 1) {
+      await options.nth(1).click();
+      assert((await options.nth(1).getAttribute("aria-selected")) === "true", "second proposal not chosen");
+      await shot("02b-second-proposal");
+      await options.first().click();
+    }
     const during = await board();
     assert(during.tracks.length === before.tracks.length, "the preview changed the board");
   });
 
   await step("discarding leaves the board as it was", async () => {
     await page.getByRole("button", { name: "Verwerfen" }).click();
-    await page.locator(".route-banner").waitFor({ state: "detached" });
+    await page.locator(".route-proposals").waitFor({ state: "detached" });
     assert((await board()).tracks.length === 0, "tracks after discarding");
   });
 
   await step("a proposal for an older board state is refused", async () => {
     await page.getByRole("button", { name: "Autorouter" }).click();
-    await page.locator(".route-banner").waitFor({ timeout: 60000 });
+    await page.locator(".route-proposals").waitFor({ timeout: 120000 });
     const part = (await board()).footprints[0];
     await invoke(page, "pcb_apply", { command: { type: "move", ids: [part.id], delta: { x: MM, y: 0 } } });
     await page.getByRole("button", { name: "Übernehmen" }).click();
@@ -179,9 +191,10 @@ try {
 
   await step("accepting applies it, the DRC finds nothing and all nets are closed", async () => {
     await page.getByRole("button", { name: "Autorouter" }).click();
-    await page.locator(".route-banner").waitFor({ timeout: 60000 });
-    await page.getByRole("button", { name: "Übernehmen" }).click();
-    await page.locator(".route-banner").waitFor({ state: "detached" });
+    await page.locator(".route-proposals").waitFor({ timeout: 120000 });
+    // A double click takes the proposal over.
+    await page.locator(".route-proposals [role=option]").first().dblclick();
+    await page.locator(".route-proposals").waitFor({ state: "detached" });
     await settled();
     const data = await board();
     assert(data.tracks.length > 0, "no tracks");
@@ -208,12 +221,12 @@ try {
     await statusIs(page, "Gespeichert");
     await page.getByRole("button", { name: "Schließen", exact: true }).click();
     await statusIs(page, "Kein Projekt geöffnet");
-    await page.getByRole("button", { name: /Blinker/ }).first().click();
+    await page.locator(".recent-open", { hasText: "Blinker" }).first().click();
     await statusIs(page, "Projekt geöffnet");
     assert(JSON.stringify(await board()) === before, "board changed");
     const dir = join(root, "fertigung");
     mkdirSync(dir);
-    const names = await invoke(page, "pcb_export", { directory: dir });
+    const { files: names } = await invoke(page, "pcb_export", { directory: dir, package: "files" });
     assert(names.length >= 10, `${names.length} files`);
     assert(readFileSync(join(dir, names.find((n) => n.endsWith("copper-l1-top.gbr"))), "utf8").includes("D01*"), "no tracks in the Gerber file");
   });
@@ -221,9 +234,10 @@ try {
   await step("a large board stays responsive and can be cancelled", async () => {
     // A new project, so the routed one stays intact.
     await page.getByRole("button", { name: "Neu", exact: true }).click();
-    await answerDialogsWith(page, join(root, "gross.tronic"));
+    await answerDialogsWith(page, root);
     await page.getByRole("dialog").getByLabel("Projektname").fill("Gross");
     await page.getByRole("button", { name: "Auswählen …" }).click();
+    await page.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await page.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(page, "Projekt angelegt");
     const parts = [];
@@ -253,9 +267,9 @@ try {
     const frame = (await page.evaluate(() => performance.now())) - start;
     assert(frame < 500, `interface blocked for ${frame} ms`);
     await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
-    await page.locator(".route-banner", { hasText: "Abgebrochen" }).waitFor({ timeout: 30000 });
+    await page.locator(".route-proposals", { hasText: "Abgebrochen" }).waitFor({ timeout: 30000 });
     await shot("04-cancelled");
-    const text = await page.locator(".route-banner").textContent();
+    const text = await page.locator(".route-proposals").textContent();
     assert(text.includes("Offen:"), text);
     await page.getByRole("button", { name: "Verwerfen" }).click();
   });
@@ -268,8 +282,8 @@ try {
       await wait(150);
       await assertNoOverflow(page, `${code} progress`);
       await page.getByRole("dialog").getByRole("button").first().click();
-      await page.locator(".route-banner").waitFor({ timeout: 30000 });
-      await assertNoOverflow(page, `${code} banner`);
+      await page.locator(".route-proposals").waitFor({ timeout: 30000 });
+      await assertNoOverflow(page, `${code} proposals`);
       await shot(`05-${code}`);
       await page.locator(".route-actions button").first().click();
     });

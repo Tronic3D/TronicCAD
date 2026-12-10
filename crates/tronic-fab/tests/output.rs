@@ -153,6 +153,41 @@ fn silk_has_references_and_bottom_parts_go_to_the_bottom_side() {
     assert!(paste_bottom.contains("D03*"));
 }
 
+/// The largest X of all strokes in a Gerber file, in file units.
+fn max_x(gerber: &str) -> i64 {
+    gerber
+        .lines()
+        .filter(|line| line.ends_with("D01*") || line.ends_with("D02*"))
+        .filter_map(|line| {
+            let rest = line.strip_prefix('X')?;
+            let end = rest.find('Y')?;
+            rest[..end].parse::<i64>().ok()
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+#[test]
+fn a_reference_moved_by_hand_is_printed_where_it_was_moved() {
+    let mut board = sample_board(2);
+    let before = max_x(file(&generate(&board, "T"), "silk-top.gbr"));
+    let part = std::sync::Arc::make_mut(&mut board.footprints)
+        .iter_mut()
+        .find(|part| !part.bottom)
+        .unwrap();
+    // 40 mm to the right of the part, beyond everything else on the board.
+    part.reference_at = Some(tronic_schematic::Point::new(40_000_000, 0));
+    let at = part.at.x;
+    let after = max_x(file(&generate(&board, "T"), "silk-top.gbr"));
+    assert!(after > before, "{after} > {before}");
+    // Gerber units of 1 nm: the text is centred about 40 mm right of the part.
+    assert!(
+        (after - (at + 40_000_000)).abs() < 5_000_000,
+        "{after} near {}",
+        at + 40_000_000
+    );
+}
+
 #[test]
 fn lists_contain_every_part() {
     let board = sample_board(2);
@@ -189,4 +224,209 @@ fn output_is_deterministic() {
         generate(&sample_board(2), "T"),
         generate(&sample_board(2), "T")
     );
+}
+
+#[test]
+fn drawings_reach_silkscreen_mask_paste_and_files_of_their_own() {
+    let mut board = sample_board(2);
+    let mut next = board.next_id;
+    let mut add = |layer: DrawLayer, shape: DrawShape, filled: bool| {
+        let drawing = Drawing {
+            id: next,
+            layer,
+            shape,
+            width: 200_000,
+            filled,
+            mask_open: false,
+        };
+        next += 1;
+        drawing
+    };
+    let rect = DrawShape::Rect {
+        a: tronic_schematic::Point::new(0, 0),
+        b: tronic_schematic::Point::new(2 * MM, 2 * MM),
+    };
+    let drawings = vec![
+        add(
+            DrawLayer::SilkTop,
+            DrawShape::Text {
+                at: tronic_schematic::Point::new(5 * MM, 5 * MM),
+                text: "REV A".to_owned(),
+                height: MM,
+            },
+            false,
+        ),
+        add(DrawLayer::MaskBottom, rect.clone(), true),
+        add(DrawLayer::PasteTop, rect.clone(), true),
+        add(DrawLayer::Mechanical, rect.clone(), false),
+        add(DrawLayer::Keepout, rect, true),
+    ];
+    let plain = generate(&board, "Test");
+    board.drawings = std::sync::Arc::new(drawings);
+    board.next_id = next;
+    board.validate().unwrap();
+    let files = generate(&board, "Test");
+    for (suffix, grows) in [
+        ("silk-top.gbr", true),
+        ("mask-bottom.gbr", true),
+        ("paste-top.gbr", true),
+        ("silk-bottom.gbr", false),
+    ] {
+        let before = file(&plain, suffix).len();
+        let after = file(&files, suffix).len();
+        assert_eq!(after > before, grows, "{suffix}: {before} -> {after}");
+    }
+    assert!(file(&files, "mechanical.gbr").contains("%TF.FileFunction,OtherDrawing,Mechanical*%"));
+    // Nothing on documentation, so no file; keepouts are not manufactured.
+    assert!(!files.iter().any(|f| f.name.ends_with("documentation.gbr")));
+    assert!(!plain.iter().any(|f| f.name.ends_with("mechanical.gbr")));
+}
+
+/// Corners of the regions (G36 … G37) of a Gerber file, in file units.
+fn region_points(gerber: &str) -> Vec<(i64, i64)> {
+    let mut inside = false;
+    let mut points = Vec::new();
+    for line in gerber.lines() {
+        if line.starts_with("G36") {
+            inside = true;
+        } else if line.starts_with("G37") {
+            inside = false;
+        } else if inside {
+            let Some(rest) = line.strip_prefix('X') else {
+                continue;
+            };
+            let (Some(y), Some(end)) = (rest.find('Y'), rest.find('D')) else {
+                continue;
+            };
+            if let (Ok(x), Ok(y)) = (rest[..y].parse(), rest[y + 1..end].parse()) {
+                points.push((x, y));
+            }
+        }
+    }
+    points
+}
+
+#[test]
+fn a_graphic_is_a_region_with_holes_and_mirrored_on_the_bottom() {
+    use tronic_schematic::Point as P;
+    // An L shape with a square hole: not symmetric, so mirroring shows.
+    let shapes = vec![vec![
+        vec![
+            P::new(0, 0),
+            P::new(6 * MM, 0),
+            P::new(6 * MM, 2 * MM),
+            P::new(2 * MM, 2 * MM),
+            P::new(2 * MM, 6 * MM),
+            P::new(0, 6 * MM),
+        ],
+        vec![
+            P::new(MM / 2, MM / 2),
+            P::new(MM, MM / 2),
+            P::new(MM, MM),
+            P::new(MM / 2, MM),
+        ],
+    ]];
+    let mut board = sample_board(2);
+    let graphic = |id, layer| Drawing {
+        id,
+        layer,
+        shape: DrawShape::Graphic {
+            shapes: shapes.clone(),
+        },
+        width: 0,
+        filled: true,
+        mask_open: false,
+    };
+    let empty_top = region_points(file(&generate(&board, "T"), "silk-top.gbr")).len();
+    board.drawings = std::sync::Arc::new(vec![
+        graphic(board.next_id, DrawLayer::SilkTop),
+        graphic(board.next_id + 1, DrawLayer::SilkBottom),
+    ]);
+    board.next_id += 2;
+    board.validate().unwrap();
+    let files = generate(&board, "T");
+    let top = region_points(file(&files, "silk-top.gbr"));
+    let bottom = region_points(file(&files, "silk-bottom.gbr"));
+    assert!(top.len() > empty_top, "the graphic adds regions on top");
+    // Format 4.6 in millimetres: one unit is a nanometre; Y points up in Gerber.
+    let top_has = |x: i64, y: i64| top.contains(&(x, -y));
+    let bottom_has = |x: i64, y: i64| bottom.contains(&(x, -y));
+    // The long arm points right on top and, mirrored about the middle (3 mm), left below.
+    assert!(top_has(6 * MM, 0));
+    assert!(!bottom_has(6 * MM, 2 * MM));
+    assert!(bottom_has(0, 2 * MM));
+    // The hole comes along on both sides.
+    assert!(top_has(MM / 2, MM / 2));
+    assert!(bottom_has(6 * MM - MM / 2, MM / 2));
+}
+
+#[test]
+fn copper_drawings_reach_the_outer_copper_and_open_the_mask_only_when_asked() {
+    type P = tronic_schematic::Point;
+    let square = vec![vec![vec![
+        P::new(0, 0),
+        P::new(4 * MM, 0),
+        P::new(4 * MM, 2 * MM),
+        P::new(0, 2 * MM),
+    ]]];
+    let mut board = sample_board(2);
+    let empty_top = region_points(file(&generate(&board, "T"), "copper-l1-top.gbr")).len();
+    let empty_mask = region_points(file(&generate(&board, "T"), "mask-bottom.gbr")).len();
+    let next = board.next_id;
+    let drawing = |id, layer, shape, mask_open| Drawing {
+        id,
+        layer,
+        shape,
+        width: 200_000,
+        filled: true,
+        mask_open,
+    };
+    board.drawings = std::sync::Arc::new(vec![
+        drawing(
+            next,
+            DrawLayer::CopperTop,
+            DrawShape::Graphic {
+                shapes: square.clone(),
+            },
+            false,
+        ),
+        drawing(
+            next + 1,
+            DrawLayer::CopperBottom,
+            DrawShape::Graphic { shapes: square },
+            true,
+        ),
+        drawing(
+            next + 2,
+            DrawLayer::CopperTop,
+            DrawShape::Text {
+                at: P::new(20 * MM, 20 * MM),
+                text: "V1".to_owned(),
+                height: 2 * MM,
+            },
+            false,
+        ),
+    ]);
+    board.next_id += 3;
+    board.validate().unwrap();
+    let files = generate(&board, "T");
+    let top = file(&files, "copper-l1-top.gbr");
+    assert!(
+        region_points(top).len() > empty_top,
+        "the graphic is a region in top copper"
+    );
+    assert!(region_points(file(&files, "copper-l2-bottom.gbr")).contains(&(4 * MM, 0)));
+    // The text is stroked: more drawn moves (D01) than without it.
+    let strokes = |gerber: &str| gerber.matches("D01*").count();
+    let plain = generate(&sample_board(2), "T");
+    assert!(
+        strokes(top)
+            > strokes(file(&plain, "copper-l1-top.gbr")) + region_points(top).len() - empty_top
+    );
+    // Only the bottom graphic asked for an open mask.
+    assert_eq!(
+        region_points(file(&files, "mask-top.gbr")).len(),
+        region_points(file(&plain, "mask-top.gbr")).len()
+    );
+    assert!(region_points(file(&files, "mask-bottom.gbr")).len() > empty_mask);
 }

@@ -8,6 +8,9 @@ in vec3 aPosition;
 in vec3 aNormal;
 in vec3 aColor;
 uniform mat4 uMatrix;
+// Pushes corners out along the normal by this much, in clip space per unit w:
+// the outline of a selected part, the same width in pixels at any distance.
+uniform vec2 uGrow;
 out vec3 vPosition;
 out vec3 vNormal;
 out vec3 vColor;
@@ -15,7 +18,12 @@ void main() {
   vPosition = aPosition;
   vNormal = aNormal;
   vColor = aColor;
-  gl_Position = uMatrix * vec4(aPosition, 1.0);
+  vec4 at = uMatrix * vec4(aPosition, 1.0);
+  if (uGrow.x > 0.0) {
+    vec2 out2 = (uMatrix * vec4(aNormal, 0.0)).xy;
+    if (dot(out2, out2) > 0.0) at.xy += normalize(out2) * uGrow * at.w;
+  }
+  gl_Position = at;
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -28,8 +36,14 @@ uniform sampler2D uTop;
 uniform sampler2D uBottom;
 uniform vec4 uRect;
 uniform vec3 uEye;
+uniform bool uPlain;
+uniform vec3 uPlainColor;
 out vec4 color;
 void main() {
+  if (uPlain) {
+    color = vec4(uPlainColor, 1.0);
+    return;
+  }
   vec3 n = normalize(vNormal);
   vec3 base = vColor;
   if (uTextured && abs(n.z) > 0.5) {
@@ -48,7 +62,9 @@ void main() {
 }`;
 
 const EDGE_COLOR: [number, number, number] = [0.74, 0.68, 0.46];
-const SELECTED: [number, number, number] = [1, 1, 1];
+/** The outline of the selected part, and its width in pixels. */
+const OUTLINE: [number, number, number] = [0.45, 0.95, 1];
+const OUTLINE_PIXELS = 2.5;
 const COLLIDING: [number, number, number] = [0.95, 0.2, 0.15];
 const BACKGROUND = [0.11, 0.13, 0.15, 1] as const;
 
@@ -79,6 +95,7 @@ export class Renderer {
   private partRanges: { id: number; start: number; colors: Float32Array }[] = [];
   private textures: WebGLTexture[] = [];
   private rect: FaceRect | null = null;
+  private selected: number | null = null;
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
@@ -95,7 +112,7 @@ export class Renderer {
     }
     this.program = program;
     this.uniforms = Object.fromEntries(
-      ["uMatrix", "uTextured", "uTop", "uBottom", "uRect", "uEye"].map((name) => [name, gl.getUniformLocation(program, name)]),
+      ["uMatrix", "uTextured", "uTop", "uBottom", "uRect", "uEye", "uGrow", "uPlain", "uPlainColor"].map((name) => [name, gl.getUniformLocation(program, name)]),
     );
     gl.enable(gl.DEPTH_TEST);
     // Models from elsewhere do not always wind their faces outwards, so no culling.
@@ -169,13 +186,17 @@ export class Renderer {
     this.colors = built.colors;
   }
 
-  /** Marks parts: colliding ones red, the selected one white. */
+  /**
+   * Marks parts: colliding ones red, the selected one with an outline, so
+   * that its own colours (such as the rings of a resistor) stay visible.
+   */
   setHighlights(selected: number | null, colliding: ReadonlySet<number>) {
+    this.selected = selected;
     if (!this.parts || !this.colors) return;
     const { gl } = this;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.colors);
     for (const range of this.partRanges) {
-      const mark = range.id === selected ? SELECTED : colliding.has(range.id) ? COLLIDING : null;
+      const mark = colliding.has(range.id) ? COLLIDING : null;
       let data = range.colors;
       if (mark) {
         data = new Float32Array(range.colors.length);
@@ -232,7 +253,46 @@ export class Renderer {
       gl.uniform1i(uniforms.uTextured as WebGLUniformLocation, 0);
       gl.bindVertexArray(this.parts.vao);
       gl.drawArrays(gl.TRIANGLES, 0, this.parts.vertices);
+      this.outline();
     }
     gl.bindVertexArray(null);
+  }
+
+  /**
+   * The selected part once more, unseen, marking its visible pixels in the
+   * stencil buffer; then grown and in one colour where it is not marked: a
+   * band around what can be seen of it. Wires below the board stay hidden.
+   */
+  private outline() {
+    const { gl, uniforms } = this;
+    const ranges = this.partRanges.filter((range) => range.id === this.selected);
+    if (ranges.length === 0) return;
+    const draw = () => {
+      for (const range of ranges) gl.drawArrays(gl.TRIANGLES, range.start / 3, range.colors.length / 3);
+    };
+    gl.clear(gl.STENCIL_BUFFER_BIT);
+    gl.enable(gl.STENCIL_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    gl.colorMask(false, false, false, false);
+    gl.stencilFunc(gl.ALWAYS, 1, 0xff);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+    draw();
+    gl.colorMask(true, true, true, true);
+    gl.stencilFunc(gl.NOTEQUAL, 1, 0xff);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    gl.uniform1i(uniforms.uPlain as WebGLUniformLocation, 1);
+    gl.uniform3f(uniforms.uPlainColor as WebGLUniformLocation, ...OUTLINE);
+    gl.uniform2f(
+      uniforms.uGrow as WebGLUniformLocation,
+      (2 * OUTLINE_PIXELS) / gl.drawingBufferWidth,
+      (2 * OUTLINE_PIXELS) / gl.drawingBufferHeight,
+    );
+    draw();
+    gl.uniform2f(uniforms.uGrow as WebGLUniformLocation, 0, 0);
+    gl.uniform1i(uniforms.uPlain as WebGLUniformLocation, 0);
+    gl.disable(gl.STENCIL_TEST);
+    gl.depthMask(true);
+    gl.depthFunc(gl.LESS);
   }
 }

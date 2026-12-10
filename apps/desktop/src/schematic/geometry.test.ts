@@ -8,16 +8,18 @@ import {
   hitTest,
   isConnectionPoint,
   parsePinList,
+  pinAt,
   place,
   pinPoints,
   route,
   screenToWorld,
   sheetBounds,
   snap,
+  snapToConnection,
   worldToScreen,
   zoomAt,
 } from "./geometry";
-import { Component, Sheet, SymbolDef } from "./types";
+import { Component, Point, Sheet, SymbolDef } from "./types";
 
 const g = (x: number, y: number) => ({ x: x * GRID, y: y * GRID });
 
@@ -148,6 +150,19 @@ describe("hit testing", () => {
     expect(hitTest(scene, symbols, point, GRID / 4)).toBe(expected);
   });
 
+  it.each([
+    [0, g(2, 0), g(-2, 0)],
+    [90, g(0, 2), g(0, -2)],
+    [180, g(-2, 0), g(2, 0)],
+    [270, g(0, -2), g(0, 2)],
+  ] as const)("finds a label turned %i° along its direction only", (rotation, ahead, behind) => {
+    const label = { id: 7, at: g(40, 40), name: "NET", kind: "global" as const, rotation };
+    const turned = sheet({ labels: [label] });
+    const at = (p: Point) => ({ x: label.at.x + p.x, y: label.at.y + p.y });
+    expect(hitTest(turned, symbols, at(ahead), GRID / 4)).toBe(7);
+    expect(hitTest(turned, symbols, at(behind), GRID / 4)).toBeNull();
+  });
+
   it("prefers the wire over the component it touches", () => {
     expect(hitTest(scene, symbols, g(0, 4), GRID / 4)).toBe(2);
   });
@@ -208,5 +223,38 @@ describe("pin list of a custom part", () => {
     ["", 1],
   ])("reports the line of a mistake in %j", (text, line) => {
     expect(parsePinList(text)).toEqual({ ok: false, line });
+  });
+});
+
+describe("the pin under the pointer", () => {
+  it("is found at its end, the nearest of several, and only close by", () => {
+    const parts = [component(1, 0, 0), component(2, 0, 9)];
+    // R1 pin 2 ends at (0, 4); R2 pin 1 at (0, 5).
+    expect(pinAt(parts, symbols, g(0, 4.2), GRID)?.component.reference).toBe("R1");
+    expect(pinAt(parts, symbols, g(0, 4.8), GRID)?.component.reference).toBe("R2");
+    expect(pinAt(parts, symbols, g(0, 4.8), GRID)?.pin.number).toBe("1");
+    expect(pinAt(parts, symbols, g(3, 0), GRID)).toBeNull();
+  });
+});
+
+describe("pin snap", () => {
+  const MM = 1_000_000;
+  // The part of the reported project: C1 at 103/77 mm, its pin 1 at y = 71.92 mm.
+  const part = { ...component(1, 0, 0), at: { x: 103 * MM, y: 77 * MM } };
+  const drawn = sheet({ components: [part], wires: [{ id: 9, a: { x: 120 * MM, y: 50 * MM }, b: { x: 140 * MM, y: 50 * MM } }] });
+
+  it("puts a wire end onto a pin that lies between the millimetre grid points", () => {
+    const pin = pinPoints(symbol, part)[0];
+    expect(pin).toEqual({ x: 103 * MM, y: 71_920_000 });
+    // On the 1 mm grid alone the end would land 0.08 mm beside the pin.
+    expect(snap({ x: 103 * MM, y: 72 * MM }, MM)).toEqual({ x: 103 * MM, y: 72 * MM });
+    const end = snapToConnection(drawn, symbols, { x: 103.2 * MM, y: 72.1 * MM }, MM, 0.5 * MM);
+    expect(end).toEqual(pin);
+    expect(isConnectionPoint(drawn, symbols, end)).toBe(true);
+  });
+
+  it("takes wire ends as well, and the grid where nothing is near", () => {
+    expect(snapToConnection(drawn, symbols, { x: 140.3 * MM, y: 49.8 * MM }, MM, 0.5 * MM)).toEqual({ x: 140 * MM, y: 50 * MM });
+    expect(snapToConnection(drawn, symbols, { x: 90.4 * MM, y: 90.6 * MM }, MM, 0.5 * MM)).toEqual({ x: 90 * MM, y: 91 * MM });
   });
 });

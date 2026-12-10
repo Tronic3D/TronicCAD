@@ -9,7 +9,10 @@ use std::time::Duration;
 use support::*;
 use tronic_drc::check;
 use tronic_pcb::*;
-use tronic_router::{route_board, RouteError, RouteOptions, RouteResult};
+use tronic_router::{
+    route_board, route_board_with, route_proposals, RouteError, RouteOptions, RouteResult,
+    STRATEGIES,
+};
 
 static NEVER: AtomicBool = AtomicBool::new(false);
 
@@ -341,4 +344,160 @@ fn the_result_is_deterministic() {
     a.elapsed_ms = 0;
     b.elapsed_ms = 0;
     assert_eq!(a, b);
+}
+
+fn with_copper_graphic(layers: u8, x0: i64, y0: i64, x1: i64, y1: i64) -> Board {
+    let mut editor = PcbEditor::new(board(
+        30,
+        20,
+        layers,
+        &[
+            part("R1", "chip:0805", 5, 10),
+            part("R2", "chip:0805", 25, 10),
+        ],
+        &[net("A", &[("R1", "2"), ("R2", "1")])],
+    ));
+    editor
+        .apply(PcbCommand::AddDrawing {
+            layer: DrawLayer::CopperTop,
+            shape: DrawShape::Graphic {
+                shapes: vec![vec![vec![p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)]]],
+            },
+            width: 0,
+            filled: true,
+            mask_open: false,
+        })
+        .unwrap();
+    editor.board().clone()
+}
+
+#[test]
+fn a_copper_graphic_is_routed_around() {
+    let board = with_copper_graphic(1, 12, 3, 18, 17);
+    let result = route(&board);
+    assert_valid(&board, &result);
+    assert!(result.remaining.is_empty());
+    let inside = |q: tronic_schematic::Point| {
+        q.x > 12 * MM && q.x < 18 * MM && q.y > 3 * MM && q.y < 17 * MM
+    };
+    assert!(result.tracks.iter().all(|t| !inside(t.a) && !inside(t.b)));
+}
+
+#[test]
+fn no_via_is_set_into_a_copper_graphic() {
+    // A wall across the whole board on top: the way leads below, with vias beside it.
+    let board = with_copper_graphic(2, 12, 1, 18, 19);
+    let result = route(&board);
+    assert_valid(&board, &result);
+    assert!(result.remaining.is_empty());
+    assert!(result
+        .vias
+        .iter()
+        .all(|v| v.at.x < 12 * MM || v.at.x > 18 * MM));
+}
+
+fn options(cancel: &AtomicBool) -> RouteOptions<'_> {
+    RouteOptions {
+        time_limit: Duration::from_secs(120),
+        cancel,
+        progress: &|_, _| {},
+    }
+}
+
+#[test]
+fn every_strategy_gives_a_valid_proposal() {
+    for board in [flasher_board(), bus_board(), random_board(5, 7, 60, 60, 2)] {
+        for strategy in &STRATEGIES {
+            let result = route_board_with(&board, &options(&NEVER), strategy).unwrap();
+            assert_valid(&board, &result);
+        }
+    }
+}
+
+#[test]
+fn up_to_five_different_proposals_come_best_first() {
+    let board = random_board(5, 7, 60, 60, 2);
+    let proposals = route_proposals(&board, &options(&NEVER)).unwrap();
+    assert!((1..=STRATEGIES.len()).contains(&proposals.len()));
+    for (i, proposal) in proposals.iter().enumerate() {
+        assert!(STRATEGIES.iter().any(|s| s.id == proposal.strategy));
+        assert_valid(&board, &proposal.result);
+        let length: f64 = proposal
+            .result
+            .tracks
+            .iter()
+            .map(|t| ((t.a.x - t.b.x) as f64).hypot((t.a.y - t.b.y) as f64))
+            .sum();
+        assert_eq!(proposal.length, length.round() as i64);
+        for other in &proposals[i + 1..] {
+            assert!(
+                proposal.result.tracks != other.result.tracks
+                    || proposal.result.vias != other.result.vias,
+                "the same copper is offered once"
+            );
+            let key = |p: &tronic_router::Proposal| {
+                (p.result.remaining.len(), p.result.vias.len(), p.length)
+            };
+            assert!(key(proposal) <= key(other), "ordered best first");
+        }
+    }
+    // The best proposal is at least as complete as the standard routing.
+    let standard = route(&board);
+    assert!(proposals[0].result.remaining.len() <= standard.remaining.len());
+}
+
+#[test]
+fn the_strategies_really_route_differently() {
+    let board = bus_board();
+    let results: Vec<RouteResult> = STRATEGIES
+        .iter()
+        .map(|s| route_board_with(&board, &options(&NEVER), s).unwrap())
+        .collect();
+    let distinct = results
+        .iter()
+        .enumerate()
+        .filter(|(i, r)| {
+            results[..*i]
+                .iter()
+                .all(|o| o.tracks != r.tracks || o.vias != r.vias)
+        })
+        .count();
+    assert!(distinct >= 2, "only {distinct} different routings");
+}
+
+#[test]
+fn proposals_report_progress_and_stop_together_when_cancelled() {
+    let board = bus_board();
+    let cancel = AtomicBool::new(false);
+    let most = AtomicUsize::new(0);
+    let proposals = route_proposals(
+        &board,
+        &RouteOptions {
+            time_limit: Duration::from_secs(120),
+            cancel: &cancel,
+            progress: &|done, total| {
+                assert!(done <= total);
+                most.fetch_max(done, Ordering::Relaxed);
+                if done >= 3 {
+                    cancel.store(true, Ordering::Relaxed);
+                }
+            },
+        },
+    )
+    .unwrap();
+    assert!(most.load(Ordering::Relaxed) >= 3);
+    assert!(proposals.iter().any(|p| p.result.cancelled));
+    for proposal in &proposals {
+        assert_valid(&board, &proposal.result);
+    }
+}
+
+#[test]
+fn proposals_need_an_outline() {
+    let mut board = led_board();
+    board.outline.clear();
+    assert_eq!(
+        route_proposals(&board, &options(&NEVER)),
+        Err(RouteError::NoOutline)
+    );
 }

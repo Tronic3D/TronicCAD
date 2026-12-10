@@ -366,6 +366,7 @@ impl Bench {
                 at,
                 rotation: Default::default(),
                 mirror: false,
+                footprint: None,
             })
             .unwrap();
         let id = applied.created[0];

@@ -9,10 +9,11 @@ Stand 04.11.2026. **Das ist keine Rechtsberatung und enthält keine Vertragstext
 
 ## Freie Software
 
-- [ ] Veröffentlichung als Privatperson unter dem Pseudonym Tronic3D: Ist das so zulässig, und besteht für Website oder Repository eine Impressumspflicht mit Name und Anschrift
+- [ ] Veröffentlichung als Privatperson unter dem Namen TronicCAD: Ist das so zulässig, und besteht für Website oder Repository eine Impressumspflicht mit Name und Anschrift
 - [ ] Persönliche Haftung als Privatperson, ohne den Schutz einer Firma
 - [ ] Welche Rechte an KI-gestützt erzeugtem Code bestehen
 - [ ] Haftung trotz Ausschluss in der Apache-Lizenz, besonders bei Fertigungsfehlern und gegenüber Verbrauchern
+- [ ] Die Haftungsbeschränkung [DISCLAIMER.md](../DISCLAIMER.md) (Fassung 1, 19.11.2026) prüfen lassen. Sie wurde ohne Rechtsberatung entworfen und lehnt sich an Apache-2.0 Abschnitte 7 und 8 sowie §§ 521, 524 BGB für unentgeltliche Überlassung an. TronicCAD verlangt ihre Bestätigung beim ersten Start. Offene Fragen: Wirksamkeit gegenüber Verbrauchern, Ausschluss leichter Fahrlässigkeit bei Kardinalpflichten, Rechtswahl und Gerichtsstand, Rolle der französischen und chinesischen Übersetzung
 - [ ] Verträglichkeit aller Fremdlizenzen mit Apache-2.0 und der Weitergabe, auch für das Windows-Installationsprogramm
 
 ## Datenschutz
@@ -28,3 +29,4 @@ Stand 04.11.2026. **Das ist keine Rechtsberatung und enthält keine Vertragstext
 - [ ] EU Cyber Resilience Act: Anwendbarkeit und Fristen, Risiko R12
 - [ ] Exportkontrolle
 - [ ] KI-Funktionen: Hinweise und mögliche Pflichten aus der KI-Verordnung
+- [ ] KiCad-Bibliotheken (CC-BY-SA 4.0 mit Ausnahme): Reicht es, dass TronicCAD sie nur aus der Installation des Benutzers liest und Herkunft und Lizenz an jedem übernommenen Teil vermerkt? Welche Pflichten entstehen, wenn ein Projekt mit solchen Teilen weitergegeben wird? Den Wortlaut der Ausnahme hat TronicCAD nicht übernommen, er steht unter kicad.org/libraries/license

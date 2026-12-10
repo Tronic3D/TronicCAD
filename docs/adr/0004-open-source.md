@@ -10,7 +10,7 @@ Stand 09.11.2026. Status: vom Auftraggeber entschieden. Ersetzt [ADR 0003](0003-
 - Die Software nennt in der Oberfläche unter „Hilfe > Fremdkomponenten“ die verwendeten Fremdprogramme und Quelltexte mit vollständigen Lizenztexten.
 - Sie lässt sich über [Erweiterungen](../EXTENSIONS.md) ergänzen.
 - Das Repository wird erst nach ausdrücklicher Rückfrage öffentlich.
-- Veröffentlicht wird als Privatperson, nicht als Firma. Rechteinhaber im Projekt ist das Pseudonym „Tronic3D“.
+- Veröffentlicht wird als Privatperson, nicht als Firma. Rechteinhaber im Projekt ist „TronicCAD“ (Name geändert am 04.12.2026).
 
 ## Folgen
 

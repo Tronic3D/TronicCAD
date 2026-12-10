@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait } from "./lib.mjs";
+import { openSettings, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
 
 const GRID = 1_270_000;
 const KEYRING_SERVICE = `TronicCAD-e2e-cloud-${process.pid}`;
@@ -46,14 +46,14 @@ const a = await device(9342, problemsA, "a");
 const b = await device(9343, problemsB, "b");
 const [pa, pb] = [a.page, b.page];
 
-const pathA = join(root, "a", "Geraet.tronic");
+const pathA = join(root, "a", "Geraet", "Geraet.tronic");
 const pathB = join(root, "b", "Geraet.tronic");
 mkdirSync(join(root, "a"));
 mkdirSync(join(root, "b"));
 const storage = join(root, "storage");
 mkdirSync(storage);
 
-const module = (page, name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+const module = (page, name) => page.locator("nav.rail").getByRole("button", { name, exact: true }).click();
 const safeInvoke = (page, command, args) =>
   page.evaluate(([c, x]) => window.__TAURI_INTERNALS__.invoke(c, x).catch((error) => ({ rejected: error })), [command, args]);
 const netlist = async (page) => (await invoke(page, "schematic_netlist")).text;
@@ -84,16 +84,18 @@ const save = async (page) => {
   await statusIs(page, "Gespeichert");
 };
 const openCloud = async (page) => {
-  await module(page, "Projekt");
+  await module(page, "Projekte");
   await module(page, "Cloud");
   await page.getByRole("heading", { name: "Dieses Projekt" }).waitFor();
 };
 const addFolder = async (page, name, folder) => {
+  await openSettings(page, "Cloud-Speicher");
   await page.getByLabel("Art").selectOption("folder");
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Ordner", { exact: true }).fill(folder);
   await page.getByRole("button", { name: "Hinzufügen" }).click();
   await page.locator(".ai-finding", { hasText: name }).waitFor();
+  await openCloud(page);
 };
 const connectTarget = (page, name) =>
   page.locator(".ai-finding", { hasText: name }).getByRole("button", { name: "Projekt verbinden" }).click();
@@ -130,11 +132,12 @@ let exitCode = 0;
 try {
   await step("device A creates a project and stores its first version", async () => {
     await selectLanguage(pa, "de-DE");
-    await answerDialogsWith(pa, pathA);
+    await answerDialogsWith(pa, projectFolder(pathA));
     await pa.getByRole("button", { name: /Neues Projekt/ }).click();
     await pa.getByLabel("Projektname").fill("Geraet");
     await pa.getByRole("button", { name: "Auswählen …" }).click();
-    await pa.getByText(pathA).waitFor();
+    await pa.getByText(projectFolder(pathA), { exact: true }).waitFor();
+    await pa.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await pa.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(pa, "Projekt angelegt");
     await place(pa, "R1", "1k");
@@ -192,6 +195,8 @@ try {
   await step("changes on both sides are a conflict; nothing is overwritten", async () => {
     // B's last save is a state of its own, which A has to fetch first.
     await syncNow(pb);
+    // The button does not show that the sync ended; the notice does.
+    await notice(pb, "Version gespeichert");
     await syncNow(pa);
     await notice(pa, "neuere Version geladen");
     await setValue(pa, "R1", "from-A");
@@ -334,6 +339,7 @@ try {
       mkdirSync(dir);
       servers.push(spawn(rclone, ["serve", "webdav", dir, "--addr", "127.0.0.1:18921", "--user", "tester", "--pass", WEBDAV_PASSWORD], { stdio: "ignore" }));
       await waitPort(18921);
+      await openSettings(pa, "Cloud-Speicher");
       await pa.getByLabel("Art").selectOption("web_dav");
       await pa.getByLabel("Name", { exact: true }).fill("Dav");
       await pa.getByLabel("Adresse").fill("http://127.0.0.1:18921");
@@ -345,6 +351,7 @@ try {
       await pa.getByRole("button", { name: "Hinzufügen" }).click();
       await pa.locator(".ai-finding", { hasText: "Dav" }).waitFor();
       assert((await pa.getByLabel("Passwort").inputValue()) === "", "the field is cleared");
+      await openCloud(pa);
       await connectTarget(pa, "Dav");
       await pa.getByRole("row", { name: /Dav/ }).waitFor();
       await syncNow(pa);
@@ -358,6 +365,7 @@ try {
       mkdirSync(join(dir, "projekte"), { recursive: true });
       servers.push(spawn(rclone, ["serve", "s3", dir, "--addr", "127.0.0.1:18922", "--auth-key", `e2eaccess,${S3_SECRET}`, "--force-path-style=true"], { stdio: "ignore" }));
       await waitPort(18922);
+      await openSettings(pa, "Cloud-Speicher");
       await pa.getByLabel("Art").selectOption("s3");
       await pa.getByLabel("Name", { exact: true }).fill("Eimer");
       await pa.getByLabel("Adresse").fill("http://127.0.0.1:18922");
@@ -366,6 +374,7 @@ try {
       await pa.getByLabel("Geheimer Schlüssel").fill(S3_SECRET);
       await pa.getByRole("button", { name: "Hinzufügen" }).click();
       await pa.locator(".ai-finding", { hasText: "Eimer" }).waitFor();
+      await openCloud(pa);
       await connectTarget(pa, "Eimer");
       await pa.getByRole("row", { name: /Eimer/ }).waitFor();
       await syncNow(pa);
@@ -391,7 +400,7 @@ try {
       );
       await waitPort(18923);
       const email = `e2e-${Date.now()}@example.test`;
-      await pa.getByLabel("Art").selectOption("cloud");
+      await openSettings(pa, "Team");
       await pa.getByLabel("Name", { exact: true }).fill("Wolke");
       await pa.getByLabel("Adresse").fill("http://127.0.0.1:18923");
       await pa.getByLabel("E-Mail").fill(email);
@@ -402,12 +411,13 @@ try {
       await pa.getByLabel("Passwort").fill(CLOUD_PASSWORD);
       await pa.getByRole("button", { name: "Hinzufügen" }).click();
       await pa.locator(".ai-finding", { hasText: "Wolke" }).waitFor();
+      await openCloud(pa);
       await connectTarget(pa, "Wolke");
       await pa.getByRole("row", { name: /Wolke/ }).waitFor();
       await syncNow(pa);
       await notice(pa, "Wolke: Version gespeichert");
       // A second device with the same account, logging in.
-      await pb.getByLabel("Art").selectOption("cloud");
+      await openSettings(pb, "Team");
       await pb.getByLabel("Name", { exact: true }).fill("Wolke");
       await pb.getByLabel("Adresse").fill("http://127.0.0.1:18923");
       await pb.getByLabel("E-Mail").fill(email);
@@ -417,6 +427,7 @@ try {
       await pb.getByLabel("Passwort").fill(CLOUD_PASSWORD);
       await pb.getByRole("button", { name: "Hinzufügen" }).click();
       await pb.locator(".ai-finding", { hasText: "Wolke" }).waitFor();
+      await openCloud(pb);
       await connectTarget(pb, "Wolke");
       await pb.getByRole("row", { name: /Wolke/ }).waitFor();
       await syncNow(pb);

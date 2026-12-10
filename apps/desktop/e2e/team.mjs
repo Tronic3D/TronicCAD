@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait } from "./lib.mjs";
+import { openSettings, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
 
 const database = process.env.TRONICCAD_TEST_DATABASE_URL;
 mkdirSync(artifacts, { recursive: true });
@@ -70,10 +70,10 @@ for (let i = 0; i < 100; i++) {
 const a = await device(9344, problemsA, "a");
 const b = await device(9345, problemsB, "b");
 const [pa, pb] = [a.page, b.page];
-const pathA = join(root, "a", "Gemeinsam.tronic");
+const pathA = join(root, "a", "Gemeinsam", "Gemeinsam.tronic");
 const pathB = join(root, "b", "Gemeinsam.tronic");
 
-const module = (page, name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+const module = (page, name) => page.locator("nav.rail").getByRole("button", { name, exact: true }).click();
 const netlist = async (page) => (await invoke(page, "schematic_netlist")).text;
 const save = async (page) => {
   await page.keyboard.press("Control+s");
@@ -100,9 +100,7 @@ const setBoard = (page, size) => {
   });
 };
 const account = async (page, email, create) => {
-  await module(page, "Projekt");
-  await module(page, "Cloud");
-  await page.getByLabel("Art").selectOption("cloud");
+  await openSettings(page, "Team");
   await page.getByLabel("Name", { exact: true }).fill("Teamserver");
   await page.getByLabel("Adresse").fill(SERVER);
   await page.getByLabel("E-Mail").fill(email);
@@ -116,12 +114,12 @@ const syncNow = async (page) => {
   await page.getByRole("button", { name: "Jetzt synchronisieren" }).waitFor();
 };
 const openCloud = async (page) => {
-  await module(page, "Projekt");
+  await module(page, "Projekte");
   await module(page, "Cloud");
   await page.getByRole("heading", { name: "Dieses Projekt" }).waitFor();
 };
 const openTeam = async (page) => {
-  await module(page, "Projekt");
+  await module(page, "Projekte");
   await module(page, "Team");
   await page.getByLabel("Server").waitFor();
 };
@@ -134,11 +132,12 @@ let exitCode = 0;
 try {
   await step("A creates an account, a team and puts a project in it", async () => {
     await selectLanguage(pa, "de-DE");
-    await answerDialogsWith(pa, pathA);
+    await answerDialogsWith(pa, projectFolder(pathA));
     await pa.getByRole("button", { name: /Neues Projekt/ }).click();
     await pa.getByLabel("Projektname").fill("Gemeinsam");
     await pa.getByRole("button", { name: "Auswählen …" }).click();
-    await pa.getByText(pathA).waitFor();
+    await pa.getByText(projectFolder(pathA), { exact: true }).waitFor();
+    await pa.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await pa.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(pa, "Projekt angelegt");
     await place(pa, "R1", "1k");
@@ -164,11 +163,12 @@ try {
     assert(code.length > 20, code);
 
     await selectLanguage(pb, "de-DE");
-    await answerDialogsWith(pb, join(root, "b", "Eigen.tronic"));
+    await answerDialogsWith(pb, join(root, "b"));
     await pb.getByRole("button", { name: /Neues Projekt/ }).click();
     await pb.getByLabel("Projektname").fill("Eigen");
     await pb.getByRole("button", { name: "Auswählen …" }).click();
-    await pb.getByText(join(root, "b", "Eigen.tronic")).waitFor();
+    await pb.getByText(join(root, "b"), { exact: true }).waitFor();
+    await pb.getByRole("dialog").getByLabel("Leiterplatte", { exact: true }).selectOption({ label: "Später zeichnen" });
     await pb.getByRole("button", { name: "Anlegen" }).click();
     await statusIs(pb, "Projekt angelegt");
     await account(pb, emailB, true);
@@ -351,7 +351,7 @@ try {
     await pa.getByRole("button", { name: "Einladung erstellen" }).click();
     await pa.getByTestId("invite-code").filter({ hasNotText: code }).waitFor();
     const second = await pa.getByTestId("invite-code").textContent();
-    await module(pb, "Projekt");
+    await module(pb, "Projekte");
     await module(pb, "Cloud");
     await pb.getByLabel("Art").selectOption("cloud");
     await pb.getByLabel("Name", { exact: true }).fill("Geschlossen");

@@ -31,10 +31,11 @@ export interface Camera {
 
 export const toGrid = (nm: number) => nm / GRID;
 
-export function snap(p: Point): Point {
+/** The nearest point on the grid, by default the 50 mil every pin lies on. */
+export function snap(p: Point, grid = GRID): Point {
   return {
-    x: Math.round(p.x / GRID) * GRID,
-    y: Math.round(p.y / GRID) * GRID,
+    x: Math.round(p.x / grid) * grid,
+    y: Math.round(p.y / grid) * grid,
   };
 }
 
@@ -85,6 +86,26 @@ export function place(local: Point, at: Point, rotation: Rotation, mirror: boole
 
 export function pinPoints(symbol: SymbolDef, component: Component): Point[] {
   return symbol.pins.map((pin) => place(pin.at, component.at, component.rotation, component.mirror));
+}
+
+/** The pin whose end lies within `tolerance` of `point`, nearest first. */
+export function pinAt(
+  components: Component[],
+  symbols: Record<string, SymbolDef>,
+  point: Point,
+  tolerance: number,
+): { component: Component; pin: SymbolDef["pins"][number] } | null {
+  let best: { component: Component; pin: SymbolDef["pins"][number]; distance: number } | null = null;
+  for (const component of components) {
+    const symbol = symbols[component.symbol];
+    if (!symbol) continue;
+    for (const pin of symbol.pins) {
+      const end = place(pin.at, component.at, component.rotation, component.mirror);
+      const distance = Math.hypot(end.x - point.x, end.y - point.y);
+      if (distance <= tolerance && (!best || distance < best.distance)) best = { component, pin, distance };
+    }
+  }
+  return best ? { component: best.component, pin: best.pin } : null;
 }
 
 const directions = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] } as const;
@@ -157,15 +178,34 @@ export const rectsOverlap = (a: Rect, b: Rect) =>
 const contains = (rect: Rect, p: Point) =>
   p.x >= rect.minX && p.x <= rect.maxX && p.y >= rect.minY && p.y <= rect.maxY;
 
+/**
+ * Maps a point of the label drawing (x along the label, y across) onto the
+ * sheet. Rotation 0 grows to the right, 90 down, 180 left, 270 up; text stays
+ * readable, so 180 and 90 are drawn mirrored instead of upside down.
+ */
+export function labelSpace(rotation: Rotation, p: Point): Point {
+  switch (rotation) {
+    case 90:
+      return { x: p.y, y: p.x };
+    case 180:
+      return { x: -p.x, y: p.y };
+    case 270:
+      return { x: p.y, y: -p.x };
+    default:
+      return p;
+  }
+}
+
 /** Rough label text size, for selecting. */
-export function labelBounds(label: { at: Point; name: string }): Rect {
+export function labelBounds(label: { at: Point; name: string; rotation?: Rotation }): Rect {
   const width = (label.name.length + 1) * 0.8 * GRID;
-  return {
-    minX: label.at.x - GRID / 2,
-    minY: label.at.y - 1.5 * GRID,
-    maxX: label.at.x + width,
-    maxY: label.at.y + GRID / 2,
-  };
+  const corners = [
+    { x: -GRID / 2, y: -1.5 * GRID },
+    { x: width, y: GRID / 2 },
+  ].map((corner) => labelSpace(label.rotation ?? 0, corner));
+  const xs = corners.map((corner) => corner.x + label.at.x);
+  const ys = corners.map((corner) => corner.y + label.at.y);
+  return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
 }
 
 function distanceToSegment(segment: Segment, p: Point): number {
@@ -301,6 +341,39 @@ export function route(from: Point, to: Point): Point[] {
   return [{ x: to.x, y: from.y }, to];
 }
 
+/**
+ * Where a wire, label or marker goes for a pointer at `world`: onto the nearest
+ * pin or wire end within `radius`, else onto the grid. Like the magnetic pins of
+ * KiCad: on a millimetre grid the pins (on 50 mil) lie between the grid points,
+ * and a wire end a tenth of a millimetre beside a pin looks connected but is not.
+ */
+export function snapToConnection(
+  sheet: Sheet,
+  symbols: Record<string, SymbolDef>,
+  world: Point,
+  grid: number,
+  radius: number,
+): Point {
+  let best: Point | null = null;
+  let distance = radius;
+  const consider = (p: Point) => {
+    const d = Math.hypot(p.x - world.x, p.y - world.y);
+    if (d <= distance) {
+      best = p;
+      distance = d;
+    }
+  };
+  for (const component of sheet.components) {
+    const symbol = symbols[component.symbol];
+    if (symbol) pinPoints(symbol, component).forEach(consider);
+  }
+  for (const wire of sheet.wires) {
+    consider(wire.a);
+    consider(wire.b);
+  }
+  return best ?? snap(world, grid);
+}
+
 /** Whether a wire ending here would connect to something. */
 export function isConnectionPoint(sheet: Sheet, symbols: Record<string, SymbolDef>, p: Point): boolean {
   if (sheet.wires.some((wire) => segmentContains(wire, p))) return true;
@@ -376,4 +449,24 @@ export function parsePinList(text: string): ParsedPins {
     pins.push({ number, name, kind, side });
   }
   return pins.length ? { ok: true, pins } : { ok: false, line: 1 };
+}
+
+/** Bounds of everything in a clip, with the parts' symbols; null for an empty clip. */
+export function clipBounds(clip: Clip, symbols: Record<string, SymbolDef>): Rect | null {
+  const corners = (rect: Rect): Point[] => [
+    { x: rect.minX, y: rect.minY },
+    { x: rect.maxX, y: rect.maxY },
+  ];
+  const points = [
+    ...clip.components.flatMap((item) => {
+      const symbol = symbols[item.symbol];
+      return symbol ? corners(componentBounds(symbol, item)) : [item.at];
+    }),
+    ...clip.wires.flatMap((item) => [item.a, item.b]),
+    ...clip.buses.flatMap((item) => [item.a, item.b]),
+    ...clip.labels.flatMap((item) => corners(labelBounds(item))),
+    ...clip.no_connects.map((item) => item.at),
+    ...clip.junctions.map((item) => item.at),
+  ];
+  return points.length ? boundsOf(points) : null;
 }

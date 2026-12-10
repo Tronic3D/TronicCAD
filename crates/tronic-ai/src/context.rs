@@ -101,7 +101,7 @@ fn instruction(task: Task) -> &'static str {
     }
 }
 
-fn language_name(language: &str) -> &'static str {
+pub(crate) fn language_name(language: &str) -> &'static str {
     match language {
         "de-DE" => "German",
         "zh-CN" => "Simplified Chinese",

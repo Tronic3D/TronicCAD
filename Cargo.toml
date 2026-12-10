@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*", "services/*", "apps/desktop/src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -18,7 +18,15 @@ tronic-library = { path = "crates/tronic-library" }
 tronic-erc = { path = "crates/tronic-erc" }
 tronic-pcb = { path = "crates/tronic-pcb" }
 tronic-drc = { path = "crates/tronic-drc" }
+tronic-readiness = { path = "crates/tronic-readiness" }
+tronic-profiles = { path = "crates/tronic-profiles" }
+tronic-step = { path = "crates/tronic-step" }
+tronic-pdf = { path = "crates/tronic-pdf" }
+tronic-share = { path = "crates/tronic-share" }
+tronic-stepread = { path = "crates/tronic-stepread" }
+tronic-prices = { path = "crates/tronic-prices" }
 tronic-fab = { path = "crates/tronic-fab" }
+tronic-gerber = { path = "crates/tronic-gerber" }
 tronic-router = { path = "crates/tronic-router" }
 tronic-sim = { path = "crates/tronic-sim" }
 tronic-3d = { path = "crates/tronic-3d" }
@@ -26,6 +34,8 @@ tronic-ai = { path = "crates/tronic-ai" }
 tronic-storage = { path = "crates/tronic-storage" }
 tronic-update = { path = "crates/tronic-update" }
 tronic-extensions = { path = "crates/tronic-extensions" }
+tronic-kicad = { path = "crates/tronic-kicad" }
+tronic-easyeda = { path = "crates/tronic-easyeda" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = { version = "1", features = ["raw_value"] }
 thiserror = "2"
@@ -33,6 +43,8 @@ time = { version = "0.3", features = ["serde-well-known", "formatting", "parsing
 uuid = { version = "1", features = ["v4", "serde"] }
 sha2 = "0.11"
 tempfile = "3"
+flate2 = "1.1"
+crc32fast = "1.5"
 rusqlite = { version = "0.41", features = ["bundled"] }
 
 [workspace.lints.rust]
@@ -43,6 +55,35 @@ all = { level = "warn", priority = -1 }
 unwrap_used = "warn"
 expect_used = "warn"
 panic = "warn"
+
+# Optimised tests without the slow release linking, for long-running checks.
+# The STEP reader triangulates surfaces; unoptimised it is many times slower,
+# and the end-to-end tests run a debug build.
+[profile.dev.package.truck-meshalgo]
+opt-level = 3
+
+[profile.dev.package.truck-geometry]
+opt-level = 3
+
+[profile.dev.package.truck-topology]
+opt-level = 3
+
+[profile.dev.package.truck-polymesh]
+opt-level = 3
+
+[profile.dev.package.truck-base]
+opt-level = 3
+
+[profile.dev.package.truck-stepio]
+opt-level = 3
+
+[profile.dev.package.ruststep]
+opt-level = 3
+
+[profile.fast-test]
+inherits = "dev"
+opt-level = 2
+debug = false
 
 [profile.release]
 lto = "thin"
