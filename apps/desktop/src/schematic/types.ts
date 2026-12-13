@@ -22,7 +22,7 @@ export type PinKind =
 
 export type PinDirection = "left" | "right" | "up" | "down";
 
-/** How a pin is drawn, like KiCad's graphic styles; absent means a plain line. */
+/** How a pin is drawn (the graphic styles of imported libraries); absent means a plain line. */
 export type PinStyle = "line" | "inverted" | "clock" | "inverted_clock" | "input_low" | "output_low" | "falling_edge" | "non_logic";
 
 export interface PinDef {

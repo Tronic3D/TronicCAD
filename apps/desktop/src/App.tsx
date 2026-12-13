@@ -37,7 +37,8 @@ import { Modal } from "./components/dialogs";
 import { errorMessage, formatDate } from "./components/format";
 import { ProjectPanel } from "./components/ProjectPanel";
 import { TeamPanel } from "./team/TeamPanel";
-import { Toolbar } from "./components/Toolbar";
+import { StartSidebar } from "./components/StartSidebar";
+import { Toolbar, VersionBadge } from "./components/Toolbar";
 import { WelcomePanel } from "./components/WelcomePanel";
 import { matchLanguage } from "./i18n";
 import { PcbEditor } from "./pcb/PcbEditor";
@@ -614,6 +615,23 @@ export default function App() {
     backend.openDonation().catch(showError);
   };
 
+  // The version at the top right, or the update waiting for this installation.
+  const shownVersion = update?.version ?? info?.version ?? null;
+  const badge: VersionBadge | null = shownVersion
+    ? {
+        version: shownVersion,
+        update: update?.available
+          ? { state: "install", version: update.available.version, security: update.available.kind === "security" }
+          : update?.notice
+            ? { state: "notice", version: update.notice.version, security: update.notice.kind === "security" }
+            : null,
+      }
+    : null;
+  const onBadge = () => {
+    if (update?.available) openSettings("updates");
+    else backend.openDownloadPage(i18n.language).catch(showError);
+  };
+
   const onMenu = (id: string) => {
     if (id.startsWith("module:")) selectModule(id.slice("module:".length) as Module);
     else if (id in EDIT_KEYS) window.dispatchEvent(new KeyboardEvent("keydown", { ...EDIT_KEYS[id], bubbles: true }));
@@ -689,9 +707,18 @@ export default function App() {
         language={i18n.language}
         onLanguage={changeLanguage}
         onDonate={donate}
+        badge={badge}
+        onBadge={onBadge}
+        projectName={project?.name ?? null}
+        onHelp={() => onMenu("handbook")}
+        onSettings={() => onMenu("settings")}
       />
-      <div className="workspace">
-        <ModuleRail active={module} hasProject={project !== null} onSelect={selectModule} />
+      <div className={module === "project" && !project ? "workspace workspace-start" : "workspace"}>
+        {module === "project" && !project ? (
+          <StartSidebar onCommand={onMenu} />
+        ) : (
+          <ModuleRail active={module} hasProject={project !== null} onSelect={selectModule} />
+        )}
         <main className={(project && module !== "project") || module === "settings" || module === "designer" || module === "footprint" || module === "extensions" || module === "help" ? "content content-flush" : "content"}>
           {module === "designer" ? (
             <SymbolEditorPanel
@@ -787,6 +814,8 @@ export default function App() {
               onRemoveRecent={(path) => {
                 backend.removeRecent(path).then(refreshRecent).catch(showError);
               }}
+              onImportKicad={importKicad}
+              onImportEasyeda={importEasyeda}
             />
           )}
         </main>
@@ -824,7 +853,13 @@ export default function App() {
         {info && !info.settingsPersistent && (
           <span className="status-warning">{t("app.settingsVolatile")}</span>
         )}
-        {info && <span>{info.beta ? t("app.betaBuild", { label: info.beta, version: info.version }) : t("app.devBuild", { version: info.version })}</span>}
+        {info && (
+          <span data-testid="build-label">
+            {info.beta
+              ? t("app.betaBuild", { label: info.beta, version: info.version })
+              : t(info.release ? "app.releaseBuild" : "app.devBuild", { version: info.version })}
+          </span>
+        )}
       </footer>
 
       {dialog?.kind === "new" && (

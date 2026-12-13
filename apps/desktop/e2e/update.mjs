@@ -261,10 +261,17 @@ try {
     await nothingOffered();
   });
 
-  await step("a build for another platform is refused", async () => {
+  await step("a build for another platform is not offered, only named as news", async () => {
     manifests["stable.json"] = sign({ version: "0.2.0", platform: "linux-x86_64", artifact: newProgram, url: newUrl });
-    await refused("update_check", "update.wrongPlatform");
+    await refused("update_check", "no error");
     await nothingOffered();
+    // The version is known, signed and trusted, but there is nothing here to install.
+    const found = await status();
+    assert(found.notice?.version === "0.2.0", `notice: ${JSON.stringify(found.notice)}`);
+    // A later refused manifest must not leave the notice standing.
+    manifests["stable.json"] = sign({ version: "0.2.0", days: "-1", artifact: newProgram, url: newUrl });
+    await refused("update_check", "update.expired");
+    assert((await status()).notice === null, "notice cleared");
   });
 
   await step("an expired manifest is refused", async () => {

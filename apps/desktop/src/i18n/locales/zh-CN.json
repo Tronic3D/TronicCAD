@@ -1,6 +1,7 @@
 {
   "app": {
     "devBuild": "开发版本 {{version}}",
+    "releaseBuild": "版本 {{version}}",
     "settingsVolatile": "无法永久保存设置。",
     "autosaveUnavailable": "自动保存不可用。请定期手动保存。",
     "betaBuild": "{{label}} · {{version}}"
@@ -37,6 +38,19 @@
     "newProjectHint": "新建项目，默认放在单独的文件夹中。",
     "openProject": "打开项目",
     "openProjectHint": "打开现有的 .tronic 文件。",
+    "new": "新建",
+    "importKicad": "导入 KiCad …",
+    "importKicadHint": "将原理图和电路板导入为新项目。",
+    "importEasyeda": "导入 EasyEDA …",
+    "importEasyedaHint": "原理图或电路板的 JSON 导出文件。",
+    "side": {
+      "label": "起始页",
+      "start": "开始",
+      "import": "导入",
+      "importKicad": "KiCad 项目 …",
+      "importEasyeda": "EasyEDA 导出文件 …",
+      "settings": "设置"
+    },
     "recent": "最近使用",
     "noRecent": "尚未打开任何项目。",
     "removeRecent": "从列表中移除 {{name}}",
@@ -1681,6 +1695,13 @@
     "failedBefore": "此版本曾在此处启动失败，已恢复到之前的状态。",
     "backupHint": "在此较大更新之前，将备份设置和所有已知的项目文件。",
     "installUnsupported": "此系统尚不支持直接安装。",
+    "byHand": "在此系统上 TronicCAD 不会自动安装更新。请从发布页面下载新版本并覆盖安装旧版本；设置和项目会保留。",
+    "badge": "v{{version}}",
+    "badgeHint": "已安装的版本。点击打开 GitHub 上的发布页面。",
+    "badgeUpdate": "更新 v{{version}}",
+    "badgeSecurity": "安全更新 v{{version}}",
+    "badgeUpdateHint": "版本 {{version}} 已就绪。点击查看新内容并安装。",
+    "badgeNoticeHint": "版本 {{version}} 已发布。点击打开发布页面下载。",
     "download": "下载并检查（{{size}} MB）",
     "downloaded": "已下载并检查：内容和签名一致。",
     "install": "安装并重新启动",
@@ -2645,7 +2666,8 @@
   },
   "donate": {
     "label": "在 Ko-Fi 上支持",
-    "hint": "在浏览器中打开 ko-fi.com"
+    "hint": "在浏览器中打开 ko-fi.com",
+    "short": "支持"
   },
   "libraries": {
     "own": {
@@ -3015,9 +3037,17 @@
     "more": "显示 {{count}} 个中的 {{shown}} 个。请缩小搜索范围。",
     "noneFitting": "没有符合过滤条件的封装。",
     "preview": "预览",
+    "assignedTitle": "已分配",
+    "candidateTitle": "用于比较",
+    "noneAssigned": "尚无封装",
+    "pickToCompare": "点击右侧合适的封装",
+    "sameAsAssigned": "{{id}} – 已分配",
+    "inProject": "仅在项目中",
+    "noPicture": "此封装没有预览。",
     "library": "库",
     "padCount": "焊盘",
     "assign": "分配给 {{reference}}",
+    "current": "{{reference}} 已分配此封装。点击右侧其他封装可替换。",
     "choose": "在右侧选择封装即可在此查看。双击将其分配给所选元件。",
     "leave": {
       "title": "放弃分配？",

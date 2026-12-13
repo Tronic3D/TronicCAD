@@ -445,7 +445,8 @@ pub fn usable_filter(filter: &str) -> bool {
 }
 
 /// Whether a footprint name matches a filter: `*` stands for any run of
-/// characters, `?` for one character or none, like in KiCad. Case is ignored.
+/// characters, `?` for one character or none, as in library footprint filters.
+/// Case is ignored.
 pub fn filter_matches(filter: &str, name: &str) -> bool {
     let pattern: Vec<char> = filter.to_lowercase().chars().collect();
     let text: Vec<char> = name.to_lowercase().chars().collect();

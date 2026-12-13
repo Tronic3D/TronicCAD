@@ -2,7 +2,7 @@
 
 **Stand 10.12.2026: umgesetzt (Auftrag vom 10.12.2026).** Offene Punkte stehen in `reports/KNOWN_ISSUES.md`.
 
-Vorbild sind der Symboleditor, der Footprinteditor und die Footprint-Zuweisung von KiCad. Der bisherige „Bauteil-Designer“ wird in zwei Editoren geteilt. Der Arbeitsablauf ist derselbe wie in KiCad:
+Der bisherige „Bauteil-Designer“ wird in zwei Editoren geteilt, dazu kommt die Footprint-Zuweisung. Der Arbeitsablauf:
 
 1. Schaltplan zeichnen.
 2. Footprints zuweisen.
@@ -10,10 +10,10 @@ Vorbild sind der Symboleditor, der Footprinteditor und die Footprint-Zuweisung v
 
 Entscheidungen vom 10.12.2026:
 - „Bauteil-Designer“ heißt überall **Symboleditor**.
-- Der **Footprinteditor** ist ein eigenes Werkzeug nach dem Vorbild von KiCad. FreeCAD hat keinen eigenen Footprinteditor.
+- Der **Footprinteditor** ist ein eigenes Werkzeug.
 - Ein Footprint ist nur **SMD** oder **THT**. Die Bauteilgruppe ergibt sich aus der Anordnung der Pads.
 - Die Gehäusevorlagen (Chip, SOIC, QFN …) entfallen in der Oberfläche. Footprints entstehen durch Zeichnen oder aus dem Datenblatt.
-- Die **Footprint-Zuweisung** hat drei Spalten wie in KiCad. Sie ist ein eigener Menüpunkt direkt unter „Schaltplan“.
+- Die **Footprint-Zuweisung** hat drei Spalten. Sie ist ein eigener Menüpunkt direkt unter „Schaltplan“.
 - Mehrteilige Symbole (Units, De Morgan) sind **geplant** und noch nicht Teil dieses Auftrags.
 
 ## Datenmodell (Erweiterungen, ohne Datenmigration)
@@ -40,7 +40,7 @@ Alle neuen Felder haben einen Standardwert und werden nur geschrieben, wenn sie 
 
 ## Symboleditor (Werkzeuge > Symboleditor)
 
-Aufbau wie in KiCad:
+Aufbau:
 - **Links** die Symbole der eigenen Bibliotheken, dazu:
   - „Neues Symbol“,
   - „Kopie aus der TronicCAD-Bibliothek“,
@@ -114,7 +114,7 @@ Geplant und nicht Teil dieses Auftrags: Pad-Drehung um beliebige Winkel, abgerun
 
 ## Footprint-Zuweisung (Menüpunkt unter „Schaltplan“)
 
-Drei Spalten wie in KiCad:
+Drei Spalten:
 - **Links** die Footprint-Bibliotheken: TronicCAD, die eigenen Bibliotheken und die KiCad-Quellen, jeweils mit Anzahl.
 - **In der Mitte** alle Bauteile des Schaltplans: Referenz, Wert, Symbol, zugewiesener Footprint.
   - Bauteile ohne Footprint sind markiert.
@@ -124,7 +124,11 @@ Drei Spalten wie in KiCad:
   - Pinzahl = Padzahl.
   - Nur gewählte Bibliothek.
   - Text.
-- **Unten** die Vorschau des gewählten Footprints in 2D und 3D. Dazu Bibliothek, Padzahl, Montage und Bauteilgruppe.
+- **Unten** zwei Vorschauen nebeneinander, je in 2D und 3D, damit der Unterschied sichtbar ist:
+  - links der Footprint, den das Bauteil schon hat (eigener oder der des Symbols),
+  - rechts der zuletzt angeklickte passende Footprint, auch wenn es derselbe ist (dann mit „schon zugewiesen“ und ohne Zuweisen-Knopf).
+  - Gesucht wird erst in den Bibliotheken, dann in den Footprints, die nur im geöffneten Projekt liegen (z. B. aus einem Import). Diese werden nur gelesen. Gibt es keinen, steht „Für diesen Footprint gibt es keine Vorschau.“
+  - Daneben Bibliothek, Padzahl, Montage und Bauteilgruppe, für den angeklickten Footprint, sonst für den zugewiesenen.
 
 Bedienung:
 - Doppelklick auf einen Footprint weist ihn dem gewählten Bauteil zu. Danach springt die Auswahl zum nächsten Bauteil ohne Footprint.

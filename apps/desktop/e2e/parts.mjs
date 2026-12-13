@@ -91,8 +91,12 @@ try {
     await page.mouse.click(second.x, second.y);
     await settled();
     const both = await components();
-    assert(both.length === 2 && both[0].footprint && both[0].footprint === both[1].footprint, JSON.stringify(both));
-    placedPackage = both[0].footprint;
+    assert(both.length === 2, JSON.stringify(both));
+    // Placed from the library, a part uses the footprint its symbol brings.
+    const assigned = await invoke(page, "assign_parts");
+    const packages = assigned.map((part) => part.footprint ?? part.symbolFootprint);
+    assert(packages.length === 2 && packages[0] && packages[0] === packages[1], JSON.stringify(assigned));
+    placedPackage = packages[0];
     await page.keyboard.press("Escape");
     await page.screenshot({ path: join(artifacts, "parts-01-library.png") });
   });

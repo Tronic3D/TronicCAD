@@ -327,6 +327,19 @@ pub enum Decision {
         sequence: u64,
     },
     Available(Box<Offer>),
+    /// A newer version is out, but the manifest carries no file for this platform:
+    /// it can only be pointed to, for the user to fetch and install by hand. The
+    /// manifest passed every check, so the version can be believed.
+    Notice(Box<Notice>),
+}
+
+/// A newer version this installation cannot install by itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub version: Version,
+    pub kind: UpdateKind,
+    pub sequence: u64,
+    pub notes: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -373,12 +386,19 @@ pub fn decide(signed: &SignedManifest, context: &Context<'_>) -> Result<Decision
             sequence: manifest.sequence,
         });
     }
-    let artifact = manifest
+    let Some(artifact) = manifest
         .artifacts
         .iter()
         .find(|artifact| artifact.platform == context.platform)
         .cloned()
-        .ok_or_else(|| UpdateError::WrongPlatform(context.platform.to_owned()))?;
+    else {
+        return Ok(Decision::Notice(Box::new(Notice {
+            version,
+            kind: manifest.kind,
+            sequence: manifest.sequence,
+            notes: manifest.notes,
+        })));
+    };
     if !acceptable_address(&artifact.url) {
         return Err(UpdateError::BadAddress);
     }
@@ -630,13 +650,30 @@ mod tests {
     }
 
     #[test]
-    fn another_platform_is_refused() {
+    fn another_platform_only_hears_of_the_version() {
         let mut other = manifest("2.0.0");
         other.artifacts[0].platform = "linux-x86_64".to_owned();
-        assert_eq!(
-            decide_as(&key().sign(&other).unwrap(), "1.0.0"),
-            Err(UpdateError::WrongPlatform(PLATFORM.to_owned()))
-        );
+        match decide_as(&key().sign(&other).unwrap(), "1.0.0") {
+            Ok(Decision::Notice(notice)) => {
+                assert_eq!(notice.version, Version::parse("2.0.0").unwrap());
+                assert_eq!(notice.sequence, other.sequence);
+            }
+            found => panic!("expected a notice, got {found:?}"),
+        }
+        // Not newer: up to date, as everywhere else.
+        assert!(matches!(
+            decide_as(&key().sign(&other).unwrap(), "2.0.0"),
+            Ok(Decision::UpToDate { .. })
+        ));
+    }
+
+    #[test]
+    fn a_notice_still_needs_a_trusted_signature() {
+        let mut other = manifest("2.0.0");
+        other.artifacts[0].platform = "linux-x86_64".to_owned();
+        let mut signed = key().sign(&other).unwrap();
+        signed.payload = signed.payload.replace("2.0.0", "3.0.0");
+        assert!(decide_as(&signed, "1.0.0").is_err());
     }
 
     #[test]

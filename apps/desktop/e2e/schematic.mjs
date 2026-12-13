@@ -47,8 +47,13 @@ async function click(x, y) {
   await page.mouse.click(p.x, p.y);
 }
 const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30))));
+// The library groups start folded; like a user, the test finds the part by
+// searching for it, then clears the search again.
 async function pick(name) {
-  await page.getByRole("button", { name, exact: true }).click();
+  const search = page.getByLabel("Bauteile suchen");
+  await search.fill(name);
+  await page.getByRole("button", { name, exact: true }).first().click();
+  await search.fill("");
 }
 async function drawWire(points) {
   await page.keyboard.press("w");

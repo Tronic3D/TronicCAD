@@ -19,6 +19,8 @@ export interface UpdateStatus {
     downloaded: boolean;
     failed_before: boolean;
   } | null;
+  /** A newer version without a file for this system: fetched by hand from the release page. */
+  notice: { version: string; kind: "security" | "feature"; notes: Record<string, string> } | null;
   last_error: { code: string; params: Record<string, string> } | null;
   previous_version: string | null;
   backups: { path: string; from: string; to: string; created: number; projects: number; skipped: number }[];
@@ -30,7 +32,11 @@ function when(seconds: number | null, language: string): string {
   return seconds ? new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(seconds * 1000) : "";
 }
 
-export function UpdatePanel(props: { onChanged: () => void }) {
+/**
+ * The update settings. `embedded` stacks them as one section at the end of the
+ * general settings instead of the two columns of a page of their own.
+ */
+export function UpdatePanel(props: { onChanged: () => void; embedded?: boolean }) {
   const { t, i18n } = useTranslation();
   const { onChanged } = props;
   const [status, setStatus] = useState<UpdateStatus | null>(null);
@@ -71,7 +77,7 @@ export function UpdatePanel(props: { onChanged: () => void }) {
 
   if (!status) {
     return (
-      <div className="panel">
+      <div className="panel" data-testid="update-panel">
         {problem && (
           <p className="sim-warning" role="alert">
             {problem}
@@ -81,10 +87,12 @@ export function UpdatePanel(props: { onChanged: () => void }) {
     );
   }
   const available = status.available;
+  const later = status.notice;
+  const Side = props.embedded ? "div" : "aside";
 
   return (
-    <div className="sim">
-      <aside className="sim-form" aria-label={t("update.title")}>
+    <div className={props.embedded ? "update-embedded" : "sim"} data-testid="update-panel">
+      <Side className="sim-form" aria-label={t("update.title")}>
         <h3>{t("update.title")}</h3>
         <p data-testid="update-version" className="license-edition">
           {t("update.version", { version: status.version })}
@@ -140,7 +148,7 @@ export function UpdatePanel(props: { onChanged: () => void }) {
         {status.last_check !== null && (
           <p className="muted hint">{t("update.lastCheck", { date: when(status.last_check, i18n.language) })}</p>
         )}
-      </aside>
+      </Side>
 
       <div className="sim-results">
         {problem && (
@@ -185,6 +193,18 @@ export function UpdatePanel(props: { onChanged: () => void }) {
                   {t("update.install")}
                 </button>
               )}
+            </div>
+          </section>
+        ) : later ? (
+          <section aria-labelledby="update-notice" className="license-card" data-testid="update-notice">
+            <h3 id="update-notice">{t("update.available", { version: later.version })}</h3>
+            <p className={later.kind === "security" ? "sim-warning" : "muted"}>{t(`update.kinds.${later.kind}`)}</p>
+            <p className="update-notes">{later.notes[i18n.language] ?? later.notes["en-US"] ?? ""}</p>
+            <p className="muted hint">{t("update.byHand")}</p>
+            <div className="sim-actions">
+              <button type="button" className="primary" onClick={() => void run(() => backend.openDownloadPage(i18n.language))}>
+                {t("update.downloadPage")}
+              </button>
             </div>
           </section>
         ) : (

@@ -5762,7 +5762,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-3d"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -5774,7 +5774,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-ai"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pdf-extract",
  "serde",
@@ -5792,7 +5792,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-appdata"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rusqlite",
  "tempfile",
@@ -5801,7 +5801,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-cloud"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "argon2",
  "axum",
@@ -5827,7 +5827,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5838,7 +5838,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-drc"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "tronic-pcb",
@@ -5847,7 +5847,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-easyeda"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -5857,7 +5857,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-erc"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "tronic-library",
@@ -5866,7 +5866,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-extensions"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5877,7 +5877,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-fab"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "tronic-pcb",
@@ -5886,7 +5886,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-gerber"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "tronic-fab",
@@ -5896,7 +5896,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-kicad"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5908,7 +5908,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-library"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5919,7 +5919,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-pcb"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "i_overlay",
  "serde",
@@ -5931,7 +5931,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-pdf"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "pdf-extract",
@@ -5945,7 +5945,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-prices"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5958,7 +5958,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-profiles"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5971,7 +5971,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-project"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -5989,7 +5989,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-readiness"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6004,7 +6004,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-router"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -6016,7 +6016,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-schematic"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6025,7 +6025,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-share"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6038,7 +6038,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-sim"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -6049,7 +6049,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-step"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -6062,7 +6062,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-stepread"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "thiserror 2.0.21",
  "tronic-fab",
@@ -6074,7 +6074,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-storage"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "hmac 0.12.1",
  "serde",
@@ -6088,7 +6088,7 @@ dependencies = [
 
 [[package]]
 name = "tronic-update"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.3.4",
@@ -6101,7 +6101,7 @@ dependencies = [
 
 [[package]]
 name = "troniccad-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "keyring",
  "serde",

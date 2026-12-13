@@ -127,6 +127,19 @@ describe("the library panel", () => {
     expect(screen.getByRole("button", { name: "Widerstand" })).toBeInTheDocument();
   });
 
+  it("opens a whole group by its letter or its name in German or English", async () => {
+    const user = userEvent.setup();
+    panel();
+    const box = screen.getByRole("searchbox");
+    for (const term of ["D", "dioden", "diodes"]) {
+      await user.clear(box);
+      await user.type(box, term);
+      expect(screen.getByRole("button", { name: "LED" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Diode" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Widerstand" })).toBeNull();
+    }
+  });
+
   it("browses the libraries of the sources, loading a library when it opens", async () => {
     const user = userEvent.setup();
     api.sources.list.mockResolvedValue([{ enabled: true, status: "ready", usable: 2, name: "KiCad" } as never]);

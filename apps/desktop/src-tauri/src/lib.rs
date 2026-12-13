@@ -107,6 +107,8 @@ struct AppInfo {
     version: &'static str,
     /// The name of a beta build, for example "Beta 1".
     beta: Option<&'static str>,
+    /// An optimised build, as shipped; false while developing.
+    release: bool,
     settings_persistent: bool,
     autosave_available: bool,
 }
@@ -231,6 +233,7 @@ fn app_info(state: State<'_, AppState>) -> Result<AppInfo, CommandError> {
     Ok(AppInfo {
         version: env!("CARGO_PKG_VERSION"),
         beta: option_env!("TRONICCAD_BETA_LABEL"),
+        release: !cfg!(debug_assertions),
         settings_persistent: state.settings_persistent,
         autosave_available: state.autosave.is_some(),
     })

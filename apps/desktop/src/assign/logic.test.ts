@@ -18,7 +18,7 @@ const part = (reference: string, id: number, extra: Partial<AssignPart> = {}): A
 const footprint = (id: string, name: string, pads: number, library = "tronic"): AssignFootprint => ({ id, name, library, pads, mount: "smd", group: null });
 
 describe("footprint filters", () => {
-  it("match like KiCad: * any run, ? one character or none, case ignored", () => {
+  it("match: * any run, ? one character or none, case ignored", () => {
     expect(filterMatches("R_*", "R_0805_2012Metric")).toBe(true);
     expect(filterMatches("r_*metric", "R_0805_2012Metric")).toBe(true);
     expect(filterMatches("SOIC?8*", "SOIC-8_3.9x4.9mm")).toBe(true);

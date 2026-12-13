@@ -79,7 +79,7 @@ export function PcbEditor(props: {
   }, [storedGrid]);
   const display = useRef(props.display);
   display.current = props.display;
-  // The grid chosen here is the grid of the settings too (as in KiCad).
+  // The grid chosen here is the grid of the settings too.
   const setGrid = (value: number) => {
     setGridState(value);
     backend

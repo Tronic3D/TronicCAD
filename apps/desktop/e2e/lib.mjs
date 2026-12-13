@@ -198,7 +198,8 @@ export const saveProvider = (page) => page.locator(".settings-section").getByRol
 export async function openUpdates(page) {
   await page.getByRole("menubar").getByRole("menuitem", { name: "Hilfe", exact: true }).click();
   await page.getByRole("menu").getByRole("menuitem", { name: "Nach Updates suchen …" }).click();
-  await page.getByRole("button", { name: "Updates", exact: true }).waitFor();
+  // Updates sit at the end of Settings › General, not in a section of their own.
+  await page.getByTestId("update-panel").waitFor();
 }
 
 /**

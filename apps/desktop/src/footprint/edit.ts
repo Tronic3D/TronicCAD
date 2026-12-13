@@ -13,7 +13,7 @@ export interface FootprintDrawing {
 export type FootprintItem = { kind: "pad"; index: number } | { kind: "graphic"; index: number };
 
 export const MM = 1_000_000;
-/** The grids to choose from, in millimetres, like KiCad's footprint editor. */
+/** The grids to choose from, in millimetres. */
 export const GRIDS_MM = [0.05, 0.1, 0.25, 0.5, 1.0, 1.27, 2.54];
 export const DEFAULT_WIDTH: Record<FootprintGraphic["layer"], number> = { silk: 120_000, fab: 100_000, courtyard: 50_000 };
 

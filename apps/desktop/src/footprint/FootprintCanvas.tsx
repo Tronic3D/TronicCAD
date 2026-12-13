@@ -29,7 +29,7 @@ const PREVIEW = "#7fe3cf";
 const fmt = (nm: number) => (Math.round((nm / MM) * 1000) / 1000).toString();
 
 /**
- * The drawing area of the footprint editor, like KiCad's: pads, lines,
+ * The drawing area of the footprint editor: pads, lines,
  * rectangles, circles, arcs, areas and text on the silkscreen, fabrication
  * and courtyard layers, on a millimetre grid. The wheel zooms, the middle
  * button pans, the right button ends a line.

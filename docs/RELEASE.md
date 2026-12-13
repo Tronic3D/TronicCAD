@@ -69,10 +69,10 @@ Beschlossen am 10.12.2026: **Download und Updates laufen über GitHub Releases i
 | Öffentliche Schlüssel | `TRONICCAD_UPDATE_PUBLIC_KEYS=309de6ef727a17d6b3547a59ef848714e18349a942a2b0f13c1fe994a101c0b3,cda1314f16c48270fde5f7231107b30a6e274cf95aba2dc75dbb919470c3d08d` | Angelegt am 10.12.2026 mit `tronic-release generate-key`; die geheimen Teile liegen außerhalb des Repositorys beim Rechteinhaber |
 | Manifest | Datei `stable.json` als Anhang des Releases | Adresse der Setup-Datei im Manifest: `https://github.com/Tronic3D/TronicCAD/releases/download/v<version>/<datei>` |
 | Windows | `node scripts/setup.mjs` mit beiden Umgebungsvariablen | `TronicCAD-Setup-<version>.exe` |
-| macOS, Linux | Workflow „Release packages“ von Hand starten (`gh workflow run release-packages.yml`), ohne Update-Adresse gebaut | universelle `.dmg` (unsigniert), `.deb` für Ubuntu 22.04 und neuer. AppImage weiter nicht, siehe oben |
+| macOS, Linux | Workflow „Release packages“ von Hand starten (`gh workflow run release-packages.yml`), mit Update-Adresse und öffentlichen Schlüsseln gebaut (seit 13.12.2026) | universelle `.dmg` (unsigniert), `.deb` für Ubuntu 22.04 und neuer. AppImage weiter nicht, siehe oben |
 | Release-Seite | `node scripts/release_notes.mjs` aus [.github/RELEASE_TEMPLATE.md](../.github/RELEASE_TEMPLATE.md), englisch | Veröffentlichen nur nach Freigabe |
 
-Eingebaute Updates gibt es nur unter Windows: Das Manifest enthält nur das Windows-Setup. Die Fassungen für macOS und Linux sind ohne Update-Adresse gebaut; „Nach Updates suchen“ öffnet dort die Release-Seite.
+Alle drei Systeme suchen nach Updates (seit 13.12.2026), 30 Sekunden nach dem Start und dann alle 24 Stunden, abschaltbar in den Einstellungen. **Installieren kann nur Windows:** Das Manifest enthält nur das Windows-Setup. Unter macOS und Linux prüft das Programm die Signatur genauso, meldet die neue Version im Knopf oben rechts und öffnet mit ihm die Release-Seite; installiert wird von Hand über die alte Fassung. Ohne neue Version zeigt der Knopf `v<version>` und öffnet ebenfalls die Release-Seite.
 
 ## Beta
 

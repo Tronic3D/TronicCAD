@@ -401,6 +401,17 @@ describe("honesty of the interface", () => {
     });
     render(<App />);
     expect(await screen.findByRole("button", { name: /Security update 9\.0\.0/ })).toBeInTheDocument();
+    // The button at the top names it too.
+    expect(screen.getByTestId("version-badge")).toHaveTextContent("Security update v9.0.0");
+  });
+
+  it("calls a shipped build by its version, and a development build what it is", async () => {
+    const { unmount } = render(<App />);
+    expect(await screen.findByTestId("build-label")).toHaveTextContent("Development build 0.1.0");
+    unmount();
+    api.appInfo.mockResolvedValue({ version: "0.1.0", release: true, settingsPersistent: true, autosaveAvailable: true });
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId("build-label")).toHaveTextContent(/^Version 0\.1\.0$/));
   });
 
   it("tells the waiting previous program that this one started", async () => {
@@ -471,13 +482,15 @@ describe("menu bar and settings", () => {
     await waitFor(() => expect(document.documentElement.dataset.toolLabels).toBe("text"));
   });
 
-  it("has no updates entry in the module bar any more, and finds updates in the settings", async () => {
+  it("has no updates entry in the module bar any more, and finds updates at the end of the general settings", async () => {
     const user = userEvent.setup();
     render(<App />);
     expect(screen.queryByRole("button", { name: /^Updates/ })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Help" }));
     await user.click(screen.getByRole("menuitem", { name: "Check for updates …" }));
-    expect(await screen.findByRole("button", { name: "Updates", current: true })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "General", current: true })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Updates" })).toBeNull();
+    expect(await screen.findByTestId("update-panel")).toBeInTheDocument();
   });
 
   it("keeps the edit commands off without an open editor", async () => {

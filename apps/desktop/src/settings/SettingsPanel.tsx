@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { backend, SaveOnSwitch, SettingKey, Settings, Theme, ToolLabels, TranslateMessages } from "../api/backend";
 import { errorMessage } from "../components/format";
@@ -14,7 +14,8 @@ import { StorageSection } from "./StorageSection";
 
 export type SettingsSection = "general" | "profile" | "schematic" | "pcb" | "projects" | "libraries" | "ai" | "cloud" | "team" | "share" | "updates";
 
-const SECTIONS: SettingsSection[] = ["general", "profile", "schematic", "pcb", "projects", "libraries", "ai", "cloud", "team", "share", "updates"];
+// "updates" is no page of its own: the update settings close the general page.
+const SECTIONS: SettingsSection[] = ["general", "profile", "schematic", "pcb", "projects", "libraries", "ai", "cloud", "team", "share"];
 const THEMES: Theme[] = ["system", "dark", "light"];
 const TOOL_LABELS: ToolLabels[] = ["icons", "text"];
 const SAVE_ON_SWITCH: SaveOnSwitch[] = ["auto", "ask", "off"];
@@ -30,7 +31,12 @@ export function SettingsPanel(props: {
 }) {
   const { t } = useTranslation();
   const { settings } = props;
-  const [section, setSection] = useState<SettingsSection>(props.section);
+  const [section, setSection] = useState<SettingsSection>(props.section === "updates" ? "general" : props.section);
+  const updates = useRef<HTMLDivElement>(null);
+  // Opened for the updates: show the general page scrolled to them.
+  useEffect(() => {
+    if (props.section === "updates") updates.current?.scrollIntoView?.({ block: "start" });
+  }, [props.section]);
   const [problem, setProblem] = useState<string | null>(null);
 
   const change = async (key: SettingKey, value: string) => {
@@ -68,11 +74,6 @@ export function SettingsPanel(props: {
           </button>
         ))}
       </nav>
-      {section === "updates" ? (
-        <div className="settings-updates">
-          <UpdatePanel onChanged={props.onUpdateChanged} />
-        </div>
-      ) : (
         <div className="sim-results settings-section">
           <h2>{t(`settings.section.${section}`)}</h2>
           {problem && (
@@ -136,6 +137,9 @@ export function SettingsPanel(props: {
                 </select>
               </label>
               <p className="muted hint">{t("settings.translate.hint")}</p>
+              <div ref={updates} className="settings-updates" id="settings-updates">
+                <UpdatePanel onChanged={props.onUpdateChanged} embedded />
+              </div>
             </>
           )}
           {section === "libraries" && <SourcesSection />}
@@ -192,7 +196,6 @@ export function SettingsPanel(props: {
             </>
           )}
         </div>
-      )}
     </div>
   );
 }

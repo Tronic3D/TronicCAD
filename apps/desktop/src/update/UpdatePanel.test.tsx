@@ -19,6 +19,7 @@ const status = (configured: boolean): UpdateStatus => ({
   can_install: true,
   last_check: null,
   available: null,
+  notice: null,
   last_error: null,
   previous_version: null,
   backups: [],
@@ -43,5 +44,22 @@ describe("a program without update server", () => {
     render(<UpdatePanel onChanged={vi.fn()} />);
     await screen.findByText("Version 0.1.0");
     expect(screen.queryByRole("button", { name: /Neue Versionen auf GitHub/ })).toBeNull();
+  });
+});
+
+describe("a newer version without a file for this system", () => {
+  it("is shown with its notes and leads to the release page", async () => {
+    api.update.status.mockResolvedValue({
+      ...status(true),
+      can_install: false,
+      notice: { version: "0.3.0", kind: "feature", notes: { "de-DE": "Neues Design" } },
+    });
+    render(<UpdatePanel onChanged={vi.fn()} embedded />);
+    const card = await screen.findByTestId("update-notice");
+    expect(card.textContent).toContain("0.3.0");
+    expect(card.textContent).toContain("Neues Design");
+    expect(screen.queryByRole("button", { name: /herunterladen/i })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Neue Versionen auf GitHub …" }));
+    expect(api.openDownloadPage).toHaveBeenCalledWith("de-DE");
   });
 });

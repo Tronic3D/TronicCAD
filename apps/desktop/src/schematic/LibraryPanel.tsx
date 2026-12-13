@@ -16,7 +16,7 @@ import {
   writeOpen,
 } from "./libraryMemory";
 import { SymbolDef } from "./types";
-import { designatorGroups, designatorKey, POWER_PREFIX } from "./designators";
+import { designatorGroups, designatorKey, POWER_PREFIX, termNamesGroup } from "./designators";
 
 // Same order as CATEGORIES in crates/tronic-library/src/builtin.rs.
 export const CATEGORY_ORDER = [
@@ -108,13 +108,23 @@ export function LibraryPanel(props: {
   const [sourceSymbols, setSourceSymbols] = useState<Record<string, SymbolDef | null>>({});
   const { designators, own } = useMemo(() => {
     const term = search.trim().toLowerCase();
+    // A letter or a group name, in German or English, opens the whole group.
+    const languages = [i18n.getFixedT("de-DE"), i18n.getFixedT("en-US"), t];
+    const groupNames = (prefix: string) => languages.map((lt) => lt(`library.designators.${designatorKey(prefix)}`));
+    const partNames = (symbol: SymbolDef) => languages.map((lt) => partName(lt, symbol).toLowerCase());
+    // A term that is exactly a group's letter, such as "R" or "D", shows that
+    // group alone rather than every part with the letter in its name.
+    const prefixOf = (symbol: SymbolDef) => symbol.reference_prefix.trim() || "?";
+    const isLetter = term !== "" && props.symbols.some((symbol) => prefixOf(symbol).toLowerCase() === term);
     const matching = props.symbols.filter(
       (symbol) =>
         !term ||
-        partName(t, symbol).toLowerCase().includes(term) ||
-        symbol.name.toLowerCase().includes(term) ||
-        symbol.id.toLowerCase().includes(term) ||
-        symbol.reference_prefix.toLowerCase() === term,
+        (isLetter && prefixOf(symbol).toLowerCase() === term) ||
+        (!isLetter &&
+          (partNames(symbol).some((name) => name.includes(term)) ||
+            symbol.name.toLowerCase().includes(term) ||
+            symbol.id.toLowerCase().includes(term) ||
+            termNamesGroup(term, prefixOf(symbol), groupNames(prefixOf(symbol))))),
     );
     // Parts taken from a library source, such as KiCad's, and the user's own
     // parts keep together; everything else is TronicCAD's library.
@@ -128,7 +138,7 @@ export function LibraryPanel(props: {
         { category: "fromSources", symbols: fromSources },
       ].filter((entry) => entry.symbols.length > 0),
     };
-  }, [props.symbols, search, t]);
+  }, [props.symbols, search, t, i18n]);
 
   // What the library sources hold, so that the panel can point to them: their
   // parts are far too many to list and are reached through the search.

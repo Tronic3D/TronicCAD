@@ -80,7 +80,7 @@ Fragen geklärt am 04.12.2026.
 
 - [x] Fehler: Wechsel Schaltplan → Leiterplatte → Schaltplan öffnete den Zeichnungsrahmen erneut (Menüauftrag wurde beim Neuaufbau noch einmal ausgeführt)
 - [x] Fehler: Rechtsklick → „Aktualisieren“ (Menü der Webansicht) lud die Oberfläche neu und führte zum Startbildschirm; ebenso F5 und Strg+R. Das Menü der Webansicht gibt es nur noch in Textfeldern
-- [x] Fehler: ERC meldete offene Leitungsenden, die verbunden aussahen. Ursache: Millimeter-Raster, Pins im 50-mil-Raster. Leitungsenden rasten jetzt auf nahe Pins und Leitungsenden ein (wie in KiCad); der ERC nennt Abstand und Bauteil („Leitungsende liegt 0,08 mm neben einem Pin von C1“)
+- [x] Fehler: ERC meldete offene Leitungsenden, die verbunden aussahen. Ursache: Millimeter-Raster, Pins im 50-mil-Raster. Leitungsenden rasten jetzt auf nahe Pins und Leitungsenden ein; der ERC nennt Abstand und Bauteil („Leitungsende liegt 0,08 mm neben einem Pin von C1“)
 - [x] Fehler (gefunden bei den Handbuchbildern): Beispiele und Vorlagen lagen beim Anlegen mit Rahmen außerhalb des Rahmens. Der Inhalt wird jetzt mittig über das Schriftfeld gelegt, im 50-mil-Raster
 - [x] Kleines Fadenkreuz viermal so groß; ist kein Fadenkreuz zu sehen, zeigt ein kleines Zeigerkreuz den Rasterpunkt
 - [x] Ko-fi-Knopf: war bereits in Werkzeugleiste und Info-Fenster, bleibt so
@@ -111,18 +111,32 @@ Fragen geklärt am 10.12.2026.
 - [x] Pakete für Windows (Setup), macOS (universelle `.dmg`, unsigniert) und Linux (`.deb`); AppImage weiter zurückgestellt (LGPL)
 - [x] Version 0.2.0, Release-Seite auf Englisch
 
+## Auftrag vom 13.12.2026
+
+Fragen geklärt am 13.12.2026: Design nur Titelleiste, Startseite und Knopfform (keine Menüband-Leiste), Updates auch unter macOS und Linux, Version 0.3.0, kein Release vor dem Test durch den Rechteinhaber.
+
+- [x] Footprint-Zuweisung: Ein Bauteil mit Footprint zeigt ihn unten als Vorschau; ein Klick rechts zeigt einen anderen, erst dann erscheint „Zuweisen“
+- [x] Footprint-Zuweisung: Zugewiesener und angeklickter Footprint stehen unten nebeneinander, je in 2D und 3D, zum Vergleich
+- [x] Bauteilsuche: Kennbuchstabe (z. B. „D“) oder Gruppenname auf Deutsch oder Englisch (ab drei Zeichen) zeigt die ganze Gruppe
+- [x] Knopf oben rechts: `v<version>` öffnet die Release-Seite; mit Update „Update v…“ (Sicherheitsupdate orange), unter Windows zur Installation, unter macOS und Linux zur Release-Seite ([updates.md](docs/specs/updates.md))
+- [x] macOS und Linux suchen nach Updates (Adresse und öffentliche Schlüssel im Workflow „Release packages“); neue Version ohne Datei für das System als Hinweis `notice`
+- [x] Update-Einstellungen am Ende von Einstellungen › Allgemein
+- [x] Design: dunkle Titelleiste mit Projekt-Reiter und Knöpfen „Unterstützen“, Version/Update, Handbuch, Einstellungen; Startseite mit blauer Seitenleiste, Karten „Neu“, Liste „Zuletzt verwendet“, Beispiele mit Bild; abgerundete Knöpfe
+- [x] Keine Vergleiche mit anderer Software in Oberfläche, Handbuch und Dokumentation; Namen bleiben nur, wo Import, Bibliotheksquellen oder Lizenzen sie brauchen
+- [x] Version 0.3.0, Setup `TronicCAD-Setup-0.3.0.exe` mit dem Programmsymbol
+
 ## Auftrag vom 10.12.2026
 
-Fragen geklärt am 10.12.2026: Vorbild für beide Editoren ist KiCad, Gehäusevorlagen entfallen in der Oberfläche, die Zuweisung hat drei Spalten, mehrteilige Symbole sind geplant ([symbol-footprint-editors.md](docs/specs/symbol-footprint-editors.md)).
+Fragen geklärt am 10.12.2026: Gehäusevorlagen entfallen in der Oberfläche, die Zuweisung hat drei Spalten, mehrteilige Symbole sind geplant ([symbol-footprint-editors.md](docs/specs/symbol-footprint-editors.md)).
 
 - [x] „Bauteil-Designer“ heißt überall **Symboleditor**: Menü, Modulleiste, Texte in vier Sprachen, Handbuch
-- [x] Symboleditor wie in KiCad: Liste links, große Zeichenfläche, Eigenschaften rechts; Ursprung, Drehen, Spiegeln, Wiederholen, Als Kasten anordnen, Koordinaten
+- [x] Symboleditor: Liste links, große Zeichenfläche, Eigenschaften rechts; Ursprung, Drehen, Spiegeln, Wiederholen, Als Kasten anordnen, Koordinaten
 - [x] Einzelne Pins bearbeitbar, mit Grafikstil (invertiert, Takt, aktiv-low, fallende Flanke, nicht-logisch), auch im Schaltplan gezeichnet
-- [x] Pin-Tabelle wie in KiCad, mit Gruppieren nach Name und Prüfung auf doppelte Nummern
+- [x] Pin-Tabelle mit Gruppieren nach Name und Prüfung auf doppelte Nummern
 - [x] Datenblatt-Import und Kopien von Symbolen (TronicCAD, eigene, KiCad) bleiben
 - [x] „Montage“ und „Bauteilgruppe“ unter Footprint im Symboleditor entfernt
 - [x] Nach dem Datenblatt-Import rechts unter der Vorschau Symbol, Footprint und 3D; Pfade von Footprint und 3D-Modell ausgefüllt und änderbar; „Symbol und Footprint speichern“ legt beides ab
-- [x] Eigener Footprinteditor wie in KiCad für neue und vorhandene Footprints: Pads, Linie, Rechteck, Kreis, Bogen, Fläche, Text, Ursprung, Messen, Raster, Lagen, Pad-Tabelle, 3D-Körper und Modell
+- [x] Eigener Footprinteditor für neue und vorhandene Footprints: Pads, Linie, Rechteck, Kreis, Bogen, Fläche, Text, Ursprung, Messen, Raster, Lagen, Pad-Tabelle, 3D-Körper und Modell
 - [x] Nur SMD oder THT; die Bauteilgruppe ergibt sich aus den Pads
 - [x] Footprint-Zuweisung mit drei Spalten (Bibliotheken, Bauteile, Footprints) und Vorschau, Menüpunkt direkt unter „Schaltplan“, Übernehmen als ein Rückgängig-Schritt
 - [x] Setup mit dem Programmsymbol von TronicCAD

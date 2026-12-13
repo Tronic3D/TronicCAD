@@ -24,7 +24,7 @@ export function pinGroups(pins: PinDef[]): { name: string; indexes: number[] }[]
 }
 
 /**
- * All pins of a symbol as a table, like KiCad's pin table: number, name,
+ * All pins of a symbol as a table: number, name,
  * electrical type, graphic style, position, direction and length can be
  * changed for many pins at once. Changes apply only with "Übernehmen".
  */

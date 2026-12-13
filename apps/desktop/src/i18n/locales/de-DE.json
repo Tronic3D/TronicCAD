@@ -1,6 +1,7 @@
 {
   "app": {
     "devBuild": "Entwicklungsversion {{version}}",
+    "releaseBuild": "Version {{version}}",
     "settingsVolatile": "Einstellungen können nicht dauerhaft gespeichert werden.",
     "autosaveUnavailable": "Automatisches Sichern ist nicht verfügbar. Bitte speichern Sie regelmäßig von Hand.",
     "betaBuild": "{{label}} · {{version}}"
@@ -37,6 +38,19 @@
     "newProjectHint": "Legt ein neues Projekt an, standardmäßig in einem eigenen Ordner.",
     "openProject": "Projekt öffnen",
     "openProjectHint": "Öffnet eine vorhandene .tronic-Datei.",
+    "new": "Neu",
+    "importKicad": "KiCad importieren …",
+    "importKicadHint": "Schaltplan und Leiterplatte als neues Projekt übernehmen.",
+    "importEasyeda": "EasyEDA importieren …",
+    "importEasyedaHint": "JSON-Export eines Schaltplans oder einer Leiterplatte.",
+    "side": {
+      "label": "Startseite",
+      "start": "Start",
+      "import": "Importieren",
+      "importKicad": "KiCad-Projekt …",
+      "importEasyeda": "EasyEDA-Export …",
+      "settings": "Einstellungen"
+    },
     "recent": "Zuletzt verwendet",
     "noRecent": "Noch keine Projekte geöffnet.",
     "removeRecent": "{{name}} aus der Liste entfernen",
@@ -1681,6 +1695,13 @@
     "failedBefore": "Diese Version ließ sich hier schon einmal nicht starten. Der vorherige Stand wurde wiederhergestellt.",
     "backupHint": "Vor diesem größeren Update werden Einstellungen und alle bekannten Projektdateien gesichert.",
     "installUnsupported": "Auf diesem System lässt sich noch nicht direkt installieren.",
+    "byHand": "Auf diesem System installiert TronicCAD Updates nicht selbst. Laden Sie die neue Fassung von der Release-Seite und installieren Sie sie über die alte; Einstellungen und Projekte bleiben erhalten.",
+    "badge": "v{{version}}",
+    "badgeHint": "Installierte Version. Klicken öffnet die Release-Seite auf GitHub.",
+    "badgeUpdate": "Update v{{version}}",
+    "badgeSecurity": "Sicherheitsupdate v{{version}}",
+    "badgeUpdateHint": "Version {{version}} ist bereit. Klicken zeigt die Neuerungen und installiert sie.",
+    "badgeNoticeHint": "Version {{version}} ist erschienen. Klicken öffnet die Release-Seite zum Herunterladen.",
     "download": "Herunterladen und prüfen ({{size}} MB)",
     "downloaded": "Geladen und geprüft: Inhalt und Signatur stimmen.",
     "install": "Installieren und neu starten",
@@ -2645,7 +2666,8 @@
   },
   "donate": {
     "label": "Auf Ko-Fi unterstützen",
-    "hint": "Öffnet ko-fi.com im Browser"
+    "hint": "Öffnet ko-fi.com im Browser",
+    "short": "Unterstützen"
   },
   "libraries": {
     "own": {
@@ -3015,9 +3037,17 @@
     "more": "Gezeigt: {{shown}} von {{count}}. Engen Sie die Suche ein.",
     "noneFitting": "Kein Footprint passt zu den Filtern.",
     "preview": "Vorschau",
+    "assignedTitle": "Zugewiesen",
+    "candidateTitle": "Zum Vergleich",
+    "noneAssigned": "Noch kein Footprint",
+    "pickToCompare": "Rechts einen passenden Footprint anklicken",
+    "sameAsAssigned": "{{id}} – schon zugewiesen",
+    "inProject": "Nur im Projekt",
+    "noPicture": "Für diesen Footprint gibt es keine Vorschau.",
     "library": "Bibliothek",
     "padCount": "Pads",
     "assign": "{{reference}} zuweisen",
+    "current": "Diesen Footprint hat {{reference}} schon. Rechts einen anderen anklicken, um ihn zu ersetzen.",
     "choose": "Wählen Sie rechts einen Footprint, um ihn hier zu sehen. Ein Doppelklick weist ihn dem gewählten Bauteil zu.",
     "leave": {
       "title": "Zuweisungen verwerfen?",

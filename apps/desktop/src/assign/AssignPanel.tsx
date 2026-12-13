@@ -4,14 +4,40 @@ import { backend } from "../api/backend";
 import { errorMessage } from "../components/format";
 import { BodyPicture, FootprintPicture } from "../footprint/Pictures";
 import type { EditedFootprint } from "../footprint/types";
-import { assignments, autoAssign, chosenFootprint, DEFAULT_FILTER, FootprintFilter, matchesPart, nextWithout, partKey } from "./logic";
+import { assignments, autoAssign, chosenFootprint, DEFAULT_FILTER, effectiveFootprint, FootprintFilter, matchesPart, nextWithout, partKey } from "./logic";
 import type { AssignFootprint, AssignLibrary, AssignPart } from "./types";
 
 /** At most this many footprints are listed; the filters narrow it down. */
 const SHOWN = 500;
 
 /**
- * The footprint assignment, like KiCad's: footprint libraries on the left,
+ * The shape of one footprint, loaded shortly after the id settles. Only a
+ * shape loaded for the id asked for is returned, so a picture never shows a
+ * footprint other than the one named next to it.
+ */
+function useFootprintShape(id: string | null): { shape: EditedFootprint | null; missing: boolean } {
+  const [loaded, setLoaded] = useState<{ id: string; shape: EditedFootprint | null } | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      backend.footprintEditor
+        .load(id)
+        .then((shape) => active && setLoaded({ id, shape: shape ?? null }))
+        .catch(() => active && setLoaded({ id, shape: null }));
+    }, 150);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [id]);
+  const done = id !== null && loaded?.id === id;
+  // Loaded and nothing came: there is no picture for it, as opposed to "not yet".
+  return { shape: done ? loaded.shape : null, missing: done && loaded.shape === null };
+}
+
+/**
+ * The footprint assignment: footprint libraries on the left,
  * the parts of the schematic in the middle, the fitting footprints on the
  * right and the chosen one below. Changes collect until "Übernehmen" writes
  * them into the schematic as one undo step.
@@ -26,8 +52,8 @@ export function AssignPanel(props: { onApplied: () => void; onPending: (pending:
   const [current, setCurrent] = useState(0);
   const [pending, setPending] = useState<Map<string, string | null>>(new Map());
   const [filter, setFilter] = useState<FootprintFilter>(DEFAULT_FILTER);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [preview, setPreview] = useState<EditedFootprint | null>(null);
+  // The footprint clicked on the right, for the part it was clicked for.
+  const [pick, setPick] = useState<{ part: number; id: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -58,24 +84,21 @@ export function AssignPanel(props: { onApplied: () => void; onPending: (pending:
   const part = parts[current] ?? null;
   const fitting = useMemo(() => footprints.filter((footprint) => matchesPart(footprint, part, filter, library)), [footprints, part, filter, library]);
 
-  // The chosen footprint as pictures.
-  useEffect(() => {
-    if (!chosen) {
-      setPreview(null);
-      return;
-    }
-    let active = true;
-    const timer = window.setTimeout(() => {
-      backend.footprintEditor
-        .load(chosen)
-        .then((found) => active && setPreview(found))
-        .catch(() => active && setPreview(null));
-    }, 150);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [chosen]);
+  // A new part shows its own footprint until one on the right is clicked; a
+  // pick made for another part counts for nothing, from the first frame on.
+  const chosen = pick?.part === current ? pick.id : null;
+  const setChosen = (id: string) => setPick({ part: current, id });
+  // The footprint the part already has (its own or its symbol's), and the one
+  // clicked on the right to compare with it. The details below follow the
+  // clicked one if there is one.
+  const assigned = part ? effectiveFootprint(part, pending) : null;
+  const candidate = chosen !== null && chosen !== assigned;
+  const { shape: assignedShape, missing: assignedMissing } = useFootprintShape(assigned);
+  // The clicked footprint shows on the right even when it is the assigned one,
+  // so a click never seems to lead to nothing.
+  const { shape: candidateShape, missing: candidateMissing } = useFootprintShape(chosen);
+  const previewId = chosen ?? assigned;
+  const preview = chosen ? candidateShape : assignedShape;
 
   const assign = (id: string | null) => {
     if (!part) return;
@@ -108,7 +131,7 @@ export function AssignPanel(props: { onApplied: () => void; onPending: (pending:
     const entry = libraries.find((item) => item.key === key);
     return entry ? libraryName(entry) : key;
   };
-  const shownFootprint = footprints.find((footprint) => footprint.id === chosen);
+  const shownFootprint = footprints.find((footprint) => footprint.id === previewId) ?? (previewId ? { id: previewId, name: previewId, library: "", pads: preview?.pads.length ?? 0, mount: null, group: null } : undefined);
   const without = parts.filter((item) => !chosenFootprint(item, pending) && !item.symbolFootprint).length;
 
   return (
@@ -246,25 +269,63 @@ export function AssignPanel(props: { onApplied: () => void; onPending: (pending:
       </div>
 
       <footer className="assign-preview" aria-label={t("assign.preview")}>
-        {preview && shownFootprint ? (
+        {part ? (
           <>
-            <FootprintPicture pads={preview.pads} graphics={preview.graphics} label={t("designer.previewFootprint")} width={260} height={160} />
-            <BodyPicture pads={preview.pads} body={preview.body} label={t("designer.preview3d")} width={260} height={160} />
-            <dl className="editor-paths" data-testid="assign-details">
-              <dt>{t("assign.footprint")}</dt>
-              <dd className="selectable">{shownFootprint.id}</dd>
-              <dt>{t("assign.library")}</dt>
-              <dd>{libraryOf(shownFootprint.library)}</dd>
-              <dt>{t("assign.padCount")}</dt>
-              <dd>{shownFootprint.pads}</dd>
-              <dt>{t("footprintEditor.mountLabel")}</dt>
-              <dd>{t(`footprintEditor.mount.${preview.mount}`)}</dd>
-              <dt>{t("footprintEditor.group")}</dt>
-              <dd>{t(`footprintEditor.groups.${preview.group}`)}</dd>
-            </dl>
-            <button type="button" className="primary" disabled={!part} onClick={() => assign(shownFootprint.id)}>
-              {t("assign.assign", { reference: part?.reference ?? "" })}
-            </button>
+            <section className="assign-compare" data-testid="assign-assigned" aria-label={t("assign.assignedTitle")}>
+              <h4>{t("assign.assignedTitle")}</h4>
+              <span className="muted selectable assign-compare-id">{assigned ?? t("assign.noneAssigned")}</span>
+              <div className="assign-compare-pictures">
+                {assignedShape ? (
+                  <>
+                    <FootprintPicture pads={assignedShape.pads} graphics={assignedShape.graphics} label={t("designer.previewFootprint")} width={200} height={130} />
+                    <BodyPicture pads={assignedShape.pads} body={assignedShape.body} label={t("designer.preview3d")} width={200} height={130} />
+                  </>
+                ) : (
+                  <span className="assign-compare-empty muted">{assignedMissing && t("assign.noPicture")}</span>
+                )}
+              </div>
+            </section>
+            <section className="assign-compare" data-testid="assign-candidate" aria-label={t("assign.candidateTitle")}>
+              <h4>{t("assign.candidateTitle")}</h4>
+              <span className="muted selectable assign-compare-id">{chosen ? (candidate ? chosen : t("assign.sameAsAssigned", { id: chosen })) : t("assign.pickToCompare")}</span>
+              <div className="assign-compare-pictures">
+                {chosen && candidateShape ? (
+                  <>
+                    <FootprintPicture pads={candidateShape.pads} graphics={candidateShape.graphics} label={t("designer.previewFootprint")} width={200} height={130} />
+                    <BodyPicture pads={candidateShape.pads} body={candidateShape.body} label={t("designer.preview3d")} width={200} height={130} />
+                  </>
+                ) : (
+                  <span className="assign-compare-empty muted">{candidateMissing && t("assign.noPicture")}</span>
+                )}
+              </div>
+            </section>
+            {preview && shownFootprint ? (
+              <div className="assign-compare-details">
+                <dl className="editor-paths" data-testid="assign-details">
+                  <dt>{t("assign.footprint")}</dt>
+                  <dd className="selectable">{shownFootprint.id}</dd>
+                  <dt>{t("assign.library")}</dt>
+                  <dd>{shownFootprint.library ? libraryOf(shownFootprint.library) : t("assign.inProject")}</dd>
+                  <dt>{t("assign.padCount")}</dt>
+                  <dd>{shownFootprint.pads}</dd>
+                  <dt>{t("footprintEditor.mountLabel")}</dt>
+                  <dd>{t(`footprintEditor.mount.${preview.mount}`)}</dd>
+                  <dt>{t("footprintEditor.group")}</dt>
+                  <dd>{t(`footprintEditor.groups.${preview.group}`)}</dd>
+                </dl>
+                {candidate ? (
+                  <button type="button" className="primary" onClick={() => assign(shownFootprint.id)}>
+                    {t("assign.assign", { reference: part.reference })}
+                  </button>
+                ) : (
+                  <p className="muted" data-testid="assign-current">
+                    {t("assign.current", { reference: part.reference })}
+                  </p>
+                )}
+              </div>
+            ) : (
+              !previewId && <p className="muted">{t("assign.choose")}</p>
+            )}
           </>
         ) : (
           <p className="muted">{t("assign.choose")}</p>

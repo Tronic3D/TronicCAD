@@ -248,7 +248,7 @@ function drawPinText(
 
 /**
  * The marks of a pin's graphic style, in symbol space around the end of the
- * pin at the body, like KiCad draws them. Returns where the pin line ends:
+ * pin at the body, in the usual drawing. Returns where the pin line ends:
  * before the circle of an inverted pin, else at the body.
  */
 export function drawPinStyle(ctx: CanvasRenderingContext2D, pin: PinDef): Point {

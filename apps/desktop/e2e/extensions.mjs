@@ -54,7 +54,9 @@ try {
   });
 
   await step("the application names its own license and all third-party components", async () => {
-    await openModule("Hilfe");
+    // Without a project the start page shows its own side bar instead of the
+    // module rail; the help button in the title bar is there either way.
+    await page.locator(".toolbar").getByRole("button", { name: "Handbuch", exact: true }).click();
     await page.getByRole("button", { name: "Lizenzen und Open-Source-Komponenten", exact: true }).click();
     await page.getByText("Apache-Lizenz 2.0").first().waitFor();
     const programs = await page.getByTestId("third-party-programs").innerText();

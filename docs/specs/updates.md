@@ -4,7 +4,23 @@ Stand 05.11.2026, Phase 9. Code: `crates/tronic-update`, `apps/desktop/src-tauri
 
 **Seit 10.12.2026 sind Update-Server und Download GitHub Releases** in `Tronic3D/TronicCAD` (Adresse beim Bauen: `https://github.com/Tronic3D/TronicCAD/releases/latest/download`, Ablauf in [RELEASE.md](../RELEASE.md#verteilung-über-github)). Eine Fassung ohne eingebaute Adresse und ohne Schlüssel sucht nicht nach Updates, sagt das und öffnet die Release-Seite auf GitHub (Befehl `open_download_page`, eine feste Adresse). Der ganze Weg lief nur gegen einen lokalen Testserver.
 
-**Direkt installieren geht nur unter Windows, und nur dort ist es geprüft.** Auf macOS und Linux kann die Anwendung Updates finden und anzeigen, installiert aber nichts und sagt das auch.
+**Direkt installieren geht nur unter Windows, und nur dort ist es geprüft.** Seit 13.12.2026 sind auch die Fassungen für macOS und Linux mit Adresse und Schlüsseln gebaut: Sie prüfen das Manifest genauso, melden eine neue Version und öffnen dafür die Release-Seite. Installiert wird dort von Hand.
+
+## Anzeige in der Titelleiste
+
+Oben rechts steht ein Knopf (seit 13.12.2026):
+
+| Zustand | Beschriftung | Klick |
+|---|---|---|
+| Keine neuere Version bekannt | `v<installierte Version>` | öffnet die Release-Seite (`open_download_page`) |
+| Update mit Datei für dieses System | „Update v<neu>“, bei Sicherheitsupdates „Sicherheitsupdate v<neu>“ (rot) | öffnet die Update-Einstellungen mit Neuerungen, Download und Installation |
+| Neuere Version ohne Datei für dieses System (macOS, Linux) | wie oben | öffnet die Release-Seite |
+
+Die Update-Einstellungen stehen am Ende von Einstellungen › Allgemein.
+
+## Schnittstelle (`update_status`)
+
+`UpdateStatus` enthält neben `available` (Angebot mit Datei, `AvailableView`) das Feld `notice` (`{ version, kind, notes }` oder `null`): eine neuere, korrekt signierte Version, für die das Manifest keine Datei dieses Systems enthält. Im Crate entspricht dem `Decision::Notice`; vorher endete dieser Fall mit dem Fehler `update.wrongPlatform`. `available` und `notice` sind nie zugleich gesetzt; ein fehlgeschlagener Check verwirft beide.
 
 ## Warum ein eigenes Verfahren
 
@@ -23,7 +39,7 @@ Je Kanal eine Datei `<url>/stable.json`, `beta.json` oder `developer.json`: die 
 | Kanal | Manifest eines anderen Kanals | `update.wrongChannel` |
 | Laufende Nummer nicht kleiner als die zuletzt gesehene | Einspielen eines alten, gültigen Manifests | `update.replayed` |
 | Ablaufzeit | Zurückhalten neuer Updates durch ein altes Manifest | `update.expired` |
-| Plattform | Paket für ein anderes System | `update.wrongPlatform` |
+| Plattform | Paket für ein anderes System | nur Hinweis auf die Version (`notice`), kein Download |
 | Adresse: https, http nur zu diesem Rechner | Ungesicherter Download | `update.badAddress` |
 | Größe und SHA-256 des Downloads, vor der Installation noch einmal | Verändertes, gekürztes, verlängertes Paket | `update.wrongContent` |
 

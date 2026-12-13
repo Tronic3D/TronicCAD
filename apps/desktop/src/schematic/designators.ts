@@ -35,3 +35,19 @@ export function designatorGroups(symbols: SymbolDef[], name: (symbol: SymbolDef)
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, "en"))
     .map(([prefix, list]) => ({ prefix, symbols: [...list].sort((a, b) => name(a).localeCompare(name(b))) }));
 }
+
+/** The shortest search term that may open a whole group by its name. */
+export const GROUP_TERM_MIN = 3;
+
+/**
+ * Whether a search term names the group of `prefix`: its letter exactly, or
+ * part of the group's name in any of the given languages (German and English
+ * whatever the interface shows), from three characters on.
+ */
+export function termNamesGroup(term: string, prefix: string, groupNames: string[]): boolean {
+  const wanted = term.trim().toLowerCase();
+  if (!wanted) return false;
+  if (prefix.toLowerCase() === wanted) return true;
+  if (wanted.length < GROUP_TERM_MIN) return false;
+  return groupNames.some((name) => name.toLowerCase().includes(wanted));
+}

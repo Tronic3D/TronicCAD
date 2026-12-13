@@ -97,4 +97,81 @@ describe("the footprint assignment", () => {
     await userEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
     expect(screen.getByRole("button", { name: "Übernehmen (0)" })).toBeDisabled();
   });
+
+  it("previews a part's footprint when the part is chosen, and a clicked one with the assign button", async () => {
+    const shape = { pads: [], graphics: [], body: null, mount: "smd", group: "chip" };
+    api.footprintEditor.load.mockImplementation(async () => shape as never);
+    render(<AssignPanel onApplied={vi.fn()} onPending={vi.fn()} onError={vi.fn()} />);
+    // R1 has none: nothing to load yet.
+    await screen.findByText("R1");
+    expect(api.footprintEditor.load).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByText("R2"));
+    await waitFor(() => expect(api.footprintEditor.load).toHaveBeenLastCalledWith("chip:0805"));
+    const details = await screen.findByTestId("assign-details");
+    expect(details.textContent).toContain("chip:0805");
+    expect(screen.getByTestId("assign-current").textContent).toContain("R2");
+    expect(screen.queryByRole("button", { name: "R2 zuweisen" })).toBeNull();
+    // Clicking a footprint on the right previews that one and offers to assign it.
+    await userEvent.click(within(screen.getByTestId("assign-footprints")).getByText("R_0603"));
+    await waitFor(() => expect(api.footprintEditor.load).toHaveBeenLastCalledWith("kicad:Resistor_SMD:R_0603"));
+    expect(await screen.findByRole("button", { name: "R2 zuweisen" })).toBeEnabled();
+    expect(screen.getByTestId("assign-details").textContent).toContain("R_0603");
+  });
+
+  it("shows a clicked footprint on the right even when the part already has it", async () => {
+    api.footprintEditor.load.mockImplementation(async () => ({ pads: [], graphics: [], body: null, mount: "smd", group: "chip" }) as never);
+    render(<AssignPanel onApplied={vi.fn()} onPending={vi.fn()} onError={vi.fn()} />);
+    await userEvent.click(await screen.findByText("R2"));
+    // The symbol's filter keeps to resistor footprints; off, the part's own one is listed too.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Filter des Symbols" }));
+    await userEvent.click(within(screen.getByTestId("assign-footprints")).getByText("C_0805"));
+    const candidate = screen.getByTestId("assign-candidate");
+    await waitFor(() => expect(within(candidate).getAllByRole("img")).toHaveLength(2));
+    expect(candidate.textContent).toContain("chip:0805");
+    expect(candidate.textContent).toContain("schon zugewiesen");
+    // Nothing to assign: it is the same footprint.
+    expect(screen.queryByRole("button", { name: "R2 zuweisen" })).toBeNull();
+    expect(screen.getByTestId("assign-current").textContent).toContain("R2");
+  });
+
+  it("names a footprint kept only in the project as such", async () => {
+    api.assign.parts.mockResolvedValue([part("R1", 1, { footprint: "lfs:eigen" })]);
+    api.footprintEditor.load.mockImplementation(async () => ({ pads: [], graphics: [], body: null, mount: "smd", group: "chip" }) as never);
+    render(<AssignPanel onApplied={vi.fn()} onPending={vi.fn()} onError={vi.fn()} />);
+    const details = await screen.findByTestId("assign-details");
+    expect(details.textContent).toContain("lfs:eigen");
+    expect(details.textContent).toContain("Nur im Projekt");
+  });
+
+  it("says so when a footprint has no preview, instead of an empty frame", async () => {
+    api.footprintEditor.load.mockRejectedValue({ code: "footprint.notFound", params: {} });
+    render(<AssignPanel onApplied={vi.fn()} onPending={vi.fn()} onError={vi.fn()} />);
+    await userEvent.click(await screen.findByText("R2"));
+    const assigned = screen.getByTestId("assign-assigned");
+    await waitFor(() => expect(assigned.textContent).toContain("Für diesen Footprint gibt es keine Vorschau."));
+    expect(within(assigned).queryAllByRole("img")).toHaveLength(0);
+    // The right side has nothing to compare yet, which is not "no preview".
+    expect(screen.getByTestId("assign-candidate").textContent).not.toContain("keine Vorschau");
+  });
+
+  it("shows the assigned footprint and the clicked one side by side", async () => {
+    api.footprintEditor.load.mockImplementation(async () => ({ pads: [], graphics: [], body: null, mount: "smd", group: "chip" }) as never);
+    render(<AssignPanel onApplied={vi.fn()} onPending={vi.fn()} onError={vi.fn()} />);
+    await userEvent.click(await screen.findByText("R2"));
+    const assigned = screen.getByTestId("assign-assigned");
+    const candidate = screen.getByTestId("assign-candidate");
+    await waitFor(() => expect(within(assigned).getAllByRole("img").length).toBe(2));
+    expect(assigned.textContent).toContain("chip:0805");
+    // Nothing clicked yet: the right side asks for one and shows no pictures.
+    expect(candidate.textContent).toContain("Rechts einen passenden Footprint anklicken");
+    expect(within(candidate).queryAllByRole("img")).toHaveLength(0);
+    await userEvent.click(within(screen.getByTestId("assign-footprints")).getByText("R_0603"));
+    await waitFor(() => expect(within(candidate).getAllByRole("img").length).toBe(2));
+    expect(candidate.textContent).toContain("kicad:Resistor_SMD:R_0603");
+    // The assigned one stays on the left for comparison.
+    expect(assigned.textContent).toContain("chip:0805");
+    expect(within(assigned).getAllByRole("img")).toHaveLength(2);
+    expect(api.footprintEditor.load).toHaveBeenCalledWith("chip:0805");
+    expect(api.footprintEditor.load).toHaveBeenCalledWith("kicad:Resistor_SMD:R_0603");
+  });
 });

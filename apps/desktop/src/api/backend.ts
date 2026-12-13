@@ -72,6 +72,8 @@ export interface RecentEntry {
 export interface AppInfo {
   version: string;
   beta?: string | null;
+  /** An optimised build as shipped; false or absent while developing. */
+  release?: boolean;
   settingsPersistent: boolean;
   autosaveAvailable: boolean;
 }

@@ -122,7 +122,7 @@ function CopyOf(props: { onCopy: (id: string, label: string) => void }) {
 }
 
 /**
- * The symbol editor, like KiCad's: the user's symbols on the left, the
+ * The symbol editor: the user's symbols on the left, the
  * drawing in the middle, properties and the previews of symbol, footprint
  * and 3D model on the right. Footprints are made in the footprint editor;
  * one from a datasheet import is saved together with the symbol.

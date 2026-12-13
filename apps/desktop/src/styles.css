@@ -1,20 +1,28 @@
 :root {
-  /* Neutral greys with a blue selection, like the dark theme of established
-     EDA tools. The brand yellow is kept only for the "CAD" in the name. */
-  --bg: #2b2b2b;
-  --surface: #333333;
-  --surface-raised: #3e3e42;
-  --line: #555555;
-  --text: #dcdcdc;
-  --muted: #a0a0a0;
-  --accent: #4f86c6;
+  /* Blue-grey surfaces with a blue selection and rounded controls (design of
+     13.12.2026). The brand yellow is kept only for the "CAD" in the name. */
+  --bg: #1e2128;
+  --surface: #262a33;
+  --surface-raised: #2e333d;
+  --line: #3a3f4a;
+  --text: #d6dae0;
+  --muted: #8d95a3;
+  --accent: #3b82f6;
   --accent-ink: #ffffff;
-  --primary: #3e3e42;
-  --primary-line: #4f86c6;
+  --primary: #1f2c44;
+  --primary-line: #3b82f6;
   --primary-ink: #ffffff;
   --brand: #f7c21a;
-  --chrome: #2d2d30;
-  --chrome-raised: #252526;
+  --chrome: #16181d;
+  --chrome-raised: #1b1e24;
+  --side: #1f4f8a;
+  --side-active: #2d64a8;
+  --side-ink: #e6eefb;
+  --side-muted: #9fb6d9;
+  --pill-update: #1d6fd6;
+  --pill-security: #d97706;
+  --pill-donate: #e5484d;
+  --radius: 7px;
   --copper: #f0a35e;
   --danger: #f0776c;
   --warning: #ffd166;
@@ -46,6 +54,10 @@
   --brand: #c99a00;
   --chrome: #e6e6e6;
   --chrome-raised: #dcdcdc;
+  --side: #1f4f8a;
+  --side-active: #2d64a8;
+  --side-ink: #ffffff;
+  --side-muted: #c4d4ec;
   --copper: #a8581a;
   --danger: #b8372d;
   --warning: #8a5a00;
@@ -92,7 +104,7 @@ button {
   padding: 6px 14px;
   background: var(--surface-raised);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
@@ -148,13 +160,14 @@ button.danger {
   height: 100%;
 }
 
-/* Toolbar */
+/* Title bar */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
-  padding: 6px 12px;
+  gap: 4px 10px;
+  min-height: 38px;
+  padding: 3px 10px;
   background: var(--chrome);
   border-bottom: 1px solid var(--line);
 }
@@ -163,12 +176,12 @@ button.danger {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-right: 8px;
+  padding-right: 4px;
 }
 
 .logo {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
 .brand-name {
@@ -184,39 +197,108 @@ button.danger {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  padding-left: 16px;
+  padding-left: 8px;
   border-left: 1px solid var(--line);
 }
 
 .tool-button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
+  padding: 5px;
+  color: var(--muted);
   background: none;
   border-color: transparent;
   white-space: nowrap;
 }
 
 .tool-button:hover:not(:disabled) {
+  color: var(--text);
   background: var(--surface-raised);
   border-color: var(--line);
+}
+
+.project-tab {
+  max-width: 260px;
+  padding: 2px 10px;
+  overflow: hidden;
+  color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+/* Pill buttons at the top right: support, version and update. */
+.pill-button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 3px 11px;
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.pill-button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.pill-donate {
+  color: #ffffff;
+  background: var(--pill-donate);
+  border-color: var(--pill-donate);
+}
+
+.pill-update {
+  color: #ffffff;
+  background: var(--pill-update);
+  border-color: var(--pill-update);
+}
+
+.pill-security {
+  color: #ffffff;
+  background: var(--pill-security);
+  border-color: var(--pill-security);
+}
+
+.pill-version {
+  color: var(--muted);
+  background: var(--surface-raised);
+}
+
+.pill-donate:hover:not(:disabled),
+.pill-update:hover:not(:disabled),
+.pill-security:hover:not(:disabled) {
+  border-color: #ffffff;
+}
+
+.toolbar-icon {
+  color: var(--muted);
+}
+
+.toolbar-icon:hover:not(:disabled) {
+  color: var(--text);
 }
 
 .language-picker {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
+  gap: 6px;
   color: var(--muted);
+  font-size: 12px;
 }
 
 .language-picker select {
-  padding: 4px 6px;
+  padding: 2px 6px;
   color: var(--text);
   background: var(--surface-raised);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 6px;
 }
 
 .donate-button {
@@ -226,17 +308,10 @@ button.danger {
   white-space: nowrap;
 }
 
-.toolbar .donate-button {
-  margin-left: auto;
-}
-
-.toolbar .donate-button + .language-picker {
-  margin-left: 12px;
-}
-
-/* Narrow windows: only the cup, so the toolbar keeps one line. */
-@media (max-width: 1500px) {
-  .toolbar .donate-button span {
+/* Narrow windows: the pills keep their icon only. */
+@media (max-width: 1100px) {
+  .pill-donate span,
+  .language-picker > span {
     display: none;
   }
 }
@@ -300,68 +375,176 @@ button.danger {
   overflow: auto;
 }
 
-/* Welcome */
+/* Start page: blue side bar, "New" cards, recent projects, examples. */
+.start-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 200px;
+  padding: 12px 8px;
+  overflow-y: auto;
+  color: var(--side-ink);
+  background: var(--side);
+}
+
+.start-side-item {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 6px 9px;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border-color: transparent;
+  border-radius: 6px;
+}
+
+.start-side-item .icon {
+  width: 16px;
+  height: 16px;
+  opacity: 0.85;
+}
+
+.start-side-item:hover:not(:disabled) {
+  background: var(--side-active);
+  border-color: transparent;
+}
+
+.start-side-active {
+  font-weight: 600;
+  background: var(--side-active);
+}
+
+.start-side-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.start-side kbd {
+  color: var(--side-muted);
+  font: inherit;
+  font-size: 11px;
+}
+
+.start-side-caption {
+  margin: 10px 9px 2px;
+  color: var(--side-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.start-side-separator {
+  width: 100%;
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
 .welcome {
-  max-width: 820px;
+  max-width: 980px;
   margin: 0 auto;
 }
 
 .welcome > .muted {
-  margin: 4px 0 24px;
+  margin: 4px 0 18px;
+}
+
+.welcome h2 {
+  margin: 22px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .start-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 12px;
-  margin-bottom: 28px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
 }
 
 .start-card {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-start;
-  padding: 16px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
   text-align: left;
   background: var(--surface);
-  border-radius: 7px;
+  border-color: var(--line);
+  border-radius: 9px;
 }
 
-.start-card .icon {
+.start-card:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.start-card-primary {
+  background: var(--primary);
+  border-color: var(--accent);
+}
+
+.start-card-icon .icon {
   width: 24px;
   height: 24px;
-  margin-bottom: 6px;
-  color: var(--accent);
+  color: var(--muted);
 }
 
-.start-card span {
+.start-card-icon-newFile .icon {
+  color: #60a5fa;
+}
+
+.start-card-icon-open .icon {
+  color: var(--brand);
+}
+
+.start-card-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.start-card-text strong {
+  font-weight: 500;
+}
+
+.start-card-text span {
   color: var(--muted);
+  font-size: 12px;
 }
 
 .recent-list {
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
-  border-top: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 9px;
 }
 
 .recent-list li {
   display: flex;
   align-items: center;
   gap: 6px;
-  border-bottom: 1px solid var(--line);
+  padding-right: 6px;
+}
+
+.recent-list li + li {
+  border-top: 1px solid var(--line);
 }
 
 .recent-open {
   display: grid;
+  /* Fixed outer columns, so every row lines up with the others. */
+  grid-template-columns: 16px minmax(120px, 1.2fr) minmax(0, 2fr) 270px;
   flex: 1;
+  gap: 12px;
+  align-items: center;
   min-width: 0;
-  gap: 1px;
-  padding: 9px 8px;
+  padding: 8px 12px;
   text-align: left;
   background: none;
   border-color: transparent;
+  border-radius: 0;
 }
 
 .recent-open:hover:not(:disabled) {
@@ -369,16 +552,43 @@ button.danger {
   border-color: transparent;
 }
 
+.recent-icon .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.recent-open strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .recent-path {
   overflow: hidden;
   color: var(--muted);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.recent-open .muted {
+/* A long label breaks onto a second line, right-aligned, rather than running
+   past its column: at larger display scaling it would push the row apart. */
+.recent-date {
+  min-width: 0;
   font-size: 12px;
+  line-height: 1.35;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.recent-remove {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 30px;
 }
 
 .icon-button {
@@ -1598,10 +1808,32 @@ html[data-tool-labels="text"] .icon-tool-text {
   border-radius: 4px;
 }
 
+/* The update settings at the end of the general page: one column. */
 .settings-updates {
+  flex: none;
   min-width: 0;
-  height: 100%;
-  overflow: auto;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.update-embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.update-embedded .sim-form,
+.update-embedded .sim-results {
+  flex: none;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+}
+
+.update-embedded .sim-form .primary {
+  width: auto;
 }
 
 .datasheet-actions {
@@ -2089,12 +2321,35 @@ details.sync-banner ul {
 /* Examples and templates on the start page. */
 .start-templates {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
   margin-bottom: 24px;
 }
+
 .start-template {
-  text-align: left;
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+  padding: 0;
+  overflow: hidden;
+}
+
+.start-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  background: #14301f;
+}
+
+.start-picture .icon {
+  width: 28px;
+  height: 28px;
+  color: #4ade80;
+}
+
+.start-template .start-card-text {
+  padding: 9px 12px 11px;
 }
 
 /* Check list before ordering (N1) */
@@ -3011,7 +3266,7 @@ summary.readiness-head {
   gap: 6px;
 }
 
-/* Symbol editor, footprint editor: list, drawing area, properties (like KiCad) */
+/* Symbol editor, footprint editor: list, drawing area, properties */
 .editor-layout {
   display: grid;
   grid-template-columns: minmax(200px, 250px) minmax(0, 1fr) minmax(280px, 360px);
@@ -3354,4 +3609,63 @@ summary.readiness-head {
   gap: 12px;
   align-items: flex-start;
   min-height: 160px;
+}
+
+/* Assigned and clicked footprint side by side, to see the difference. */
+.assign-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.assign-compare h4 {
+  margin: 0;
+  font-size: 12px;
+}
+
+.assign-compare-id {
+  max-width: 408px;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.assign-compare-pictures {
+  display: flex;
+  gap: 8px;
+  min-height: 130px;
+}
+
+.assign-compare-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  font-size: 12px;
+  text-align: center;
+  width: 408px;
+  height: 130px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+
+.assign-compare-details {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 180px;
+  max-width: 340px;
+}
+
+.update-embedded .sim-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }

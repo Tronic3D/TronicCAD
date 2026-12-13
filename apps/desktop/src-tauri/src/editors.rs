@@ -545,7 +545,16 @@ pub(crate) fn footprint_editor_load_in(
         }
     }
     let find = crate::sources::finder_with(state, false)?;
-    Ok(find(id).map(|footprint| edited(footprint, None, None, None)))
+    if let Some(footprint) = find(id) {
+        return Ok(Some(edited(footprint, None, None, None)));
+    }
+    // A footprint kept only in the open project, such as one that came with an
+    // import: read from it, never written. Opened, it is a copy.
+    let session = locked(&state.session)?;
+    Ok(session
+        .as_ref()
+        .and_then(|session| session.board().footprint_defs.get(id))
+        .map(|footprint| edited(footprint.as_ref().clone(), None, None, None)))
 }
 
 #[tauri::command(async)]
@@ -1177,6 +1186,44 @@ mod tests {
         let error = footprint_editor_save_in(&s.state, bad, None, false).unwrap_err();
         assert_eq!(error.code, "designer.graphicTooFar");
         assert_eq!(error.params.get("index").map(String::as_str), Some("3"));
+    }
+
+    #[test]
+    fn a_footprint_kept_only_in_the_project_opens_for_the_preview() {
+        let s = setup();
+        // Unknown everywhere and no project open: nothing, and no error.
+        assert!(footprint_editor_load_in(&s.state, "lfs:cp10")
+            .unwrap()
+            .is_none());
+        let path = s.dir.path().join("Projekt.tronic");
+        let session = ProjectSession::create(&path, "Projekt", "").unwrap();
+        *locked(&s.state.session).unwrap() = Some(session);
+        let find = crate::sources::finder_with(&s.state, false).unwrap();
+        let mut own = find("chip:0805").unwrap();
+        own.id = "lfs:cp10".to_owned();
+        own.name = "CP10".to_owned();
+        s.state
+            .with_session(|session| {
+                let mut board = session.board().clone();
+                board
+                    .footprint_defs
+                    .insert(own.id.clone(), std::sync::Arc::new(own.clone()));
+                session.commit_board(board);
+                Ok(())
+            })
+            .unwrap();
+        let loaded = footprint_editor_load_in(&s.state, "lfs:cp10")
+            .unwrap()
+            .expect("the project's own footprint");
+        assert_eq!(loaded.id, "lfs:cp10");
+        assert_eq!(loaded.pads.len(), 2);
+        // It is no library's: opened, it is a copy, as a built-in one.
+        assert_eq!(loaded.library, None);
+        // The library still wins where both have the id.
+        let builtin = footprint_editor_load_in(&s.state, "chip:0805")
+            .unwrap()
+            .unwrap();
+        assert_eq!(builtin.id, "chip:0805");
     }
 
     #[test]

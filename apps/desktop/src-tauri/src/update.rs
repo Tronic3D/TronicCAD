@@ -16,8 +16,8 @@ use tauri_plugin_opener::OpenerExt;
 use tronic_project::store;
 use tronic_storage::{checked_base, get_following, StorageError};
 use tronic_update::{
-    check_artifact, decide, this_platform, Channel, Context, Decision, Offer, SignedManifest,
-    UpdateError, UpdateKind, Version, MAX_MANIFEST_BYTES,
+    check_artifact, decide, this_platform, Channel, Context, Decision, Notice, Offer,
+    SignedManifest, UpdateError, UpdateKind, Version, MAX_MANIFEST_BYTES,
 };
 
 use crate::error::CommandError;
@@ -46,6 +46,8 @@ const COPY_BUFFER: usize = 64 * 1024;
 #[derive(Default)]
 pub struct UpdateState {
     available: Mutex<Option<Offer>>,
+    /// A newer version without a file for this platform, to be fetched by hand.
+    notice: Mutex<Option<Notice>>,
     staged: Mutex<Option<PathBuf>>,
     last_error: Mutex<Option<CommandError>>,
 }
@@ -165,6 +167,14 @@ pub struct AvailableView {
     failed_before: bool,
 }
 
+/// A newer version this installation hears of but cannot install by itself.
+#[derive(Serialize)]
+pub struct NoticeView {
+    version: String,
+    kind: UpdateKind,
+    notes: BTreeMap<String, String>,
+}
+
 #[derive(Serialize)]
 pub struct BackupView {
     path: String,
@@ -184,6 +194,7 @@ pub struct UpdateStatus {
     can_install: bool,
     last_check: Option<i64>,
     available: Option<AvailableView>,
+    notice: Option<NoticeView>,
     last_error: Option<CommandError>,
     previous_version: Option<String>,
     backups: Vec<BackupView>,
@@ -240,6 +251,13 @@ pub fn update_status(state: State<'_, AppState>) -> Result<UpdateStatus, Command
             downloaded: staged,
             failed_before: failed.as_deref() == Some(offer.version.to_string().as_str()),
         });
+    let notice = locked(&state.update.notice)?
+        .as_ref()
+        .map(|notice| NoticeView {
+            version: notice.version.to_string(),
+            kind: notice.kind,
+            notes: notice.notes.clone(),
+        });
     let previous_exists = previous_path().is_ok_and(|path| path.exists());
     Ok(UpdateStatus {
         version: current_version()?.to_string(),
@@ -249,6 +267,7 @@ pub fn update_status(state: State<'_, AppState>) -> Result<UpdateStatus, Command
         can_install: cfg!(windows),
         last_check,
         available,
+        notice,
         last_error: locked(&state.update.last_error)?.clone(),
         previous_version: previous_version.filter(|_| previous_exists),
         backups: list_backups(&state).unwrap_or_default(),
@@ -329,9 +348,10 @@ fn check_now(state: &AppState) -> Result<(), CommandError> {
         },
     )
     .map_err(error_of)?;
-    let (sequence, offer) = match decision {
-        Decision::UpToDate { sequence } => (sequence, None),
-        Decision::Available(offer) => (offer.sequence, Some(*offer)),
+    let (sequence, offer, notice) = match decision {
+        Decision::UpToDate { sequence } => (sequence, None, None),
+        Decision::Available(offer) => (offer.sequence, Some(*offer), None),
+        Decision::Notice(notice) => (notice.sequence, None, Some(*notice)),
     };
     {
         let data = locked(&state.data)?;
@@ -347,6 +367,7 @@ fn check_now(state: &AppState) -> Result<(), CommandError> {
         discard_staged(state)?;
     }
     *locked(&state.update.available)? = offer;
+    *locked(&state.update.notice)? = notice;
     Ok(())
 }
 
@@ -358,6 +379,7 @@ pub fn update_check(state: State<'_, AppState>) -> Result<(), CommandError> {
     *locked(&state.update.last_error)? = result.as_ref().err().cloned();
     if result.is_err() {
         *locked(&state.update.available)? = None;
+        *locked(&state.update.notice)? = None;
         discard_staged(&state)?;
     }
     result

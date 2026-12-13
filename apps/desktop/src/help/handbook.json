@@ -7,7 +7,7 @@
         "TronicCAD arbeitet mit Projektdateien mit der Endung .tronic. Sie können überall liegen, auch auf externen Festplatten und Netzlaufwerken.",
         "Wählen Sie „Neu“, geben Sie einen Namen ein, wählen Sie den Speicherort und legen Sie das Projekt an. Links wechseln Sie zwischen den Modulen. Die Sprache stellen Sie oben rechts um.",
         "Beim Anlegen wählen Sie die **Leiterplatte**: ein Rechteck in beliebiger Größe (vorgegeben 100 × 80 mm), eine Europakarte, eine halbe Europakarte, einen Raspberry-Pi-HAT oder „Später zeichnen“. Der Umriss gehört zum neuen Projekt und lässt sich jederzeit ändern.",
-        "Auf der Startseite stehen ein **Beispiel** und **Vorlagen**. Der NE555-Blinker beginnt mit einem fertigen Schaltplan, in dem ein NE555 eine LED blinken lässt. Die Vorlagen Arduino-Uno-Shield, Raspberry-Pi-HAT, Pico-Träger und Europakarte bringen Umriss und Befestigungsbohrungen mit, die ersten drei auch die Steckerleiste: im Schaltplan mit einem Label je Pin, auf der Leiterplatte fest an ihrem Platz. Name und Ort können Sie vor dem Anlegen ändern."
+        "Die blaue Leiste links führt zu Neu, Öffnen, den Importen, den Einstellungen, dem Handbuch und „Über TronicCAD“. Auf der Startseite stehen ein **Beispiel** und **Vorlagen**. Der NE555-Blinker beginnt mit einem fertigen Schaltplan, in dem ein NE555 eine LED blinken lässt. Die Vorlagen Arduino-Uno-Shield, Raspberry-Pi-HAT, Pico-Träger und Europakarte bringen Umriss und Befestigungsbohrungen mit, die ersten drei auch die Steckerleiste: im Schaltplan mit einem Label je Pin, auf der Leiterplatte fest an ihrem Platz. Name und Ort können Sie vor dem Anlegen ändern."
       ],
       "image": "Die Startseite: neues Projekt, vorhandenes öffnen oder mit einem Beispiel beginnen."
     },
@@ -89,7 +89,7 @@
       "text": [
         "Platzieren Sie Bauteile aus der Bibliothek und verbinden Sie sie mit Leitungen. Es gibt Busse, Netzlabel, mehrere Seiten und hierarchische Blöcke. Eigene Bauteile legen Sie in der Bibliothek an.",
         "Die elektrische Regelprüfung (ERC) markiert Fehler direkt in der Zeichnung. **Pinbelegungen der mitgelieferten Bauteile sind nicht gegen Datenblätter geprüft. Prüfen Sie sie vor einer Fertigung selbst.**",
-        "Die Bibliothek ist nach **Kennbuchstaben** gegliedert, alphabetisch: „C – Kondensatoren“, „D – Dioden, LEDs, Thyristoren“, „R – Widerstände“ und so weiter, Versorgungssymbole zuletzt. Ein Klick auf eine Gruppe klappt sie auf; welche offen sind, merkt sich das Programm. Die Suche findet auch den Kennbuchstaben. Die Bauform wählen Sie nicht beim Platzieren, sondern später: im Leiterplatteneditor mit **Bauform tauschen** oder in den Eigenschaften. Unter den Eigenschaften eines Bauteils hinterlegen Sie ein **Datenblatt** als Webadresse oder Datei und öffnen es von dort.",
+        "Die Bibliothek ist nach **Kennbuchstaben** gegliedert, alphabetisch: „C – Kondensatoren“, „D – Dioden, LEDs, Thyristoren“, „R – Widerstände“ und so weiter, Versorgungssymbole zuletzt. Ein Klick auf eine Gruppe klappt sie auf; welche offen sind, merkt sich das Programm. Die Suche nach einem Kennbuchstaben wie „D“ oder nach dem Namen einer Gruppe auf Deutsch oder Englisch, etwa „Dioden“ oder „diodes“, zeigt die ganze Gruppe. Die Bauform wählen Sie nicht beim Platzieren, sondern später: im Leiterplatteneditor mit **Bauform tauschen** oder in den Eigenschaften. Unter den Eigenschaften eines Bauteils hinterlegen Sie ein **Datenblatt** als Webadresse oder Datei und öffnen es von dort.",
         "Zeigen Sie in der Bibliothek auf ein Bauteil, erscheint unten eine Vorschau seines Symbols, auch für Teile aus Bibliotheksquellen. In den Eigenschaften zeigt eine kleine Zeichnung unter der Footprint-Auswahl Pads, Bohrungen, Bestückungsdruck und Courtyard des gewählten Footprints.",
         "Zeigen Sie mit der Maus auf das Ende eines Pins, nennt ein kleines Feld Bauteil, Pinnummer und Pinname, in jeder Zoomstufe. In den Eigenschaften klappt die Pinanzahl die Liste aller Pins auf.",
         "Den **Footprint** eines Bauteils wählen Sie in den Eigenschaften: Ein Klick öffnet eine Liste mit Suche. Oben stehen die Footprints, die die Bibliothek als passend nennt, darunter die mitgelieferten. Ab zwei Zeichen werden auch die Footprints der Bibliotheksquellen durchsucht. SMD, THT und „Nur passende“ (so viele Pads wie Pins) grenzen die Liste ein; die Zeichnung darunter zeigt den Footprint, auf den Sie zeigen.",
@@ -127,7 +127,7 @@
       "id": "designer",
       "title": "Symboleditor",
       "text": [
-        "Unter **Werkzeuge > Symboleditor** zeichnen Sie Symbole wie im KiCad-Symboleditor. Links stehen die Symbole Ihrer eigenen Bibliotheken mit Suche, **Neues Symbol** und **Kopie eines Symbols**: Ein Symbol der TronicCAD-Bibliothek oder einer KiCad-Quelle wird als Kopie geladen und unter neuem Namen gespeichert, das Original bleibt unverändert.",
+        "Unter **Werkzeuge > Symboleditor** zeichnen Sie eigene Symbole. Links stehen die Symbole Ihrer eigenen Bibliotheken mit Suche, **Neues Symbol** und **Kopie eines Symbols**: Ein Symbol der TronicCAD-Bibliothek oder einer KiCad-Quelle wird als Kopie geladen und unter neuem Namen gespeichert, das Original bleibt unverändert.",
         "In der Mitte liegt die Zeichenfläche über die ganze Höhe. Die Werkzeuge sind Auswählen, Pin, Linie, Rechteck, Kreis, Bogen, Fläche, Text und **Ursprung**; dazu Rückgängig (Strg+Z), Wiederholen (Strg+Y), Drehen (R), Spiegeln (X), Löschen (Entf) und Alles zeigen (Pos1). Pins rasten auf das volle Raster, damit Leitungen sie treffen, Zeichnungen auf das halbe. **Als Kasten anordnen** stellt die Pins links und rechts um ein Rechteck.",
         "Ein gewählter Pin zeigt unter der Zeichenfläche Nummer, Name, Art, **Grafikstil**, Richtung, Länge, X und Y. Die Grafikstile sind Linie, invertiert (Kreis), Takt (Dreieck), invertierter Takt, Eingang und Ausgang aktiv-low (Fähnchen), fallende Flanke und nicht-logisch (Kreuz). Sie erscheinen so auch im Schaltplan.",
         "Die **Pin-Tabelle** zeigt alle Pins in einem Fenster: Nummer, Name, Art, Grafikstil, X, Y, Richtung, Länge und ob Name und Nummer sichtbar sind. Mit **Nach Name gruppieren** gilt eine Änderung für alle Pins gleichen Namens, etwa alle GND. Doppelte Nummern und ungültige Positionen werden gemeldet; die Änderungen gelten erst mit **Übernehmen**.",
@@ -141,7 +141,7 @@
       "id": "footprintEditor",
       "title": "Footprinteditor",
       "text": [
-        "Unter **Werkzeuge > Footprinteditor** zeichnen Sie Footprints wie im KiCad-Footprinteditor. Links stehen Ihre eigenen Footprints, nach Bauteilgruppe geordnet, mit **Neuer Footprint** und **Kopie von …**: jeder Footprint der TronicCAD-Bibliothek, der eigenen Bibliotheken oder der KiCad-Quellen lässt sich als Kopie laden.",
+        "Unter **Werkzeuge > Footprinteditor** zeichnen Sie eigene Footprints. Links stehen Ihre eigenen Footprints, nach Bauteilgruppe geordnet, mit **Neuer Footprint** und **Kopie von …**: jeder Footprint der TronicCAD-Bibliothek, der eigenen Bibliotheken oder der KiCad-Quellen lässt sich als Kopie laden.",
         "Die Zeichenfläche misst in Millimetern. Das **Raster** wählen Sie zwischen 0,05 und 2,54 mm. Werkzeuge: Auswählen, **Pad**, Linie, Rechteck, Kreis, Bogen, Fläche, Text, Ursprung und **Messen** (Abstand zweier Punkte). Gezeichnet wird auf der gewählten **Lage**: Bestückungsdruck, Fertigung oder Sperrfläche; jede Lage lässt sich ausblenden. Das Mausrad zoomt, die mittlere Maustaste verschiebt die Ansicht.",
         "Rechts stehen Name und **Montage SMD oder THT**. Die Montage bestimmt die Art neuer Pads; beim Umschalten fragt der Editor, ob die vorhandenen Pads umgestellt werden. Die **Bauteilgruppe** (zum Beispiel Zwei Pads, SOT, SOIC, QFP, QFN, BGA, Axial, Radial, DIP, Stiftleiste, TO) ergibt sich von selbst aus Anzahl, Anordnung und Abstand der Pads.",
         "Ein gewähltes Pad zeigt Nummer, Art (SMD, THT oder Bohrung ohne Kupfer), Form, X, Y, Breite, Höhe und Bohrung; eine Zeichnung Lage, Strichbreite, Füllung sowie Text und Texthöhe. Die **Pad-Tabelle** zeigt alle Pads zum Ändern. Darunter der 3D-Körper mit Breite, Länge, Höhe und Farbe oder ein 3D-Modell mit Pfad, Maßstab und Höhenversatz.",
@@ -153,7 +153,7 @@
       "id": "assign",
       "title": "Footprints zuweisen",
       "text": [
-        "**Werkzeuge > Footprints zuweisen** steht direkt unter Schaltplan, weil es der zweite Schritt ist. Es hat drei Spalten wie in KiCad: links die Footprint-Bibliotheken (TronicCAD, eigene, KiCad-Quellen), in der Mitte alle Bauteile des Schaltplans und rechts die passenden Footprints. Unten zeigt die Vorschau den gewählten Footprint in 2D und 3D mit Bibliothek, Padzahl, Montage und Bauteilgruppe.",
+        "**Werkzeuge > Footprints zuweisen** steht direkt unter Schaltplan, weil es der zweite Schritt ist. Es hat drei Spalten: links die Footprint-Bibliotheken (TronicCAD, eigene, KiCad-Quellen), in der Mitte alle Bauteile des Schaltplans und rechts die passenden Footprints. Unten stehen zum Vergleich zwei Vorschauen nebeneinander, jeweils in 2D und 3D: links der Footprint, den das Bauteil schon hat, rechts der Footprint, den Sie rechts angeklickt haben. Daneben stehen Bibliothek, Padzahl, Montage und Bauteilgruppe des angeklickten Footprints.",
         "Bauteile ohne Footprint sind markiert; Versorgungssymbole fehlen, weil sie keinen Footprint brauchen. Die Filter rechts lassen sich einzeln ein- und ausschalten: **Filter des Symbols**, **Padzahl** gleich Pinzahl, **Nur gewählte Bibliothek** und ein Suchtext.",
         "Ein **Doppelklick** auf einen Footprint weist ihn dem gewählten Bauteil zu; danach springt die Auswahl zum nächsten Bauteil ohne Footprint. **Automatisch zuweisen** füllt nur Bauteile ohne Footprint: mit dem Footprint des Symbols, sonst mit dem einzigen Footprint, der zu den Filtern passt. **Zuweisung entfernen** nimmt eine Zuweisung zurück.",
         "Die Änderungen sammeln sich, bis **Übernehmen** sie als einen Schritt in den Schaltplan schreibt; Rückgängig nimmt sie in einem Schritt zurück. **Verwerfen** lässt alles, wie es war. Wer mit offenen Änderungen in ein anderes Modul wechselt, wird gefragt. Die Leiterplatte übernimmt die Footprints beim nächsten Abgleich."
@@ -261,8 +261,8 @@
       "id": "update",
       "title": "Updates",
       "text": [
-        "Das Programm sucht täglich nach Updates, was Sie unter „Updates“ abschalten können. Installiert wird nur auf Ihren Klick, und nur was korrekt signiert ist. Vor größeren Updates werden Einstellungen und bekannte Projektdateien gesichert.",
-        "Startet eine neue Fassung nicht, stellt sich die alte selbst wieder her. Auf Wunsch können Sie zur vorherigen Version zurück. Direkt installieren geht derzeit nur unter Windows.",
+        "Das Programm sucht unter Windows, macOS und Linux täglich nach Updates, was Sie am Ende von **Einstellungen > Allgemein** abschalten können. Oben rechts zeigt ein Knopf die installierte Version, etwa „v0.3.0“, und öffnet die Release-Seite auf GitHub. Gibt es ein Update, heißt er „Update v…“ (bei einem Sicherheitsupdate orange) und führt zur Installation. Installiert wird nur auf Ihren Klick, und nur was korrekt signiert ist. Vor größeren Updates werden Einstellungen und bekannte Projektdateien gesichert.",
+        "Startet eine neue Fassung nicht, stellt sich die alte selbst wieder her. Auf Wunsch können Sie zur vorherigen Version zurück. Direkt installieren geht derzeit nur unter Windows. Unter macOS und Linux meldet der Knopf die neue Version und öffnet die Release-Seite; installieren Sie das neue Paket über die alte Fassung.",
         "Ist in Ihre Fassung kein Update-Server eingebaut, führt **Neue Versionen auf GitHub …** unter **Hilfe → Nach Updates suchen …** zur Release-Seite von TronicCAD auf GitHub. Installieren Sie das neue Setup über die alte Fassung; Einstellungen und Projekte bleiben erhalten."
       ]
     },
@@ -298,7 +298,7 @@
         "TronicCAD works with project files ending in .tronic. They can be anywhere, including external drives and network drives.",
         "Choose “New”, enter a name, choose a location and create the project. On the left you switch between modules. The language is set at the top right.",
         "When creating a project you choose the **circuit board**: a rectangle of any size (100 × 80 mm by default), a Eurocard, a half Eurocard, a Raspberry Pi HAT or “Draw later”. The outline is part of the new project and can be changed at any time.",
-        "The start page offers an **example** and **templates**. The NE555 blinker starts with a finished schematic in which an NE555 makes an LED blink. The Arduino Uno shield, Raspberry Pi HAT, Pico carrier and Eurocard templates bring the outline and mounting holes, the first three also the header: in the schematic with a label for each pin, on the board fixed in its place. You can change name and location before creating it."
+        "The blue bar on the left leads to New, Open, the imports, the settings, the manual and “About TronicCAD”. The start page offers an **example** and **templates**. The NE555 blinker starts with a finished schematic in which an NE555 makes an LED blink. The Arduino Uno shield, Raspberry Pi HAT, Pico carrier and Eurocard templates bring the outline and mounting holes, the first three also the header: in the schematic with a label for each pin, on the board fixed in its place. You can change name and location before creating it."
       ],
       "image": "The start page: new project, open an existing one or begin with an example."
     },
@@ -380,7 +380,7 @@
       "text": [
         "Place parts from the library and connect them with wires. There are buses, net labels, several sheets and hierarchical blocks. You create your own parts in the library.",
         "The electrical rule check (ERC) marks errors directly in the drawing. **Pin assignments of the included parts have not been checked against datasheets. Check them yourself before manufacturing.**",
-        "The library is grouped by **reference designator**, in alphabetical order: “C – Capacitors”, “D – Diodes, LEDs, thyristors”, “R – Resistors” and so on, with power symbols last. A click on a group opens it; the program remembers which groups are open. The search also finds the designator. You do not choose the package when placing a part but later: in the board editor with **Change package** or in the properties. In the properties of a part you can store a **datasheet** as a web address or file and open it from there.",
+        "The library is grouped by **reference designator**, in alphabetical order: “C – Capacitors”, “D – Diodes, LEDs, thyristors”, “R – Resistors” and so on, with power symbols last. A click on a group opens it; the program remembers which groups are open. Searching for a designator letter such as “D” or for the name of a group in English or German, for example “diodes” or “Dioden”, shows the whole group. You do not choose the package when placing a part but later: in the board editor with **Change package** or in the properties. In the properties of a part you can store a **datasheet** as a web address or file and open it from there.",
         "When you point at a part in the library, a preview of its symbol appears below, also for parts from library sources. In the properties, a small drawing under the footprint choice shows the pads, holes, silkscreen and courtyard of the chosen footprint.",
         "Point at the end of a pin and a small box names the part, pin number and pin name, at any zoom. In the properties, the pin count expands into the list of all pins.",
         "Choose a part's **footprint** in the properties: a click opens a list with a search. At the top are the footprints the library names as fitting, below them the built-in ones. From two characters on, the footprints of the library sources are searched too. SMD, THT and “Fitting only” (as many pads as pins) narrow the list; the drawing below shows the footprint you point at.",
@@ -418,7 +418,7 @@
       "id": "designer",
       "title": "Symbol editor",
       "text": [
-        "Under **Tools > Symbol editor** you draw symbols as in KiCad's symbol editor. On the left are the symbols of your own libraries with a search, **New symbol** and **Copy of a symbol**: a symbol of the TronicCAD library or a KiCad source is loaded as a copy and saved under a new name; the original stays unchanged.",
+        "Under **Tools > Symbol editor** you draw your own symbols. On the left are the symbols of your own libraries with a search, **New symbol** and **Copy of a symbol**: a symbol of the TronicCAD library or a KiCad source is loaded as a copy and saved under a new name; the original stays unchanged.",
         "In the middle is the drawing area over the full height. The tools are Select, Pin, Line, Rectangle, Circle, Arc, Area, Text and **Origin**, plus Undo (Ctrl+Z), Redo (Ctrl+Y), Rotate (R), Mirror (X), Delete (Del) and Show all (Home). Pins snap to the full grid so that wires meet them, drawings to half of it. **Arrange as box** puts the pins left and right of a rectangle.",
         "A selected pin shows number, name, type, **graphic style**, direction, length, X and Y below the drawing area. The graphic styles are line, inverted (circle), clock (triangle), inverted clock, input and output active low (flag), falling edge and non-logic (cross). They appear the same way in the schematic.",
         "The **pin table** shows all pins in one window: number, name, type, graphic style, X, Y, direction, length and whether name and number are shown. With **Group by name** a change applies to all pins of the same name, all GND for example. Duplicate numbers and invalid positions are reported; changes apply only with **Apply**.",
@@ -432,7 +432,7 @@
       "id": "footprintEditor",
       "title": "Footprint editor",
       "text": [
-        "Under **Tools > Footprint editor** you draw footprints as in KiCad's footprint editor. On the left are your own footprints, grouped by package, with **New footprint** and **Copy of …**: any footprint of the TronicCAD library, your own libraries or the KiCad sources can be loaded as a copy.",
+        "Under **Tools > Footprint editor** you draw your own footprints. On the left are your own footprints, grouped by package, with **New footprint** and **Copy of …**: any footprint of the TronicCAD library, your own libraries or the KiCad sources can be loaded as a copy.",
         "The drawing area measures in millimetres. Choose the **grid** between 0.05 and 2.54 mm. Tools: Select, **Pad**, Line, Rectangle, Circle, Arc, Area, Text, Origin and **Measure** (distance of two points). Drawings go on the chosen **layer**: silkscreen, fabrication or courtyard; each layer can be hidden. The wheel zooms, the middle button pans.",
         "On the right are the name and **mount SMD or THT**. The mount decides the type of new pads; when switching, the editor asks whether the existing pads are converted. The **package group** (for example two pads, SOT, SOIC, QFP, QFN, BGA, axial, radial, DIP, pin header, TO) follows by itself from the number, arrangement and spacing of the pads.",
         "A selected pad shows number, type (SMD, THT or hole without copper), shape, X, Y, width, height and hole; a drawing shows layer, line width, fill, text and text height. The **pad table** lists all pads to change. Below is the 3D body with width, length, height and colour, or a 3D model with path, scale and height offset.",
@@ -444,7 +444,7 @@
       "id": "assign",
       "title": "Assign footprints",
       "text": [
-        "**Tools > Assign footprints** sits right under Schematic because it is the second step. It has three columns as in KiCad: the footprint libraries on the left (TronicCAD, own, KiCad sources), all parts of the schematic in the middle and the fitting footprints on the right. Below, the preview shows the chosen footprint in 2D and 3D with library, pad count, mount and package group.",
+        "**Tools > Assign footprints** sits right under Schematic because it is the second step. It has three columns: the footprint libraries on the left (TronicCAD, own, KiCad sources), all parts of the schematic in the middle and the fitting footprints on the right. Below, two previews stand side by side for comparison, each in 2D and 3D: on the left the footprint the part already has, on the right the one you clicked in the list. Next to them are the library, pad count, mount and package group of the clicked footprint.",
         "Parts without a footprint are marked; power symbols are left out because they need no footprint. The filters on the right can each be switched on and off: **symbol filters**, **pad count** equal to the pin count, **chosen library only** and a search text.",
         "A **double-click** on a footprint assigns it to the chosen part; the selection then jumps to the next part without a footprint. **Assign automatically** fills only parts without a footprint: with the symbol's footprint, otherwise with the only footprint that fits the filters. **Remove assignment** takes an assignment back.",
         "Changes collect until **Apply** writes them into the schematic as one step; Undo takes them back in one step. **Discard** leaves everything as it was. Switching to another module with open changes asks first. The board takes the footprints over at the next update."
@@ -552,8 +552,8 @@
       "id": "update",
       "title": "Updates",
       "text": [
-        "The program looks for updates daily, which you can switch off under “Updates”. Installing happens only when you click, and only what is correctly signed. Before larger updates, settings and known project files are backed up.",
-        "If a new version does not start, the old one restores itself. You can go back to the previous version on request. Installing directly currently works only on Windows.",
+        "The program looks for updates daily on Windows, macOS and Linux, which you can switch off at the end of **Settings > General**. A button at the top right shows the installed version, such as “v0.3.0”, and opens the release page on GitHub. When there is an update it reads “Update v…” (orange for a security update) and leads to installing it. Installing happens only when you click, and only what is correctly signed. Before larger updates, settings and known project files are backed up.",
+        "If a new version does not start, the old one restores itself. You can go back to the previous version on request. Installing directly currently works only on Windows. On macOS and Linux the button reports the new version and opens the release page; install the new package over the old version.",
         "If your version has no built-in update server, **New versions on GitHub …** under **Help → Check for updates …** leads to the TronicCAD release page on GitHub. Install the new setup over the old version; settings and projects are kept."
       ]
     },
@@ -589,7 +589,7 @@
         "TronicCAD 使用扩展名为 .tronic 的项目文件。它们可以位于任何位置，包括外部硬盘和网络驱动器。",
         "选择“新建”，输入名称，选择位置并创建项目。在左侧切换模块。语言在右上角设置。",
         "新建项目时选择**电路板**：任意尺寸的矩形（默认 100 × 80 mm）、欧洲卡、半欧洲卡、树莓派 HAT 或“以后绘制”。外形属于新项目，随时可以修改。",
-        "起始页提供一个**示例**和若干**模板**。NE555 闪烁灯示例带有完整的原理图，其中 NE555 让一个 LED 闪烁。Arduino Uno 扩展板、Raspberry Pi HAT、Pico 载板和欧洲卡模板带有板框和安装孔，前三个还带有排针：在原理图中每个引脚都有标签，在电路板上固定在其位置。创建前可以修改名称和位置。"
+        "左侧蓝色栏可进入新建、打开、导入、设置、手册和“关于 TronicCAD”。起始页提供一个**示例**和若干**模板**。NE555 闪烁灯示例带有完整的原理图，其中 NE555 让一个 LED 闪烁。Arduino Uno 扩展板、Raspberry Pi HAT、Pico 载板和欧洲卡模板带有板框和安装孔，前三个还带有排针：在原理图中每个引脚都有标签，在电路板上固定在其位置。创建前可以修改名称和位置。"
       ],
       "image": "开始页面。新建项目、打开现有项目或从示例开始。"
     },
@@ -671,7 +671,7 @@
       "text": [
         "从库中放置元件并用导线连接。支持总线、网络标签、多页和层次块。您可以在库中创建自己的元件。",
         "电气规则检查（ERC）直接在图中标记错误。**随附元件的引脚分配未对照数据手册检查。请在制造前自行检查。**",
-        "元件库按 **位号字母** 分组，按字母顺序排列：“C – 电容”“D – 二极管、LED、晶闸管”“R – 电阻”等，电源符号排在最后。单击分组即可展开；程序会记住哪些分组已展开。搜索也能查找位号字母。放置时不再选择封装，而是稍后选择：在电路板编辑器中用 **更换封装**，或在属性中选择。在元件属性中可以将 **数据手册** 存为网址或文件，并从那里打开。",
+        "元件库按 **位号字母** 分组，按字母顺序排列：“C – 电容”“D – 二极管、LED、晶闸管”“R – 电阻”等，电源符号排在最后。单击分组即可展开；程序会记住哪些分组已展开。搜索位号字母（如“D”）或分组名称（德语或英语，例如“Dioden”或“diodes”）会显示整个分组。放置时不再选择封装，而是稍后选择：在电路板编辑器中用 **更换封装**，或在属性中选择。在元件属性中可以将 **数据手册** 存为网址或文件，并从那里打开。",
         "在元件库中将鼠标指向某个元件时，下方会显示其符号预览，库源中的元件也一样。在属性中，封装选择下方的小图显示所选封装的焊盘、孔、丝印和占位区域。",
         "将鼠标指向引脚末端，小提示框会显示元件、引脚编号和引脚名称，任何缩放级别下都可读。在属性中，引脚数量可以展开为全部引脚的列表。",
         "在属性中选择元件的**封装**：点击后会打开带搜索的列表。顶部是库中标明匹配的封装，下面是内置封装。输入两个字符起，也会搜索库来源中的封装。SMD、THT 和“仅匹配的”（焊盘数与引脚数相同）可以缩小列表；下方的图显示鼠标所指的封装。",
@@ -709,7 +709,7 @@
       "id": "designer",
       "title": "符号编辑器",
       "text": [
-        "在 **工具 > 符号编辑器** 中，您可以像在 KiCad 符号编辑器中一样绘制符号。左侧是自己库中的符号，带有搜索、**新建符号** 和 **复制符号**：TronicCAD 库或 KiCad 源中的符号作为副本加载，并以新名称保存；原件保持不变。",
+        "在 **工具 > 符号编辑器** 中，您可以绘制自己的符号。左侧是自己库中的符号，带有搜索、**新建符号** 和 **复制符号**：TronicCAD 库或 KiCad 源中的符号作为副本加载，并以新名称保存；原件保持不变。",
         "中间是占满整个高度的绘图区。工具有选择、引脚、直线、矩形、圆、圆弧、多边形、文本和 **原点**，另有撤销（Ctrl+Z）、重做（Ctrl+Y）、旋转（R）、镜像（X）、删除（Del）和显示全部（Home）。引脚对齐整格栅格，以便导线连接；图形对齐半格。**排列为方框** 将引脚放在矩形左右两侧。",
         "选中的引脚在绘图区下方显示编号、名称、类型、**图形样式**、方向、长度、X 和 Y。图形样式有直线、反相（圆圈）、时钟（三角）、反相时钟、低电平有效输入和输出（小旗）、下降沿和非逻辑（叉）。它们在原理图中同样显示。",
         "**引脚表** 在一个窗口中显示所有引脚：编号、名称、类型、图形样式、X、Y、方向、长度以及名称和编号是否显示。勾选 **按名称分组** 后，修改会作用于同名的所有引脚，例如所有 GND。重复编号和无效位置会被提示；更改仅在 **应用** 后生效。",
@@ -723,7 +723,7 @@
       "id": "footprintEditor",
       "title": "封装编辑器",
       "text": [
-        "在 **工具 > 封装编辑器** 中，您可以像在 KiCad 封装编辑器中一样绘制封装。左侧是自己的封装，按封装组排列，带有 **新建封装** 和 **复制自 …**：TronicCAD 库、自己的库或 KiCad 源中的任何封装都可以作为副本加载。",
+        "在 **工具 > 封装编辑器** 中，您可以绘制自己的封装。左侧是自己的封装，按封装组排列，带有 **新建封装** 和 **复制自 …**：TronicCAD 库、自己的库或 KiCad 源中的任何封装都可以作为副本加载。",
         "绘图区以毫米为单位。**栅格** 可在 0.05 至 2.54 mm 之间选择。工具：选择、**焊盘**、直线、矩形、圆、圆弧、多边形、文本、原点和 **测量**（两点间距离）。图形绘制在所选 **层** 上：丝印、装配或禁布区；每层都可隐藏。滚轮缩放，中键平移视图。",
         "右侧是名称和 **安装方式 SMD 或 THT**。安装方式决定新焊盘的类型；切换时编辑器会询问是否转换现有焊盘。**封装组**（例如两焊盘、SOT、SOIC、QFP、QFN、BGA、轴向、径向、DIP、排针、TO）由焊盘的数量、排列和间距自动确定。",
         "选中的焊盘显示编号、类型（SMD、THT 或非金属化孔）、形状、X、Y、宽度、高度和钻孔；选中的图形显示层、线宽、填充、文本和文字高度。**焊盘表** 列出所有焊盘以便修改。下方是 3D 本体（宽、长、高和颜色）或 3D 模型（路径、比例和高度偏移）。",
@@ -735,7 +735,7 @@
       "id": "assign",
       "title": "分配封装",
       "text": [
-        "**工具 > 分配封装** 位于原理图正下方，因为它是第二步。它像 KiCad 一样分为三栏：左侧是封装库（TronicCAD、自己的库、KiCad 源），中间是原理图中的所有元件，右侧是匹配的封装。下方预览以 2D 和 3D 显示所选封装，并附库、焊盘数、安装方式和封装组。",
+        "**工具 > 分配封装** 位于原理图正下方，因为它是第二步。它分为三栏：左侧是封装库（TronicCAD、自己的库、KiCad 源），中间是原理图中的所有元件，右侧是匹配的封装。下方并排显示两个预览以便比较，均为 2D 和 3D：左侧是元件已有的封装，右侧是您在列表中点击的封装。旁边显示所点击封装的库、焊盘数、安装方式和封装组。",
         "没有封装的元件会被标记；电源符号不需要封装，因此不列出。右侧的过滤器可分别开关：**符号过滤器**、**焊盘数** 等于引脚数、**仅所选库** 以及搜索文本。",
         "**双击** 封装即可将其分配给所选元件；随后选择跳到下一个没有封装的元件。**自动分配** 只填充没有封装的元件：使用符号的封装，否则使用唯一符合过滤器的封装。**移除分配** 撤回一项分配。",
         "更改会累积，直到 **应用** 一步写入原理图；撤销可一步撤回。**放弃** 保持原样。在有未应用更改时切换到其他模块会先询问。电路板在下次同步时采用这些封装。"
@@ -843,8 +843,8 @@
       "id": "update",
       "title": "更新",
       "text": [
-        "程序每天查找更新，您可以在“更新”中关闭。只有在您点击后才会安装，并且只安装签名正确的内容。较大更新之前，会备份设置和已知的项目文件。",
-        "如果新版本无法启动，旧版本会自行恢复。您也可以按需返回上一个版本。目前只有 Windows 支持直接安装。",
+        "程序在 Windows、macOS 和 Linux 上每天查找更新，您可以在 **设置 > 常规** 的末尾关闭。右上角的按钮显示已安装的版本（例如“v0.3.0”），点击打开 GitHub 上的发布页面。有更新时按钮显示“更新 v…”（安全更新为橙色），点击即可安装。只有在您点击后才会安装，并且只安装签名正确的内容。较大更新之前，会备份设置和已知的项目文件。",
+        "如果新版本无法启动，旧版本会自行恢复。您也可以按需返回上一个版本。目前只有 Windows 支持直接安装。在 macOS 和 Linux 上，按钮会提示新版本并打开发布页面；请将新软件包覆盖安装在旧版本上。",
         "如果您的版本没有内置更新服务器，可在**帮助 → 检查更新 …**中点击**在 GitHub 获取新版本 …**打开 GitHub 上的 TronicCAD 发布页面。将新的安装程序直接安装在旧版本上，设置和项目会保留。"
       ]
     },
@@ -880,7 +880,7 @@
         "TronicCAD utilise des fichiers de projet avec l’extension .tronic. Ils peuvent se trouver n’importe où, y compris sur des disques externes et des lecteurs réseau.",
         "Choisissez « Nouveau », saisissez un nom, choisissez l’emplacement et créez le projet. À gauche, vous passez d’un module à l’autre. La langue se règle en haut à droite.",
         "À la création, vous choisissez la **carte** : un rectangle de toute taille (100 × 80 mm par défaut), une carte européenne, une demi-carte européenne, un HAT Raspberry Pi ou « Dessiner plus tard ». Le contour fait partie du nouveau projet et peut être modifié à tout moment.",
-        "La page d’accueil propose un **exemple** et des **modèles**. Le clignotant NE555 commence avec un schéma terminé dans lequel un NE555 fait clignoter une LED. Les modèles shield Arduino Uno, HAT Raspberry Pi, support Pico et carte Europe apportent le contour et les perçages de fixation, les trois premiers aussi le connecteur : dans le schéma avec une étiquette par broche, sur la carte fixé à sa place. Vous pouvez modifier le nom et l’emplacement avant de créer le projet."
+        "La barre bleue à gauche mène à Nouveau, Ouvrir, aux imports, aux paramètres, au manuel et à « À propos de TronicCAD ». La page d’accueil propose un **exemple** et des **modèles**. Le clignotant NE555 commence avec un schéma terminé dans lequel un NE555 fait clignoter une LED. Les modèles shield Arduino Uno, HAT Raspberry Pi, support Pico et carte Europe apportent le contour et les perçages de fixation, les trois premiers aussi le connecteur : dans le schéma avec une étiquette par broche, sur la carte fixé à sa place. Vous pouvez modifier le nom et l’emplacement avant de créer le projet."
       ],
       "image": "La page d’accueil : nouveau projet, ouvrir un projet existant ou commencer par un exemple."
     },
@@ -962,7 +962,7 @@
       "text": [
         "Placez des composants de la bibliothèque et reliez-les par des fils. Il existe des bus, des étiquettes de réseau, plusieurs feuilles et des blocs hiérarchiques. Vous créez vos propres composants dans la bibliothèque.",
         "Le contrôle des règles électriques (ERC) marque les erreurs directement dans le dessin. **Les brochages des composants fournis n’ont pas été vérifiés par rapport aux fiches techniques. Vérifiez-les vous-même avant la fabrication.**",
-        "La bibliothèque est classée par **lettre de repère**, dans l’ordre alphabétique : « C – Condensateurs », « D – Diodes, LED, thyristors », « R – Résistances » et ainsi de suite, les symboles d’alimentation en dernier. Un clic sur un groupe l’ouvre ; le programme retient les groupes ouverts. La recherche trouve aussi la lettre de repère. Le boîtier ne se choisit pas au placement mais plus tard : dans l’éditeur de carte avec **Changer de boîtier** ou dans les propriétés. Dans les propriétés d’un composant, vous enregistrez une **fiche technique** sous forme d’adresse web ou de fichier et l’ouvrez de là.",
+        "La bibliothèque est classée par **lettre de repère**, dans l’ordre alphabétique : « C – Condensateurs », « D – Diodes, LED, thyristors », « R – Résistances » et ainsi de suite, les symboles d’alimentation en dernier. Un clic sur un groupe l’ouvre ; le programme retient les groupes ouverts. La recherche d’une lettre repère comme « D » ou du nom d’un groupe en allemand ou en anglais, par exemple « Dioden » ou « diodes », affiche tout le groupe. Le boîtier ne se choisit pas au placement mais plus tard : dans l’éditeur de carte avec **Changer de boîtier** ou dans les propriétés. Dans les propriétés d’un composant, vous enregistrez une **fiche technique** sous forme d’adresse web ou de fichier et l’ouvrez de là.",
         "Lorsque vous pointez un composant dans la bibliothèque, un aperçu de son symbole apparaît en dessous, aussi pour les composants des sources de bibliothèques. Dans les propriétés, un petit dessin sous le choix de l’empreinte montre les pastilles, perçages, sérigraphie et zone d’encombrement de l’empreinte choisie.",
         "Pointez l’extrémité d’une broche : une petite bulle indique le composant, le numéro et le nom de la broche, à tout niveau de zoom. Dans les propriétés, le nombre de broches se déplie en liste de toutes les broches.",
         "Choisissez l’**empreinte** d’un composant dans les propriétés : un clic ouvre une liste avec recherche. En haut figurent les empreintes que la bibliothèque indique comme compatibles, en dessous celles fournies. À partir de deux caractères, les empreintes des sources de bibliothèque sont aussi recherchées. SMD, THT et « Seulement compatibles » (autant de pastilles que de broches) réduisent la liste ; le dessin en dessous montre l’empreinte pointée.",
@@ -1000,7 +1000,7 @@
       "id": "designer",
       "title": "Éditeur de symboles",
       "text": [
-        "Sous **Outils > Éditeur de symboles**, vous dessinez des symboles comme dans l’éditeur de symboles de KiCad. À gauche figurent les symboles de vos bibliothèques personnelles, avec une recherche, **Nouveau symbole** et **Copie d’un symbole** : un symbole de la bibliothèque TronicCAD ou d’une source KiCad est chargé comme copie et enregistré sous un nouveau nom ; l’original reste inchangé.",
+        "Sous **Outils > Éditeur de symboles**, vous dessinez vos propres symboles. À gauche figurent les symboles de vos bibliothèques personnelles, avec une recherche, **Nouveau symbole** et **Copie d’un symbole** : un symbole de la bibliothèque TronicCAD ou d’une source KiCad est chargé comme copie et enregistré sous un nouveau nom ; l’original reste inchangé.",
         "Au milieu se trouve la zone de dessin sur toute la hauteur. Les outils sont Sélectionner, Broche, Ligne, Rectangle, Cercle, Arc, Surface, Texte et **Origine**, plus Annuler (Ctrl+Z), Rétablir (Ctrl+Y), Pivoter (R), Miroir (X), Supprimer (Suppr) et Tout afficher (Début). Les broches s’alignent sur la grille entière pour que les fils les atteignent, les dessins sur la demi-grille. **Disposer en boîte** place les broches à gauche et à droite d’un rectangle.",
         "Une broche sélectionnée affiche sous la zone de dessin le numéro, le nom, le type, le **style graphique**, la direction, la longueur, X et Y. Les styles graphiques sont ligne, inversée (cercle), horloge (triangle), horloge inversée, entrée et sortie actives basses (drapeau), front descendant et non logique (croix). Ils apparaissent de même dans le schéma.",
         "La **table des broches** montre toutes les broches dans une fenêtre : numéro, nom, type, style graphique, X, Y, direction, longueur et visibilité du nom et du numéro. Avec **Grouper par nom**, une modification s’applique à toutes les broches de même nom, par exemple toutes les GND. Les numéros en double et les positions invalides sont signalés ; les modifications ne s’appliquent qu’avec **Appliquer**.",
@@ -1014,7 +1014,7 @@
       "id": "footprintEditor",
       "title": "Éditeur d’empreintes",
       "text": [
-        "Sous **Outils > Éditeur d’empreintes**, vous dessinez des empreintes comme dans l’éditeur d’empreintes de KiCad. À gauche figurent vos empreintes, classées par groupe de boîtier, avec **Nouvelle empreinte** et **Copie de …** : toute empreinte de la bibliothèque TronicCAD, de vos bibliothèques ou des sources KiCad peut être chargée comme copie.",
+        "Sous **Outils > Éditeur d’empreintes**, vous dessinez vos propres empreintes. À gauche figurent vos empreintes, classées par groupe de boîtier, avec **Nouvelle empreinte** et **Copie de …** : toute empreinte de la bibliothèque TronicCAD, de vos bibliothèques ou des sources KiCad peut être chargée comme copie.",
         "La zone de dessin mesure en millimètres. Choisissez la **grille** entre 0,05 et 2,54 mm. Outils : Sélectionner, **Pastille**, Ligne, Rectangle, Cercle, Arc, Surface, Texte, Origine et **Mesurer** (distance entre deux points). Le dessin se fait sur la **couche** choisie : sérigraphie, fabrication ou zone d’exclusion ; chaque couche peut être masquée. La molette zoome, le bouton du milieu déplace la vue.",
         "À droite figurent le nom et le **montage CMS ou traversant**. Le montage détermine le type des nouvelles pastilles ; au changement, l’éditeur demande s’il faut convertir les pastilles existantes. Le **groupe de boîtier** (par exemple deux pastilles, SOT, SOIC, QFP, QFN, BGA, axial, radial, DIP, barrette, TO) découle de lui-même du nombre, de la disposition et de l’espacement des pastilles.",
         "Une pastille sélectionnée affiche numéro, type (CMS, traversant ou trou sans cuivre), forme, X, Y, largeur, hauteur et perçage ; un dessin affiche couche, épaisseur, remplissage, texte et hauteur du texte. La **table des pastilles** liste toutes les pastilles à modifier. En dessous, le corps 3D avec largeur, longueur, hauteur et couleur, ou un modèle 3D avec chemin, échelle et décalage en hauteur.",
@@ -1026,7 +1026,7 @@
       "id": "assign",
       "title": "Affecter les empreintes",
       "text": [
-        "**Outils > Affecter les empreintes** se trouve juste sous Schéma, car c’est la deuxième étape. Il a trois colonnes comme dans KiCad : à gauche les bibliothèques d’empreintes (TronicCAD, personnelles, sources KiCad), au milieu tous les composants du schéma et à droite les empreintes adaptées. En bas, l’aperçu montre l’empreinte choisie en 2D et en 3D avec bibliothèque, nombre de pastilles, montage et groupe de boîtier.",
+        "**Outils > Affecter les empreintes** se trouve juste sous Schéma, car c’est la deuxième étape. Il a trois colonnes : à gauche les bibliothèques d’empreintes (TronicCAD, personnelles, sources KiCad), au milieu tous les composants du schéma et à droite les empreintes adaptées. En bas, deux aperçus côte à côte permettent de comparer, chacun en 2D et en 3D : à gauche l’empreinte que le composant a déjà, à droite celle que vous avez cliquée dans la liste. À côté figurent la bibliothèque, le nombre de pastilles, le montage et le groupe de boîtier de l’empreinte cliquée.",
         "Les composants sans empreinte sont signalés ; les symboles d’alimentation n’y figurent pas, car ils n’ont pas besoin d’empreinte. Les filtres à droite s’activent un par un : **filtres du symbole**, **nombre de pastilles** égal au nombre de broches, **bibliothèque choisie seulement** et un texte de recherche.",
         "Un **double-clic** sur une empreinte l’affecte au composant choisi ; la sélection passe ensuite au composant suivant sans empreinte. **Affecter automatiquement** ne remplit que les composants sans empreinte : avec l’empreinte du symbole, sinon avec la seule empreinte qui correspond aux filtres. **Retirer l’affectation** annule une affectation.",
         "Les modifications s’accumulent jusqu’à ce que **Appliquer** les écrive dans le schéma en une étape ; Annuler les retire en une étape. **Abandonner** laisse tout en l’état. Passer à un autre module avec des modifications en cours demande confirmation. La carte reprend les empreintes à la prochaine mise à jour."
@@ -1134,8 +1134,8 @@
       "id": "update",
       "title": "Mises à jour",
       "text": [
-        "Le programme recherche les mises à jour chaque jour, ce que vous pouvez désactiver sous « Mises à jour ». L’installation n’a lieu qu’après votre clic, et seulement pour ce qui est correctement signé. Avant les mises à jour importantes, les paramètres et les fichiers de projet connus sont sauvegardés.",
-        "Si une nouvelle version ne démarre pas, l’ancienne se rétablit d’elle-même. Vous pouvez revenir à la version précédente sur demande. L’installation directe ne fonctionne actuellement que sous Windows.",
+        "Le programme recherche les mises à jour chaque jour sous Windows, macOS et Linux, ce que vous pouvez désactiver à la fin de **Paramètres > Général**. Un bouton en haut à droite affiche la version installée, par exemple « v0.3.0 », et ouvre la page des versions sur GitHub. S’il y a une mise à jour, il indique « Mise à jour v… » (en orange pour une mise à jour de sécurité) et mène à l’installation. L’installation n’a lieu qu’après votre clic, et seulement pour ce qui est correctement signé. Avant les mises à jour importantes, les paramètres et les fichiers de projet connus sont sauvegardés.",
+        "Si une nouvelle version ne démarre pas, l’ancienne se rétablit d’elle-même. Vous pouvez revenir à la version précédente sur demande. L’installation directe ne fonctionne actuellement que sous Windows. Sous macOS et Linux, le bouton signale la nouvelle version et ouvre la page des versions ; installez le nouveau paquet par-dessus l’ancienne version.",
         "Si votre version n’a pas de serveur de mises à jour intégré, **Nouvelles versions sur GitHub …** sous **Aide → Rechercher des mises à jour …** mène à la page des versions de TronicCAD sur GitHub. Installez le nouveau programme d’installation par-dessus l’ancienne version ; réglages et projets sont conservés."
       ]
     },

@@ -3,7 +3,7 @@
 // development build of the installer, because only that lets a test set a version.
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -46,10 +46,19 @@ function registry(value) {
 }
 
 const directory = join(repoRoot, "target/debug/bundle/nsis");
-const setup = readdirSync(directory).find((name) => name.endsWith("-setup.exe"));
+// Earlier builds leave their installers next to it; the newest is the one just built.
+const setup = readdirSync(directory)
+  .filter((name) => name.endsWith("-setup.exe"))
+  .sort((a, b) => statSync(join(directory, b)).mtimeMs - statSync(join(directory, a)).mtimeMs)[0];
 assert(setup, "the installer was built");
 
-if (registry("DisplayName")) {
+// An installation can be there without its entry among the installed programs,
+// and its start menu shortcut has the same name as the test's: either counts.
+const installedHere =
+  registry("DisplayName") ||
+  existsSync(join(process.env.LOCALAPPDATA ?? "", "TronicCAD", "troniccad.exe")) ||
+  existsSync(join(process.env.APPDATA ?? "", "Microsoft", "Windows", "Start Menu", "Programs", "TronicCAD.lnk"));
+if (installedHere) {
   // A real installation on this computer must not be touched by a test.
   console.log("TronicCAD is installed on this computer: the installer test did not run");
   writeFileSync(join(artifacts, "installer-results.json"), `${JSON.stringify([{ name: "installer", skipped: true }], null, 2)}\n`);
@@ -93,7 +102,10 @@ try {
     execFileSync(join(directory, setup), ["/S", `/D=${target}`], { stdio: "ignore" });
     assert(existsSync(program), "the program is installed");
     assert(registry("DisplayName")?.includes("TronicCAD"), "it is listed among the installed programs");
-    assert(registry("DisplayVersion") === "0.1.0", `listed version: ${registry("DisplayVersion")}`);
+    // The installer lists the version it was built with; the program then
+    // pretends to be 0.1.0 so that a test update to 0.1.1 is newer.
+    const built = JSON.parse(readFileSync(join(repoRoot, "apps/desktop/src-tauri/tauri.conf.json"), "utf8")).version;
+    assert(registry("DisplayVersion") === built, `listed version: ${registry("DisplayVersion")}, built ${built}`);
     assert(existsSync(join(target, "uninstall.exe")), "the uninstaller is there");
     assert(registry("UninstallString")?.includes("uninstall.exe"), "and known to Windows");
   });

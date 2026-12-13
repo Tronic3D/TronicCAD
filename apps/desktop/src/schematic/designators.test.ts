@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { designatorGroups, designatorKey } from "./designators";
+import { designatorGroups, designatorKey, termNamesGroup } from "./designators";
 import { SymbolDef } from "./types";
 
 const part = (id: string, prefix: string) => ({ id, name: id, reference_prefix: prefix }) as SymbolDef;
@@ -21,3 +21,17 @@ describe("reference designator groups", () => {
     expect(designatorKey("QQ")).toBe("other");
   });
 });
+
+describe("a search term naming a group", () => {
+  it("matches the letter exactly and the names from three characters on", () => {
+    const names = ["Kondensatoren", "Capacitors"];
+    expect(termNamesGroup("C", "C", names)).toBe(true);
+    expect(termNamesGroup("c", "C", names)).toBe(true);
+    expect(termNamesGroup("ko", "C", names)).toBe(false);
+    expect(termNamesGroup("kond", "C", names)).toBe(true);
+    expect(termNamesGroup("capacitor", "C", names)).toBe(true);
+    expect(termNamesGroup("widerstand", "C", names)).toBe(false);
+    expect(termNamesGroup("  ", "C", names)).toBe(false);
+  });
+});
+

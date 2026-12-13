@@ -1,6 +1,7 @@
 {
   "app": {
     "devBuild": "Development build {{version}}",
+    "releaseBuild": "Version {{version}}",
     "settingsVolatile": "Settings cannot be saved permanently.",
     "autosaveUnavailable": "Automatic saving is not available. Please save manually at regular intervals.",
     "betaBuild": "{{label}} · {{version}}"
@@ -37,6 +38,19 @@
     "newProjectHint": "Creates a new project, by default in a folder of its own.",
     "openProject": "Open project",
     "openProjectHint": "Opens an existing .tronic file.",
+    "new": "New",
+    "importKicad": "Import KiCad …",
+    "importKicadHint": "Take over the schematic and board as a new project.",
+    "importEasyeda": "Import EasyEDA …",
+    "importEasyedaHint": "JSON export of a schematic or a board.",
+    "side": {
+      "label": "Start page",
+      "start": "Start",
+      "import": "Import",
+      "importKicad": "KiCad project …",
+      "importEasyeda": "EasyEDA export …",
+      "settings": "Settings"
+    },
     "recent": "Recent",
     "noRecent": "No projects opened yet.",
     "removeRecent": "Remove {{name}} from the list",
@@ -1681,6 +1695,13 @@
     "failedBefore": "This version already failed to start here once. The previous state was restored.",
     "backupHint": "Before this larger update, the settings and all known project files are backed up.",
     "installUnsupported": "Installing directly is not yet possible on this system.",
+    "byHand": "On this system TronicCAD does not install updates itself. Download the new version from the release page and install it over the old one; settings and projects are kept.",
+    "badge": "v{{version}}",
+    "badgeHint": "Installed version. Click to open the release page on GitHub.",
+    "badgeUpdate": "Update v{{version}}",
+    "badgeSecurity": "Security update v{{version}}",
+    "badgeUpdateHint": "Version {{version}} is ready. Click to see what is new and install it.",
+    "badgeNoticeHint": "Version {{version}} is out. Click to open the release page to download it.",
     "download": "Download and check ({{size}} MB)",
     "downloaded": "Downloaded and checked: content and signature match.",
     "install": "Install and restart",
@@ -2645,7 +2666,8 @@
   },
   "donate": {
     "label": "Support on Ko-Fi",
-    "hint": "Opens ko-fi.com in your browser"
+    "hint": "Opens ko-fi.com in your browser",
+    "short": "Support"
   },
   "libraries": {
     "own": {
@@ -3015,9 +3037,17 @@
     "more": "Shown: {{shown}} of {{count}}. Narrow the search.",
     "noneFitting": "No footprint fits the filters.",
     "preview": "Preview",
+    "assignedTitle": "Assigned",
+    "candidateTitle": "To compare",
+    "noneAssigned": "No footprint yet",
+    "pickToCompare": "Click a fitting footprint on the right",
+    "sameAsAssigned": "{{id}} – already assigned",
+    "inProject": "In the project only",
+    "noPicture": "There is no preview for this footprint.",
     "library": "Library",
     "padCount": "Pads",
     "assign": "Assign to {{reference}}",
+    "current": "{{reference}} already has this footprint. Click another one on the right to replace it.",
     "choose": "Choose a footprint on the right to see it here. A double-click assigns it to the chosen part.",
     "leave": {
       "title": "Discard assignments?",

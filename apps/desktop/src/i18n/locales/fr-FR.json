@@ -1,6 +1,7 @@
 {
   "app": {
     "devBuild": "Version de développement {{version}}",
+    "releaseBuild": "Version {{version}}",
     "settingsVolatile": "Les paramètres ne peuvent pas être enregistrés de façon permanente.",
     "autosaveUnavailable": "L'enregistrement automatique n'est pas disponible. Veuillez enregistrer régulièrement à la main.",
     "betaBuild": "{{label}} · {{version}}"
@@ -37,6 +38,19 @@
     "newProjectHint": "Crée un nouveau projet, par défaut dans son propre dossier.",
     "openProject": "Ouvrir un projet",
     "openProjectHint": "Ouvre un fichier .tronic existant.",
+    "new": "Nouveau",
+    "importKicad": "Importer KiCad …",
+    "importKicadHint": "Reprendre le schéma et le circuit imprimé comme nouveau projet.",
+    "importEasyeda": "Importer EasyEDA …",
+    "importEasyedaHint": "Export JSON d’un schéma ou d’un circuit imprimé.",
+    "side": {
+      "label": "Page d’accueil",
+      "start": "Accueil",
+      "import": "Importer",
+      "importKicad": "Projet KiCad …",
+      "importEasyeda": "Export EasyEDA …",
+      "settings": "Paramètres"
+    },
     "recent": "Récents",
     "noRecent": "Aucun projet ouvert pour l'instant.",
     "removeRecent": "Retirer {{name}} de la liste",
@@ -1681,6 +1695,13 @@
     "failedBefore": "Cette version n’a déjà pas pu démarrer ici. L’état précédent a été rétabli.",
     "backupHint": "Avant cette mise à jour importante, les paramètres et tous les fichiers de projet connus sont sauvegardés.",
     "installUnsupported": "L’installation directe n’est pas encore possible sur ce système.",
+    "byHand": "Sur ce système, TronicCAD n’installe pas les mises à jour lui-même. Téléchargez la nouvelle version depuis la page des versions et installez-la par-dessus l’ancienne ; les réglages et les projets sont conservés.",
+    "badge": "v{{version}}",
+    "badgeHint": "Version installée. Cliquez pour ouvrir la page des versions sur GitHub.",
+    "badgeUpdate": "Mise à jour v{{version}}",
+    "badgeSecurity": "Mise à jour de sécurité v{{version}}",
+    "badgeUpdateHint": "La version {{version}} est prête. Cliquez pour voir les nouveautés et l’installer.",
+    "badgeNoticeHint": "La version {{version}} est disponible. Cliquez pour ouvrir la page des versions et la télécharger.",
     "download": "Télécharger et vérifier ({{size}} Mo)",
     "downloaded": "Téléchargé et vérifié : le contenu et la signature correspondent.",
     "install": "Installer et redémarrer",
@@ -2645,7 +2666,8 @@
   },
   "donate": {
     "label": "Soutenir sur Ko-Fi",
-    "hint": "Ouvre ko-fi.com dans le navigateur"
+    "hint": "Ouvre ko-fi.com dans le navigateur",
+    "short": "Soutenir"
   },
   "libraries": {
     "own": {
@@ -3015,9 +3037,17 @@
     "more": "Affichées : {{shown}} sur {{count}}. Affinez la recherche.",
     "noneFitting": "Aucune empreinte ne correspond aux filtres.",
     "preview": "Aperçu",
+    "assignedTitle": "Attribuée",
+    "candidateTitle": "À comparer",
+    "noneAssigned": "Pas encore d'empreinte",
+    "pickToCompare": "Cliquez à droite sur une empreinte adaptée",
+    "sameAsAssigned": "{{id}} – déjà attribuée",
+    "inProject": "Seulement dans le projet",
+    "noPicture": "Il n'y a pas d'aperçu pour cette empreinte.",
     "library": "Bibliothèque",
     "padCount": "Pastilles",
     "assign": "Affecter à {{reference}}",
+    "current": "{{reference}} a déjà cette empreinte. Cliquez sur une autre à droite pour la remplacer.",
     "choose": "Choisissez une empreinte à droite pour la voir ici. Un double-clic l'affecte au composant choisi.",
     "leave": {
       "title": "Abandonner les affectations ?",

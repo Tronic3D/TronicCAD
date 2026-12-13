@@ -16,10 +16,10 @@ function ToolButton(props: {
       className="tool-button"
       disabled={props.disabled}
       onClick={props.onClick}
+      aria-label={props.label}
       title={props.shortcut ? `${props.label} (${props.shortcut})` : props.label}
     >
       {props.icon}
-      <span>{props.label}</span>
     </button>
   );
 }
@@ -27,6 +27,17 @@ function ToolButton(props: {
 // The program name in the colours of troniccad.de; the same in every language.
 const BRAND_FIRST = "Tronic";
 const BRAND_SECOND = "CAD";
+
+/**
+ * The version at the top right. With an update it turns into a button that
+ * leads to installing it, or, where the program cannot install by itself, to
+ * the release page; without one it shows the version and opens that page.
+ */
+export interface VersionBadge {
+  version: string;
+  /** "install": a file for this system is ready; "notice": fetched by hand. */
+  update: { state: "install" | "notice"; version: string; security: boolean } | null;
+}
 
 export function Toolbar(props: {
   menu: ReactNode;
@@ -40,6 +51,12 @@ export function Toolbar(props: {
   language: string;
   onLanguage: (language: string) => void;
   onDonate: () => void;
+  badge: VersionBadge | null;
+  onBadge: () => void;
+  /** The open project, shown as a tab; null on the start page. */
+  projectName?: string | null;
+  onHelp?: () => void;
+  onSettings?: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -78,10 +95,27 @@ export function Toolbar(props: {
           onClick={props.onClose}
         />
       </div>
-      <button type="button" className="donate-button" aria-label={t("donate.label")} title={t("donate.hint")} onClick={props.onDonate}>
+      {props.projectName && (
+        <span className="project-tab" title={props.projectName}>
+          {props.projectName}
+        </span>
+      )}
+      <span className="toolbar-spacer" />
+      <button type="button" className="pill-button pill-donate" aria-label={t("donate.label")} title={`${t("donate.label")}: ${t("donate.hint")}`} onClick={props.onDonate}>
         {icons.donate}
-        <span>{t("donate.label")}</span>
+        <span>{t("donate.short")}</span>
       </button>
+      {props.badge && <Badge badge={props.badge} onClick={props.onBadge} />}
+      {props.onHelp && (
+        <button type="button" className="icon-button toolbar-icon" aria-label={t("menu.handbook")} title={`${t("menu.handbook")} (F1)`} onClick={props.onHelp}>
+          {icons.help}
+        </button>
+      )}
+      {props.onSettings && (
+        <button type="button" className="icon-button toolbar-icon" aria-label={t("welcome.side.settings")} title={t("welcome.side.settings")} onClick={props.onSettings}>
+          {icons.settings}
+        </button>
+      )}
       <label className="language-picker">
         <span>{t("toolbar.language")}</span>
         <select value={props.language} onChange={(event) => props.onLanguage(event.target.value)}>
@@ -93,5 +127,31 @@ export function Toolbar(props: {
         </select>
       </label>
     </header>
+  );
+}
+
+function Badge(props: { badge: VersionBadge; onClick: () => void }) {
+  const { t } = useTranslation();
+  const { update, version } = props.badge;
+  if (!update) {
+    return (
+      <button type="button" className="pill-button pill-version" title={t("update.badgeHint")} data-testid="version-badge" onClick={props.onClick}>
+        {t("update.badge", { version })}
+      </button>
+    );
+  }
+  const label = t(update.security ? "update.badgeSecurity" : "update.badgeUpdate", { version: update.version });
+  const hint = t(update.state === "install" ? "update.badgeUpdateHint" : "update.badgeNoticeHint", { version: update.version });
+  return (
+    <button
+      type="button"
+      className={`pill-button ${update.security ? "pill-security" : "pill-update"}`}
+      title={hint}
+      data-testid="version-badge"
+      onClick={props.onClick}
+    >
+      {icons.update}
+      <span>{label}</span>
+    </button>
   );
 }

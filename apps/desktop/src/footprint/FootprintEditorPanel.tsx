@@ -46,7 +46,7 @@ function MmField(props: { label: string; value: number; onCommit: (nm: number) =
 const padKind = (pad: PadDef): PadKind => (pad.drill === null ? "smd" : pad.plated ? "tht" : "npth");
 
 /**
- * The footprint editor, like KiCad's: the user's footprints on the left,
+ * The footprint editor: the user's footprints on the left,
  * grouped by package, the drawing in the middle, properties of the footprint
  * and of the selection, pad table, 3D body or model on the right.
  */

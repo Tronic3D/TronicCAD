@@ -89,7 +89,7 @@ Seit dem 10.12.2026 ist der Bauteil-Designer in den **Symboleditor** und den **F
 
 ### Symbol zeichnen
 
-Das Symbol wird im Symboleditor gezeichnet, nach dem Vorbild des KiCad-Symboleditors (`apps/desktop/src/designer/SymbolEditor.tsx`); „Als Kasten anordnen“ stellt die Pins um ein Rechteck.
+Das Symbol wird im Symboleditor gezeichnet (`apps/desktop/src/designer/SymbolEditor.tsx`); „Als Kasten anordnen“ stellt die Pins um ein Rechteck.
 
 - **Werkzeuge:** Auswählen und Verschieben, Linie, Rechteck, Kreis, Bogen (Mittelpunkt, Anfang, Ende), Fläche, Text und Pin. Dazu kommen Löschen (Entf), Drehen eines Pins (R), Rückgängig (Strg+Z, 50 Schritte) und Zoom mit dem Mausrad.
 - **Raster:** Pins rasten auf 1,27 mm ein, damit Leitungen sie treffen. Grafik rastet auf 0,635 mm ein.

@@ -13,7 +13,7 @@
 
 - Das macOS-Paket ist weder signiert noch notarisiert. macOS blockiert den ersten Start; er gelingt über Rechtsklick → Öffnen oder die Systemeinstellungen → Datenschutz & Sicherheit.
 - Das Windows-Setup ist nicht codesigniert; SmartScreen warnt beim ersten Start.
-- Eingebaute Updates nur unter Windows. macOS und Linux laden neue Fassungen von der Release-Seite.
+- Installieren aus dem Programm nur unter Windows. macOS und Linux suchen seit 0.3.0 ebenfalls nach Updates und melden sie im Knopf oben rechts; installiert wird dort von Hand mit dem Paket von der Release-Seite. Die Suche unter macOS und Linux ist noch nicht auf einem echten Mac oder Linux-Rechner geprüft.
 - Kein AppImage, solange die LGPL-Pflichten für das enthaltene WebKitGTK nicht geklärt sind; Linux nur als `.deb`.
 - macOS- und Linux-Pakete wurden nur gebaut, nicht auf echten Rechnern gestartet.
 - Ein beim Öffnen angepasstes Projekt kann eine ältere TronicCAD-Version womöglich nicht mehr öffnen; die `.bak` daneben bleibt für sie lesbar.

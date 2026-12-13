@@ -9,9 +9,14 @@ on:
 permissions:
   contents: read
 
-# Built without an update address: the signed update manifest carries the
-# Windows setup only, so on macOS and Linux "Check for updates" opens the
-# release page on GitHub instead (docs/RELEASE.md).
+# Built with the update address and the public keys (decided 13.12.2026): the
+# program checks the signed manifest like on Windows. The manifest carries the
+# Windows setup only, so here a newer version is announced and its button opens
+# the release page; installing stays by hand (docs/RELEASE.md). The keys are
+# public halves only; the secret ones never leave the owner's computer.
+env:
+  TRONICCAD_UPDATE_URL: https://github.com/Tronic3D/TronicCAD/releases/latest/download
+  TRONICCAD_UPDATE_PUBLIC_KEYS: 309de6ef727a17d6b3547a59ef848714e18349a942a2b0f13c1fe994a101c0b3,cda1314f16c48270fde5f7231107b30a6e274cf95aba2dc75dbb919470c3d08d
 
 jobs:
   macos:
@@ -32,6 +37,8 @@ jobs:
           TRONICCAD_RELEASE_BUNDLES: dmg
           TRONICCAD_RELEASE_TARGET: universal-apple-darwin
         run: node scripts/release_build.mjs
+      - name: No development switch, update address and keys in the program
+        run: node scripts/check_release_binary.mjs target/universal-apple-darwin/release/troniccad
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
@@ -57,7 +64,7 @@ jobs:
         env:
           TRONICCAD_RELEASE_BUNDLES: deb
         run: node scripts/release_build.mjs
-      - name: No development switch in the program
+      - name: No development switch, update address and keys in the program
         run: node scripts/check_release_binary.mjs target/release/troniccad
       - uses: actions/upload-artifact@v4
         with:
