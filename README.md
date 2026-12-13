@@ -4,15 +4,14 @@
 
 Electronics CAD for schematics and PCBs. Rust core, Tauri desktop app, React interface.
 
-## 🎉 TronicCAD 0.2.0 is out
+## 🎉 TronicCAD 0.3.0 is out
 
-**The first release for Windows, macOS and Linux** – with a symbol editor, a footprint editor, footprint assignment in three columns, a start page with your five newest projects and updates via GitHub. Projects from older versions are updated when you open them; the old file stays next to it as `.bak`.
+**New look and update button for Windows, macOS and Linux** – a calmer design for the title bar, start page and buttons, an update button at the top right that shows the version and announces new releases on all three systems, a part search by designator letter or group name, and footprint assignment that shows the assigned and the clicked footprint side by side in 2D and 3D.
 
 | | |
 |---|---|
-| **Download** | [GitHub release 0.2.0](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.2.0) · [troniccad.de/en/download](https://troniccad.de/en/download) |
+| **Download** | [GitHub release 0.3.0](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.3.0) · [troniccad.de/en/download](https://troniccad.de/en/download) |
 | **Files** | Windows setup (`.exe`), macOS universal for Apple Silicon and Intel (`.dmg`), Debian/Ubuntu (`.deb`) |
-| **Announcement** | [Blog post on troniccad.de](https://troniccad.de/en/blog/troniccad-0-2-0) |
 | **Support** | [Ko-fi](https://ko-fi.com/H4Q12B1F4G) |
 
 **TronicCAD is open source and will stay open source.** Free software under the [Apache License 2.0](LICENSE): every feature for everyone, with no activation, no account and no telemetry.

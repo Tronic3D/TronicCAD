@@ -4,15 +4,14 @@
 
 Elektronik-CAD für Schaltplan und Leiterplatte. Rust-Kern, Tauri-Desktop-App, React-Oberfläche.
 
-## 🎉 TronicCAD 0.2.0 ist da
+## 🎉 TronicCAD 0.3.0 ist da
 
-**Die erste Fassung für Windows, macOS und Linux** – mit Symboleditor, Footprinteditor, Footprint-Zuweisung in drei Spalten, einer Startseite mit den fünf neuesten Projekten und Updates über GitHub. Projekte älterer Versionen werden beim Öffnen angepasst; die alte Datei bleibt als `.bak` daneben.
+**Neues Aussehen und Update-Knopf für Windows, macOS und Linux** – ruhigeres Design für Titelleiste, Startseite und Knöpfe, ein Update-Knopf oben rechts, der die Version zeigt und neue Fassungen auf allen drei Systemen meldet, eine Bauteilsuche nach Kennbuchstabe oder Gruppenname und eine Footprint-Zuweisung, die zugewiesenen und angeklickten Footprint nebeneinander in 2D und 3D zeigt.
 
 | | |
 |---|---|
-| **Herunterladen** | [GitHub-Release 0.2.0](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.2.0) · [troniccad.de/de/download](https://troniccad.de/de/download) |
+| **Herunterladen** | [GitHub-Release 0.3.0](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.3.0) · [troniccad.de/de/download](https://troniccad.de/de/download) |
 | **Dateien** | Windows-Setup (`.exe`), macOS universell für Apple Silicon und Intel (`.dmg`), Debian/Ubuntu (`.deb`) |
-| **Ankündigung** | [Blogbeitrag auf troniccad.de](https://troniccad.de/de/blog/troniccad-0-2-0) |
 | **Unterstützen** | [Ko-fi](https://ko-fi.com/H4Q12B1F4G) |
 
 **TronicCAD ist Open Source und bleibt es.** Freie Software unter der [Apache-Lizenz 2.0](LICENSE): alle Funktionen für alle, ohne Aktivierung, ohne Konto, ohne Telemetrie.
