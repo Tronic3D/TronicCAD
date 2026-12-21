@@ -1,6 +1,6 @@
 # Veröffentlichung 0.4.0: Vorbereitung
 
-Stand 21.12.2026. **Nicht veröffentlicht.** Jeder Schritt ab „Freigabe“ braucht ein ausdrückliches Ja. Ablauf und Regeln: [RELEASE.md](../../RELEASE.md).
+Stand 21.12.2026. **Veröffentlicht am 21.12.2026** (https://github.com/Tronic3D/TronicCAD/releases/tag/v0.4.0), Update-Datei Folge 4, gültig bis 19.06.2027. Das Update von 0.3.0 wurde unter Windows mit den veröffentlichten Dateien geprüft. Ablauf und Regeln: [RELEASE.md](../../RELEASE.md).
 
 | Datei | Zweck |
 |---|---|

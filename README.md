@@ -4,13 +4,15 @@
 
 Electronics CAD for schematics and PCBs. Rust core, Tauri desktop app, React interface.
 
-## 🎉 TronicCAD 0.3.0 is out
+## 🎉 TronicCAD 0.4.0 is out
 
-**New look and update button for Windows, macOS and Linux** – a calmer design for the title bar, start page and buttons, an update button at the top right that shows the version and announces new releases on all three systems, a part search by designator letter or group name, and footprint assignment that shows the assigned and the clicked footprint side by side in 2D and 3D.
+**The TronicCAD part library is here** – a large library of symbols, footprints and 3D models, included in the Windows setup and available as a signed download on macOS and Linux. Also new: parts in units (U1A, U1B …), real pad shapes and slots, colored 3D models, footprint assignment for several parts at once and by keyboard, and three finished example projects.
+
+**Projects from the Pi HAT and Pico templates of 0.3.0 or earlier:** check the corner pins of the connector before ordering, neighboring pins were shorted.
 
 | | |
 |---|---|
-| **Download** | [GitHub release 0.3.0](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.3.0) · [troniccad.de/en/download](https://troniccad.de/en/download) |
+| **Download** | [GitHub release 0.4.0](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.4.0) · [troniccad.de/en/download](https://troniccad.de/en/download) |
 | **Files** | Windows setup (`.exe`), macOS universal for Apple Silicon and Intel (`.dmg`), Debian/Ubuntu (`.deb`) |
 | **Support** | [Ko-fi](https://ko-fi.com/H4Q12B1F4G) |
 

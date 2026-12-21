@@ -4,13 +4,15 @@
 
 Elektronik-CAD für Schaltplan und Leiterplatte. Rust-Kern, Tauri-Desktop-App, React-Oberfläche.
 
-## 🎉 TronicCAD 0.3.0 ist da
+## 🎉 TronicCAD 0.4.0 ist da
 
-**Neues Aussehen und Update-Knopf für Windows, macOS und Linux** – ruhigeres Design für Titelleiste, Startseite und Knöpfe, ein Update-Knopf oben rechts, der die Version zeigt und neue Fassungen auf allen drei Systemen meldet, eine Bauteilsuche nach Kennbuchstabe oder Gruppenname und eine Footprint-Zuweisung, die zugewiesenen und angeklickten Footprint nebeneinander in 2D und 3D zeigt.
+**Die TronicCAD-Bibliothek ist da** – eine große Bibliothek mit Symbolen, Footprints und 3D-Modellen, im Windows-Setup enthalten und unter macOS und Linux als signierter Download. Ebenfalls neu: mehrteilige Bauteile (U1A, U1B …), echte Pad-Formen und Langlöcher, farbige 3D-Modelle, Footprint-Zuweisung für mehrere Bauteile und per Tastatur sowie drei fertige Beispielprojekte.
+
+**Projekte aus den Vorlagen Pi-HAT und Pico-Träger bis 0.3.0:** Bitte vor einer Bestellung die Eckpins des Steckverbinders prüfen, benachbarte Pins waren kurzgeschlossen.
 
 | | |
 |---|---|
-| **Herunterladen** | [GitHub-Release 0.3.0](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.3.0) · [troniccad.de/de/download](https://troniccad.de/de/download) |
+| **Herunterladen** | [GitHub-Release 0.4.0](https://github.com/Tronic3D/TronicCAD/releases/tag/v0.4.0) · [troniccad.de/de/download](https://troniccad.de/de/download) |
 | **Dateien** | Windows-Setup (`.exe`), macOS universell für Apple Silicon und Intel (`.dmg`), Debian/Ubuntu (`.deb`) |
 | **Unterstützen** | [Ko-fi](https://ko-fi.com/H4Q12B1F4G) |
 
