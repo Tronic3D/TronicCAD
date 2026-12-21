@@ -10,11 +10,17 @@ publish.workspace = true
 [dependencies]
 tronic-schematic.workspace = true
 tronic-pcb.workspace = true
+tronic-project.workspace = true
+tempfile.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 ureq = "3"
 url = "2"
+
+[[bin]]
+name = "tronic-accept"
+path = "src/bin/tronic_accept.rs"
 
 [lints]
 workspace = true

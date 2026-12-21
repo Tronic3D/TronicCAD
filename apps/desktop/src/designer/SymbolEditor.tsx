@@ -83,9 +83,10 @@ const mm = (nm: number) =>String(Math.round((nm / 1_000_000) * 1000) / 1000);
  * rectangles, circles, arcs, areas and text on a grid, with undo and redo,
  * turning, mirroring, a new origin and the pin table. Pins snap to the full
  * grid so that wires meet them; graphics to half of it. The drawing area
- * fills the space it is given.
+ * fills the space it is given. `otherPins` are those of the symbol's other
+ * units, whose numbers a new pin leaves out.
  */
-export function SymbolEditor(props: { value: DrawnSymbol; onChange: (next: DrawnSymbol) => void }) {
+export function SymbolEditor(props: { value: DrawnSymbol; onChange: (next: DrawnSymbol) => void; otherPins?: PinDef[] }) {
   const { t } = useTranslation();
   const { value, onChange } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -264,7 +265,7 @@ export function SymbolEditor(props: { value: DrawnSymbol; onChange: (next: Drawn
         setTool("select");
         return;
       case "pin": {
-        const number = nextPinNumber(value.pins);
+        const number = nextPinNumber([...value.pins, ...(props.otherPins ?? [])]);
         const pin: PinDef = { number, name: number, kind: "passive", at, direction: "right", length: 3 * GRID, hide_name: false, hide_number: false };
         change({ ...value, pins: [...value.pins, pin] });
         setSelected({ kind: "pin", index: value.pins.length });

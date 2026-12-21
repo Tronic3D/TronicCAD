@@ -1,9 +1,10 @@
 // Draws a board with Canvas 2D, in millimetres (docs/adr/0001-schematic-rendering.md).
 import { CROSSHAIR_ARM } from "../components/grid";
 import { MM, PcbCamera, footprintShown, padShown, screenToBoard, toMm } from "./geometry";
-import { DrawLayer, fillGraphic, isBottom, renderDrawings } from "./drawings";
+import { DRAW_COLORS, DrawLayer, fillGraphic, isBottom, renderDrawings } from "./drawings";
 import { REFERENCE_HEIGHT, referenceAnchor } from "./texts";
 import { BoardView, DrcViolation, PadView, Point, RouteResult } from "./types";
+import { padBounds, traceHole, tracePad } from "./padShape";
 
 export const FONT = '"Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif';
 
@@ -82,19 +83,8 @@ function path(ctx: CanvasRenderingContext2D, points: Point[], close: boolean) {
 }
 
 function padPath(ctx: CanvasRenderingContext2D, pad: PadView, at: Point) {
-  const x = toMm(at.x);
-  const y = toMm(at.y);
-  const w = toMm(pad.size.x);
-  const h = toMm(pad.size.y);
   ctx.beginPath();
-  if (pad.shape === "rect") {
-    ctx.rect(x - w / 2, y - h / 2, w, h);
-  } else if (pad.shape === "round") {
-    ctx.arc(x, y, w / 2, 0, Math.PI * 2);
-  } else {
-    const r = Math.min(w, h) / 2;
-    ctx.roundRect(x - w / 2, y - h / 2, w, h, r);
-  }
+  tracePad(ctx, pad, toMm(at.x), toMm(at.y), 1 / MM);
 }
 
 const shifted = (p: Point, delta: Point | null): Point =>
@@ -142,6 +132,10 @@ export function drawBoard(
     Math.min(a.x, b.x) - margin <= bottomRight.x &&
     Math.max(a.y, b.y) + margin >= topLeft.y &&
     Math.min(a.y, b.y) - margin <= bottomRight.y;
+  const padOnScreen = (pad: PadView, at: Point) => {
+    const box = padBounds({ ...pad, at });
+    return onScreen({ x: box.minX, y: box.minY }, { x: box.maxX, y: box.maxY }, 0);
+  };
   const delta = (id: number) => (moveDelta && selection.has(id) ? moveDelta : null);
 
   // Board area.
@@ -161,14 +155,16 @@ export function drawBoard(
     .filter((layer) => visible.has(layer) && (!overlay.realistic || layer === 0))
     .sort((a, b) => (a === overlay.activeLayer ? 1 : b === overlay.activeLayer ? -1 : b - a));
 
-  for (const layer of order) {
-    const style = overlay.realistic ? color.maskCopper : layerColor(layer, board.copper_layers);
-    const padStyle = overlay.realistic ? color.gold : style;
-    ctx.globalAlpha = overlay.realistic ? 1 : layer === overlay.activeLayer ? 0.9 : 0.55;
-    ctx.fillStyle = style;
-    ctx.strokeStyle = style;
+  const layerStyle = (layer: number) => (overlay.realistic ? color.maskCopper : layerColor(layer, board.copper_layers));
+  const layerAlpha = (layer: number) => (overlay.realistic ? 1 : layer === overlay.activeLayer ? 0.9 : 0.55);
 
-    if (!overlay.realistic) ctx.globalAlpha *= 0.55;
+  // Copper areas first, of every layer: a filled area spans the board and
+  // would hide the tracks of the layers below it. In the working view they
+  // are clearly fainter than tracks, so that tracks stand out on them.
+  for (const layer of order) {
+    const style = layerStyle(layer);
+    ctx.globalAlpha = overlay.realistic ? 1 : layer === overlay.activeLayer ? 0.3 : 0.18;
+    ctx.fillStyle = style;
     for (const fill of board.fills) {
       if (fill.layer !== layer) continue;
       for (const shape of fill.shapes) {
@@ -177,7 +173,14 @@ export function drawBoard(
         ctx.fill("evenodd");
       }
     }
-    ctx.globalAlpha = overlay.realistic ? 1 : layer === overlay.activeLayer ? 0.9 : 0.55;
+  }
+
+  for (const layer of order) {
+    const style = layerStyle(layer);
+    const padStyle = overlay.realistic ? color.gold : style;
+    ctx.globalAlpha = layerAlpha(layer);
+    ctx.fillStyle = style;
+    ctx.strokeStyle = style;
 
     for (const zone of board.zones) {
       if (zone.layer !== layer || overlay.realistic) continue;
@@ -210,7 +213,7 @@ export function drawBoard(
     for (const pad of board.pads) {
       if (pad.layer !== layer || !pad.plated) continue;
       const at = shifted(pad.at, delta(pad.instance));
-      if (!onScreen(at, at, Math.max(pad.size.x, pad.size.y))) continue;
+      if (!padOnScreen(pad, at)) continue;
       padPath(ctx, pad, at);
       ctx.fillStyle = selection.has(pad.instance) ? color.selected : padStyle;
       ctx.fill();
@@ -223,14 +226,14 @@ export function drawBoard(
   for (const pad of visible.size > 0 ? board.pads : []) {
     if (pad.layer !== null) continue;
     const at = shifted(pad.at, delta(pad.instance));
-    if (!onScreen(at, at, Math.max(pad.size.x, pad.size.y))) continue;
+    if (!padOnScreen(pad, at)) continue;
     if (pad.plated) {
       padPath(ctx, pad, at);
       ctx.fillStyle = selection.has(pad.instance) ? color.selected : overlay.realistic ? color.gold : color.through;
       ctx.fill();
     }
     ctx.beginPath();
-    ctx.arc(toMm(at.x), toMm(at.y), toMm(pad.drill ?? 0) / 2, 0, Math.PI * 2);
+    traceHole(ctx, pad, toMm(at.x), toMm(at.y), 1 / MM);
     ctx.fillStyle = color.hole;
     ctx.fill();
     if (!pad.plated) {
@@ -306,6 +309,18 @@ export function drawBoard(
   const shownDrawings = overlay.realistic
     ? new Set<DrawLayer>([...overlay.drawLayers].filter((layer) => layer === "silk_top" || layer === "copper_top"))
     : overlay.drawLayers;
+  // Openings the parts bring along: thin outlines, as they lie on their pads.
+  if (!overlay.realistic) {
+    ctx.lineWidth = pixel;
+    for (const opening of board.openings ?? []) {
+      if (!overlay.drawLayers.has(opening.on)) continue;
+      const at = shifted(opening.at, delta(opening.instance));
+      if (!padOnScreen(opening, at)) continue;
+      padPath(ctx, opening, at);
+      ctx.strokeStyle = selection.has(opening.instance) ? color.selected : DRAW_COLORS[opening.on];
+      ctx.stroke();
+    }
+  }
   renderDrawings(ctx, board.drawings, shownDrawings, { selection, delta, pixel, font: FONT, selected: color.selected });
 
   // The parts themselves, lowest bodies first.
@@ -324,8 +339,9 @@ export function drawBoard(
           ctx.arc(toMm(c.x), toMm(c.y), toMm(body.radius), 0, Math.PI * 2);
         } else {
           path(ctx, body.corners.map((p) => shifted(p, moved)), true);
+          for (const hole of body.holes ?? []) path(ctx, hole.map((p) => shifted(p, moved)), true);
         }
-        ctx.fill();
+        ctx.fill("evenodd");
         ctx.stroke();
       }
       if (selection.has(footprint.id)) {

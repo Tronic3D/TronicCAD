@@ -1,6 +1,6 @@
 // Which element a click in the board editor takes.
 import { DrawLayer, hitDrawing } from "./drawings";
-import { hitElement, zoneAt } from "./geometry";
+import { hitElement, zoneEdgeAt } from "./geometry";
 import { BoardView, Point } from "./types";
 
 export interface PickOptions {
@@ -12,9 +12,10 @@ export interface PickOptions {
 
 /**
  * The element under a point. Small things come before large areas: vias,
- * tracks, then lines, texts and graphics, then parts, then copper zones and
- * last the inside of filled drawings. So a text lying on a zone can be taken
- * and moved, whichever tool was used before.
+ * tracks, then lines, texts and graphics, then parts, then the edges of copper
+ * zones and last the inside of filled drawings. So a text lying on a zone can
+ * be taken and moved, whichever tool was used before, and a click inside a zone
+ * starts a selection box instead of moving the zone.
  */
 export function pickElement(
   board: BoardView,
@@ -24,15 +25,15 @@ export function pickElement(
   drawShown: ReadonlySet<DrawLayer>,
   options: PickOptions,
 ): number | null {
-  const zone = () => zoneAt(board, p, copper, options.activeLayer);
+  const zone = () => zoneEdgeAt(board, p, tolerance, copper, options.activeLayer);
   if (options.drawFirst) {
-    return hitDrawing(board.drawings, p, tolerance, drawShown) ?? hitElement(board, p, tolerance, copper, drawShown, false) ?? zone();
+    return hitDrawing(board.drawings, p, tolerance, drawShown) ?? hitElement(board, p, tolerance, copper, drawShown) ?? zone();
   }
-  const small = hitElement({ ...board, footprints: [] }, p, tolerance, copper, drawShown, false);
+  const small = hitElement({ ...board, footprints: [] }, p, tolerance, copper, drawShown);
   return (
     small ??
     hitDrawing(board.drawings, p, tolerance, drawShown, false) ??
-    hitElement({ ...board, vias: [], tracks: [] }, p, tolerance, copper, drawShown, false) ??
+    hitElement({ ...board, vias: [], tracks: [] }, p, tolerance, copper, drawShown) ??
     zone() ??
     hitDrawing(board.drawings, p, tolerance, drawShown)
   );

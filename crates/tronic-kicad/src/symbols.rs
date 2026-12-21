@@ -9,7 +9,7 @@ use std::f64::consts::PI;
 
 use tronic_schematic::{
     usable_filter, Graphic, PartInfo, PinDef, PinDirection, PinKind, PinStyle, Point, Provenance,
-    SymbolDef, SymbolKind, MAX_FILTERS, MAX_KEYWORDS,
+    SymbolDef, SymbolKind, SymbolUnit, UnitDrawing, MAX_FILTERS, MAX_KEYWORDS,
 };
 
 use crate::sexpr::Sexpr;
@@ -35,6 +35,8 @@ pub struct ImportedSymbol {
     pub footprint_filters: Vec<String>,
     /// For symbols of several units: where each unit was moved to, and its pins.
     pub units: Vec<UnitPlacement>,
+    /// The units as drawn one by one, in the order of `symbol.units`.
+    pub singles: Vec<SingleUnit>,
     /// Invisible power inputs as (pin number, net name): KiCad joins them to
     /// that net without a wire.
     pub hidden_power: Vec<(String, String)>,
@@ -52,6 +54,19 @@ pub struct StackedPin {
     pub at: Point,
     /// The unit it belongs to, None if shared by all.
     pub unit: Option<u32>,
+}
+
+/// Further places of a pin number: the number, where its pin stands, and
+/// where it stands again.
+pub type Doubled = Vec<(String, Point, Point)>;
+
+/// What belongs to one of `symbol.units` but has no place in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SingleUnit {
+    pub unit: u32,
+    pub doubled: Doubled,
+    /// The same in the De Morgan drawing.
+    pub doubled_alternate: Doubled,
 }
 
 /// One unit of a symbol with several, placed side by side.
@@ -146,11 +161,13 @@ fn arc(item: &Sexpr) -> Option<Graphic> {
     })
 }
 
+/// Solid shapes only: "background" tints the body of a symbol, an amplifier
+/// or a gate, and stays an outline here.
 fn filled(item: &Sexpr) -> bool {
     item.child("fill")
         .and_then(|fill| fill.child("type"))
         .and_then(|kind| kind.arg(0))
-        .is_some_and(|kind| kind != "none")
+        .is_some_and(|kind| kind != "none" && kind != "background")
 }
 
 fn graphic(item: &Sexpr, changes: &mut Vec<String>) -> Option<Graphic> {
@@ -294,6 +311,121 @@ fn extent(graphics: &[Graphic], pins: &[PinDef]) -> Option<(i64, i64)> {
     Some((*xs.iter().min()?, *xs.iter().max()?))
 }
 
+/// "A", "B" ... "Z", "AA", as KiCad names units.
+fn unit_letters(mut number: usize) -> String {
+    let mut name = String::new();
+    while number > 0 {
+        number -= 1;
+        name.insert(0, char::from(b'A' + (number % 26) as u8));
+        number /= 26;
+    }
+    name
+}
+
+/// The contents of the sub-symbols, by unit and body style.
+type Styles = BTreeMap<(u32, u32), (Vec<Graphic>, Vec<PinDef>)>;
+
+/// One unit in one body style, with what all units and styles share. A pin
+/// number stays where it stands first.
+fn unit_drawing(styles: &Styles, unit: u32, style: u32) -> (UnitDrawing, Doubled) {
+    let mut drawing = UnitDrawing {
+        graphics: Vec::new(),
+        pins: Vec::new(),
+    };
+    let mut doubled = Vec::new();
+    for key in [(0, 0), (0, style), (unit, 0), (unit, style)] {
+        let Some((graphics, pins)) = styles.get(&key) else {
+            continue;
+        };
+        drawing.graphics.extend(graphics.iter().cloned());
+        for pin in pins {
+            match drawing.pins.iter().find(|p| p.number == pin.number) {
+                Some(kept) if kept.at == pin.at => {}
+                Some(kept) => doubled.push((pin.number.clone(), kept.at, pin.at)),
+                None => drawing.pins.push(pin.clone()),
+            }
+        }
+    }
+    (drawing, doubled)
+}
+
+/// The units one by one, for a symbol with several or with a De Morgan
+/// drawing; empty for any other. The flag tells that a second drawing had
+/// other pins and was left out.
+fn single_units(styles: &Styles, locked: bool) -> (Vec<SymbolUnit>, Vec<SingleUnit>, bool) {
+    let mut numbers: Vec<u32> = styles.keys().map(|key| key.0).filter(|n| *n > 0).collect();
+    numbers.dedup();
+    if numbers.is_empty() {
+        numbers.push(1);
+    }
+    let numbers_of = |drawing: &UnitDrawing| {
+        let mut all: Vec<String> = drawing.pins.iter().map(|pin| pin.number.clone()).collect();
+        all.sort();
+        all
+    };
+    let mut units: Vec<SymbolUnit> = Vec::new();
+    let mut singles = Vec::new();
+    let mut dropped = false;
+    for number in numbers {
+        let (drawing, doubled) = unit_drawing(styles, number, 1);
+        if drawing.pins.is_empty() {
+            continue;
+        }
+        let mut alternate = None;
+        let mut doubled_alternate = Vec::new();
+        if styles.contains_key(&(number, 2)) || styles.contains_key(&(0, 2)) {
+            let (second, more) = unit_drawing(styles, number, 2);
+            if numbers_of(&second) == numbers_of(&drawing) {
+                alternate = Some(second);
+                doubled_alternate = more;
+            } else {
+                dropped = true;
+            }
+        }
+        units.push(SymbolUnit {
+            name: unit_letters(units.len() + 1),
+            swap_group: None,
+            graphics: drawing.graphics,
+            pins: drawing.pins,
+            alternate,
+        });
+        singles.push(SingleUnit {
+            unit: number,
+            doubled,
+            doubled_alternate,
+        });
+    }
+    if units.len() < 2 && units.iter().all(|unit| unit.alternate.is_none()) {
+        return (Vec::new(), Vec::new(), dropped);
+    }
+    if !locked {
+        // Units with the same pins at the same places can stand in for each other.
+        let form = |unit: &SymbolUnit| {
+            let mut pins: Vec<(String, String, i64, i64)> = unit
+                .pins
+                .iter()
+                .map(|p| (format!("{:?}", p.kind), p.name.clone(), p.at.x, p.at.y))
+                .collect();
+            pins.sort();
+            pins
+        };
+        let forms: Vec<_> = units.iter().map(form).collect();
+        let mut group = 0;
+        for (index, own) in forms.iter().enumerate() {
+            if units[index].swap_group.is_some() || !forms[index + 1..].contains(own) {
+                continue;
+            }
+            group += 1;
+            for (unit, other) in units.iter_mut().zip(&forms) {
+                if other == own {
+                    unit.swap_group = Some(group);
+                }
+            }
+        }
+    }
+    (units, singles, dropped)
+}
+
 fn shifted_graphic(graphic: Graphic, dx: i64) -> Graphic {
     let move_point = |p: Point| Point::new(p.x + dx, p.y);
     match graphic {
@@ -385,13 +517,25 @@ fn convert(
     let mut hidden_power: Vec<(String, String)> = Vec::new();
     // Unit 0 holds what all units share.
     let mut units: BTreeMap<u32, (Vec<Graphic>, Vec<PinDef>)> = BTreeMap::new();
+    let mut styles = Styles::new();
     for unit in body.children("symbol") {
         let (number, style) = unit.arg(0).and_then(unit_of).ok_or("unknown unit")?;
-        // Body style 2 is KiCad's alternative De Morgan drawing.
+        // Body style 2 is KiCad's alternative De Morgan drawing. It is part
+        // of the single units only, not of the symbol drawn as a whole.
         if style > 1 {
-            changes.push("deMorgan".to_owned());
+            let entry = styles.entry((number, style)).or_default();
+            for item in unit.args() {
+                if item.head() == Some("pin") {
+                    entry.1.extend(pin(item, hide_names, hide_numbers));
+                } else {
+                    entry.0.extend(graphic(item, &mut Vec::new()));
+                }
+            }
             continue;
         }
+        let before = units
+            .get(&number)
+            .map_or((0, 0), |(graphics, pins)| (graphics.len(), pins.len()));
         let entry = units.entry(number).or_default();
         for item in unit.args() {
             if item.head() == Some("pin") {
@@ -408,6 +552,14 @@ fn convert(
                 entry.0.push(drawn);
             }
         }
+        let single = styles.entry((number, style)).or_default();
+        single.0.extend_from_slice(&entry.0[before.0..]);
+        single.1.extend_from_slice(&entry.1[before.1..]);
+    }
+    let locked = property(symbol, "ki_locked").is_some() || property(body, "ki_locked").is_some();
+    let (mut single, mut singles, dropped) = single_units(&styles, locked);
+    if dropped {
+        changes.push("deMorgan".to_owned());
     }
     let (common_graphics, common_pins) = units.remove(&0).unwrap_or_default();
     let mut graphics = Vec::new();
@@ -473,6 +625,15 @@ fn convert(
             }
         })
         .collect();
+    // Together the units have the pins of the whole symbol, or they are of no use.
+    if !pins.iter().all(|pin| {
+        single
+            .iter()
+            .any(|unit| unit.pins.iter().any(|p| p.number == pin.number))
+    }) {
+        single.clear();
+        singles.clear();
+    }
     if !stacked.is_empty() {
         changes.push("stackedPins".to_owned());
         // A unit lists only the pins whose first place is in it.
@@ -514,6 +675,7 @@ fn convert(
         keywords: keywords.clone(),
         footprint_filters: footprint_filters.clone(),
         symbol: SymbolDef {
+            units: single,
             id: format!("kicad:{}:{}", source.library, name),
             name: name.to_owned(),
             category: format!("kicad:{}", source.library),
@@ -560,6 +722,7 @@ fn convert(
         },
         changes,
         units: placements,
+        singles,
         hidden_power,
         stacked,
     })
@@ -620,6 +783,49 @@ mod tests {
         );
         assert!(symbol.changes.contains(&"unitsSideBySide".to_owned()));
         assert!(symbol.changes.contains(&"deMorgan".to_owned()));
+        // Each unit by itself too: at its own origin, with the shared body,
+        // and free to stand in for the other? Not with other pin names.
+        let units = &symbol.symbol.units;
+        assert_eq!(units.len(), 2);
+        assert_eq!((units[0].name.as_str(), units[1].name.as_str()), ("A", "B"));
+        assert_eq!(units[1].pins[0].at, Point::new(-5_080_000, 0));
+        assert_eq!(units[1].graphics.len(), 1);
+        assert!(units
+            .iter()
+            .all(|u| u.swap_group.is_none() && u.alternate.is_none()));
+    }
+
+    #[test]
+    fn gates_get_their_second_drawing_and_a_group_to_swap_in() {
+        let gate = |unit: u32, style: u32, a: u32, x: f64| {
+            format!(
+                r#"(symbol "Gate_{unit}_{style}"
+                  (pin input line (at {x} 0 0) (length 2.54) (name "~") (number "{a}")))"#
+            )
+        };
+        let library = parse(&format!(
+            r#"(kicad_symbol_lib (symbol "Gate" (property "Reference" "U") {} {} {} {}
+              (symbol "Gate_3_0" (pin power_in line (at 0 5.08 270) (length 2.54) (name "VCC") (number "14")))))"#,
+            gate(1, 1, 1, -5.08),
+            gate(1, 2, 1, -7.62),
+            gate(2, 1, 2, -5.08),
+            gate(2, 2, 2, -7.62),
+        ))
+        .unwrap();
+        let import = import_library(&library, &SOURCE);
+        let symbol = &import.symbols[0];
+        assert!(!symbol.changes.contains(&"deMorgan".to_owned()));
+        let units = &symbol.symbol.units;
+        assert_eq!(units.len(), 3);
+        assert_eq!(units[0].swap_group, Some(1));
+        assert_eq!(units[1].swap_group, Some(1));
+        assert_eq!(units[2].swap_group, None);
+        let second = units[1].alternate.as_ref().unwrap();
+        assert_eq!(second.pins[0].at, Point::new(-7_620_000, 0));
+        assert_eq!(
+            (unit_letters(26), unit_letters(27)),
+            ("Z".into(), "AA".into())
+        );
     }
 
     #[test]
@@ -635,5 +841,43 @@ mod tests {
         assert_eq!(pin_kind("no_connect"), PinKind::NotConnected);
         assert_eq!(pin_kind("unspecified"), PinKind::Passive);
         let _ = SOURCE.library;
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod fill_tests {
+    use super::*;
+
+    #[test]
+    fn only_solid_shapes_are_filled_not_the_body_of_a_symbol() {
+        let shape = |text: &str| {
+            let item = crate::sexpr::parse(text).unwrap();
+            graphic(&item, &mut Vec::new()).unwrap()
+        };
+        let line = |kind: &str| {
+            shape(&format!(
+                "(polyline (pts (xy 0 0) (xy 1 0) (xy 1 1) (xy 0 0)) (fill (type {kind})))"
+            ))
+        };
+        // "background" tints the body of an amplifier or a gate in the original.
+        assert!(matches!(line("background"), Graphic::Line { points } if points.len() == 4));
+        assert!(matches!(
+            line("outline"),
+            Graphic::Polygon { filled: true, .. }
+        ));
+        let circle = |kind: &str| {
+            shape(&format!(
+                "(circle (center 0 0) (radius 1) (fill (type {kind})))"
+            ))
+        };
+        assert!(matches!(
+            circle("background"),
+            Graphic::Circle { filled: false, .. }
+        ));
+        assert!(matches!(
+            circle("outline"),
+            Graphic::Circle { filled: true, .. }
+        ));
     }
 }

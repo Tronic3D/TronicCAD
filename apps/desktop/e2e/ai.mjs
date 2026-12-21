@@ -6,7 +6,7 @@ import { createServer as createHttp } from "node:http";
 import { createServer as createTcp } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { openSettings, saveProvider, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
+import { openSettings, saveProvider, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, laterMigration } from "./lib.mjs";
 
 const PORT = 9340;
 const GRID = 1_270_000;
@@ -479,6 +479,7 @@ try {
       await answerDialogsWith(page, projectPath);
       await page.getByRole("button", { name: "Öffnen", exact: true }).click();
       await statusIs(page, "Projekt geöffnet");
+      await laterMigration(page);
       await openSettings(page, "KI-Anbieter");
       await page.getByLabel("Betriebsart").selectOption("rules");
       await page.getByText("Die Regelanalyse arbeitet ohne Modell").waitFor();

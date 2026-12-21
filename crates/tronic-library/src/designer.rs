@@ -3,10 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-use tronic_pcb::geom::Shape;
+
 use tronic_pcb::{
     check_graphics, courtyard_of, silk_of, BodyKind, BodyPart, FootprintDef, FootprintGraphic,
-    FootprintGraphicError, PadDef, PadShape,
+    FootprintGraphicError, Opening, PadDef, PadShape,
 };
 use tronic_schematic::{Point, Provenance};
 
@@ -125,8 +125,6 @@ pub enum DesignError {
     TooManyPads,
     #[error("a size or distance is zero, negative or too large")]
     BadDimension,
-    #[error("pad {number} appears twice")]
-    DuplicatePad { number: String },
     #[error("a drill must be smaller than its pad")]
     DrillTooLarge { number: String },
     #[error("pads {a} and {b} overlap")]
@@ -172,6 +170,7 @@ fn positive(values: &[i64]) -> Result<(), DesignError> {
 
 fn smd(number: usize, x: i64, y: i64, w: i64, h: i64) -> PadDef {
     PadDef {
+        slot: None,
         number: number.to_string(),
         at: Point::new(x, y),
         size: Point::new(w, h),
@@ -180,11 +179,14 @@ fn smd(number: usize, x: i64, y: i64, w: i64, h: i64) -> PadDef {
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     }
 }
 
 fn hole(number: usize, x: i64, y: i64, diameter: i64, drill: i64) -> PadDef {
     PadDef {
+        slot: None,
         number: number.to_string(),
         at: Point::new(x, y),
         size: Point::new(diameter, diameter),
@@ -198,6 +200,8 @@ fn hole(number: usize, x: i64, y: i64, diameter: i64, drill: i64) -> PadDef {
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     }
 }
 
@@ -442,6 +446,13 @@ pub struct FootprintDesign {
     pub name: String,
     pub pads: Vec<PadDef>,
     pub body: BodySpec,
+    /// `body` only gives the printed outline: the part has no 3D shape.
+    #[serde(
+        default,
+        rename = "outlineOnly",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub outline_only: bool,
     /// When set, the 3D body (leads, balls, bevel, pin-1 mark) and the
     /// courtyard come from the table instead of a plain box.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -450,6 +461,9 @@ pub struct FootprintDesign {
     /// come from it instead of the outline of the body.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub graphics: Vec<FootprintGraphic>,
+    /// Openings in solder mask and paste of the footprint it came from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub openings: Vec<Opening>,
 }
 
 /// Pads closer than the default clearance: allowed, but worth a look.
@@ -460,12 +474,13 @@ pub struct TightPads {
     pub gap: i64,
 }
 
-fn shape(pad: &PadDef) -> Shape {
-    match pad.shape {
-        PadShape::Rect => Shape::rect(pad.at, pad.size),
-        PadShape::Round => Shape::circle(pad.at, pad.size.x),
-        PadShape::Oblong => Shape::oblong(pad.at, pad.size),
-    }
+/// Distance of two pads; zero or negative where they touch.
+fn gap_between(one: &PadDef, other: &PadDef) -> f64 {
+    let others = other.areas();
+    one.areas()
+        .iter()
+        .flat_map(|a| others.iter().map(move |b| a.gap(b)))
+        .fold(f64::MAX, f64::min)
 }
 
 /// Checks a design and makes a footprint of it under `id`. Pads that only
@@ -489,6 +504,9 @@ pub fn build_footprint(
     let mut tight = Vec::new();
     for (index, pad) in design.pads.iter().enumerate() {
         positive(&[pad.size.x, pad.size.y])?;
+        if pad.problem().is_some() {
+            return Err(DesignError::BadDimension);
+        }
         if pad.at.x.abs() > MAX_REACH
             || pad.at.y.abs() > MAX_REACH
             || pad.number.chars().count() > 16
@@ -497,23 +515,20 @@ pub fn build_footprint(
         }
         if let Some(drill) = pad.drill {
             positive(&[drill])?;
-            if drill >= pad.size.x.min(pad.size.y) && pad.plated {
+            let fits =
+                drill < pad.size.x.min(pad.size.y) && pad.ring().is_some_and(|ring| ring > 0.0);
+            if !fits && pad.plated {
                 return Err(DesignError::DrillTooLarge {
                     number: pad.number.clone(),
                 });
             }
         }
-        if !pad.number.is_empty()
-            && design.pads[..index]
-                .iter()
-                .any(|other| other.number == pad.number)
-        {
-            return Err(DesignError::DuplicatePad {
-                number: pad.number.clone(),
-            });
-        }
         for other in &design.pads[..index] {
-            let gap = shape(pad).gap(&shape(other));
+            // Pads of one number belong to the same pin and may touch.
+            if !pad.number.is_empty() && other.number == pad.number {
+                continue;
+            }
+            let gap = gap_between(pad, other);
             if gap <= 0.0 {
                 return Err(DesignError::Overlap {
                     a: other.number.clone(),
@@ -528,6 +543,16 @@ pub fn build_footprint(
                 });
             }
         }
+    }
+
+    if design.openings.len() > MAX_PADS
+        || design.openings.iter().any(|opening| {
+            opening.problem().is_some()
+                || opening.at.x.abs() > MAX_REACH
+                || opening.at.y.abs() > MAX_REACH
+        })
+    {
+        return Err(DesignError::BadDimension);
     }
 
     let (half_w, half_l) = (design.body.width / 2, design.body.length / 2);
@@ -547,15 +572,17 @@ pub fn build_footprint(
         .map_or(250 * UM, |pattern| pattern.courtyard_margin);
     let (mut min, mut max) = (Point::new(-half_w, -half_l), Point::new(half_w, half_l));
     for pad in &design.pads {
-        let (x0, y0, x1, y1) = shape(pad).bounds();
+        let (x0, y0, x1, y1) = pad.bounds();
         min = Point::new(min.x.min(x0.floor() as i64), min.y.min(y0.floor() as i64));
         max = Point::new(max.x.max(x1.ceil() as i64), max.y.max(y1.ceil() as i64));
     }
     let body = match pattern {
         Some(pattern) => pattern.body,
+        None if design.outline_only => Vec::new(),
         None => plain_body(design),
     };
     let mut footprint = FootprintDef {
+        openings: design.openings.clone(),
         id: id.to_owned(),
         name: name.to_owned(),
         pads: design.pads.clone(),
@@ -699,9 +726,11 @@ mod tests {
         let (fp, _) = build_footprint(
             "own:soic",
             &FootprintDesign {
+                openings: Vec::new(),
                 name: "SOIC".into(),
                 pads: pattern.pads.clone(),
                 body: body(),
+                outline_only: false,
                 package: Some(TablePackage {
                     dimensions: dimensions.clone(),
                     density: Density::Most,
@@ -727,9 +756,11 @@ mod tests {
         let error = build_footprint(
             "own:soic",
             &FootprintDesign {
+                openings: Vec::new(),
                 name: "SOIC".into(),
                 pads: pattern.pads,
                 body: body(),
+                outline_only: false,
                 package: Some(TablePackage {
                     dimensions: broken,
                     density: Density::Nominal,
@@ -761,10 +792,12 @@ mod tests {
         let (fp, tight) = build_footprint(
             "own:qfn",
             &FootprintDesign {
+                openings: Vec::new(),
                 package: None,
                 name: "QFN".into(),
                 pads,
                 body: body(),
+                outline_only: false,
                 graphics: Vec::new(),
             },
             provenance(),
@@ -774,7 +807,7 @@ mod tests {
         assert_eq!(fp.pads.len(), 32);
         let [min, max] = fp.courtyard;
         for pad in &fp.pads {
-            let (x0, y0, x1, y1) = shape(pad).bounds();
+            let (x0, y0, x1, y1) = pad.area().bounds();
             assert!(
                 x0 >= min.x as f64
                     && y0 >= min.y as f64
@@ -817,10 +850,12 @@ mod tests {
         })
         .unwrap();
         let design = |pads: Vec<PadDef>| FootprintDesign {
+            openings: Vec::new(),
             package: None,
             name: "X".into(),
             pads,
             body: body(),
+            outline_only: false,
             graphics: Vec::new(),
         };
         assert!(build_footprint("own:x", &design(pads.clone()), provenance()).is_ok());
@@ -828,8 +863,13 @@ mod tests {
         let mut same = pads.clone();
         same[1].number = "1".into();
         assert_eq!(
-            build_footprint("own:x", &design(same), provenance()).unwrap_err(),
-            DesignError::DuplicatePad { number: "1".into() }
+            build_footprint("own:x", &design(same), provenance())
+                .unwrap()
+                .0
+                .pads
+                .len(),
+            2,
+            "two pads of one pin"
         );
 
         let mut overlapping = pads.clone();
@@ -878,10 +918,12 @@ mod tests {
         build_footprint(
             "t:new",
             &FootprintDesign {
+                openings: Vec::new(),
                 package: None,
                 name: "Neu".to_owned(),
                 pads,
                 body: body(),
+                outline_only: false,
                 graphics: Vec::new(),
             },
             provenance(),

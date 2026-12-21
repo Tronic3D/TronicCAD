@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { backend, LibrarySource, OwnLibraryInfo } from "../api/backend";
+import { backend, BaseLibraryView, LibrarySource, OwnLibraryInfo } from "../api/backend";
 import { errorMessage } from "../components/format";
+import { LibraryDownloadCard } from "../library/LibraryDownloadCard";
 import { ChosenFolder, LibrarySetupDialog } from "./LibrarySetupDialog";
 
 /** What a folder chosen in a dialog is for, while the setup question is open. */
@@ -16,15 +17,23 @@ export function SourcesSection() {
   const [sources, setSources] = useState<LibrarySource[]>([]);
   const [found, setFound] = useState<string[]>([]);
   const [own, setOwn] = useState<OwnLibraryInfo | null>(null);
+  const [base, setBase] = useState<BaseLibraryView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [asking, setAsking] = useState<(ChosenFolder & { purpose: Purpose }) | null>(null);
   const count = new Intl.NumberFormat(i18n.language);
 
+  // Answers can overtake each other: an older one must not bring "being read"
+  // back after the newest said "ready".
+  const asked = useRef(0);
   const reload = useCallback(() => {
-    backend.sources.list().then(setSources).catch((error) => setProblem(errorMessage(t, error)));
+    const question = ++asked.current;
+    backend.sources.list().then((list) => {
+      if (question === asked.current) setSources(list);
+    }).catch((error) => setProblem(errorMessage(t, error)));
     backend.sources.detect().then(setFound).catch(() => setFound([]));
     backend.libraries.own().then(setOwn).catch((error) => setProblem(errorMessage(t, error)));
+    backend.sources.base().then(setBase).catch(() => setBase(null));
   }, [t]);
 
   useEffect(() => {
@@ -158,6 +167,21 @@ export function SourcesSection() {
           </div>
         </div>
       )}
+
+      <h3>{t("libraries.base.title")}</h3>
+      <div className="source-own" data-testid="base-library" data-status={base?.status ?? "missing"}>
+        {base?.status === "ready" ? (
+          <>
+            <strong>{base.name}</strong>
+            <span>{t("libraries.own.counts", { symbols: count.format(base.symbols), footprints: count.format(base.footprints) })}</span>
+            <span>{t("libraries.base.readOnly")}</span>
+            <span>{t("sources.license", { license: base.license })}</span>
+          </>
+        ) : (
+          <span className="muted">{t(base?.status === "indexing" ? "libraries.base.indexing" : "libraries.base.missing")}</span>
+        )}
+      </div>
+      <LibraryDownloadCard />
 
       <h3>{t("sources.title")}</h3>
       {found.map((path) => (

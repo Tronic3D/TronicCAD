@@ -7,6 +7,7 @@
 //! came from another library (KiCad, EasyEDA, the built-in one) cannot be
 //! shared: their licences do not simply allow it.
 
+pub mod accept;
 mod client;
 
 pub use client::{ShareClient, Status, Submission};

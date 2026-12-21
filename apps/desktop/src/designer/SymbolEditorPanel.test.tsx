@@ -12,13 +12,16 @@ vi.mock("../api/backend", async (original) => {
     backend: {
       pickDirectory: vi.fn(),
       pickModelFile: vi.fn(),
+      pickOpenFile: vi.fn(),
+      pickSaveFile: vi.fn(),
       ai: { settings: vi.fn(), onText: vi.fn(), cancel: vi.fn() },
-      sources: { inspect: vi.fn() },
+      sources: { inspect: vi.fn(), search: vi.fn(), onChanged: vi.fn(async () => () => undefined), base: vi.fn(async () => ({ status: "ready" })) },
       libraries: { writable: vi.fn(), create: vi.fn() },
       schematic: { footprints: vi.fn(), library: vi.fn() },
       symbolEditor: { list: vi.fn(), load: vi.fn(), save: vi.fn(), remove: vi.fn() },
+      adopt: { symbol: vi.fn(), footprint: vi.fn() },
       footprintEditor: { list: vi.fn(), load: vi.fn(), save: vi.fn(), remove: vi.fn(), group: vi.fn() },
-      designer: { list: vi.fn(), template: vi.fn(), check: vi.fn(), packagePreview: vi.fn(), save: vi.fn(), remove: vi.fn(), datasheet: { onProgress: vi.fn(), store: vi.fn() } },
+      designer: { list: vi.fn(), template: vi.fn(), check: vi.fn(), packagePreview: vi.fn(), save: vi.fn(), remove: vi.fn(), importLibrary: vi.fn(), exportLibrary: vi.fn(), datasheet: { onProgress: vi.fn(), store: vi.fn() } },
     },
   };
 });
@@ -164,7 +167,7 @@ describe("the check list of a datasheet", () => {
     await userEvent.click(screen.getByRole("button", { name: "Symbol und Footprint speichern" }));
     await waitFor(() => expect(api.symbolEditor.save).toHaveBeenCalled());
     expect(api.footprintEditor.save).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "SOIC eigen", model: { path: "C:\\Modelle\\soic.step", scale: 1, zOffset: 0 } }),
+      expect.objectContaining({ name: "SOIC eigen", model: { path: "C:\\Modelle\\soic.step", scale: 1, zOffset: 0, offset: [0, 0, 0], rotate: [0, 0, 0] } }),
       "s2",
       false,
     );
@@ -255,5 +258,97 @@ describe("the library a designed part goes into", () => {
     await userEvent.selectOptions(screen.getByTestId("designer-library"), "Neue Bibliothek …");
     expect((await screen.findByRole("alert")).textContent).toContain("enthält KiCad-Bibliotheken");
     expect(api.libraries.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("library files in the part editor", () => {
+  it("imports into the chosen library and says what was left out", async () => {
+    const user = userEvent.setup();
+    api.pickOpenFile.mockResolvedValue("C:\\Austausch\\teile.troniclib");
+    api.designer.importLibrary.mockResolvedValue({ imported: 2, existing: ["NE555"], invalid: [], parts: [] });
+    render(<SymbolEditorPanel onSaved={vi.fn()} onOpenFootprintEditor={vi.fn()} />);
+    await screen.findByTestId("designer-library-path");
+    await user.click(screen.getByRole("button", { name: "Importieren …" }));
+    await waitFor(() => expect(api.designer.importLibrary).toHaveBeenCalledWith("C:\\Austausch\\teile.troniclib", "s2"));
+    expect(api.pickOpenFile).toHaveBeenCalledWith("TronicCAD-Bibliothek", "troniclib");
+    expect(await screen.findByText(/Übernommene Bauteile in „Team“: 2\. Schon vorhanden, nicht ersetzt: NE555\./)).toBeInTheDocument();
+    // The list shows what came in.
+    expect(api.symbolEditor.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("exports the chosen library and reports an empty one", async () => {
+    const user = userEvent.setup();
+    api.pickSaveFile.mockResolvedValue("C:\\Austausch\\team.troniclib");
+    api.designer.exportLibrary.mockResolvedValueOnce(3).mockRejectedValueOnce({ code: "designer.nothingToExport", params: {} });
+    render(<SymbolEditorPanel onSaved={vi.fn()} onOpenFootprintEditor={vi.fn()} />);
+    await screen.findByTestId("designer-library-path");
+    await user.click(screen.getByRole("button", { name: "Exportieren …" }));
+    expect(await screen.findByText("Exportierte Bauteile: 3, Datei „C:\\Austausch\\team.troniclib“.")).toBeInTheDocument();
+    expect(api.designer.exportLibrary).toHaveBeenCalledWith("C:\\Austausch\\team.troniclib", "s2");
+    await user.click(screen.getByRole("button", { name: "Exportieren …" }));
+    expect(await screen.findByText("Diese Bibliothek enthält noch keine Bauteile zum Exportieren.")).toBeInTheDocument();
+  });
+});
+
+describe("a symbol of the project edited as one's own", () => {
+  const original = {
+    id: "lib:LM358",
+    name: "LM358",
+    category: "lib",
+    kind: "part" as const,
+    reference_prefix: "U",
+    default_value: "LM358",
+    description: "Zweifach-OPV",
+    graphics: [],
+    pins: [{ number: "1", name: "OUT", kind: "output" as const, at: { x: 0, y: 0 }, direction: "right" as const, length: 2_540_000, hide_name: false, hide_number: false }],
+    part: { footprint: "lib:SOIC-8", model_3d: null, manufacturer: null, part_number: null, datasheet: null, limits: [] },
+    provenance: { source: "lib", author: "", license: "CC-BY-SA-4.0", reviewed: false },
+  };
+
+  it("opens as a copy and moves the project onto it once saved", async () => {
+    api.symbolEditor.load.mockResolvedValue({ symbol: original, library: null, file: null });
+    api.symbolEditor.save.mockResolvedValue({ id: "own:LM358 (eigen)", symbols: [] });
+    api.adopt.symbol.mockResolvedValue({ replaced: ["U1"], kept: [{ reference: "U2", reason: "connections" }] });
+    const onAdopted = vi.fn();
+    render(<SymbolEditorPanel start="lib:LM358" adopt="lib:LM358" onSaved={vi.fn()} onAdopted={onAdopted} />);
+    await waitFor(() => expect(screen.getAllByLabelText("Name").some((input) => (input as HTMLInputElement).value === "LM358 (eigen)")).toBe(true));
+    expect(screen.getByTestId("adopt-hint").textContent).toContain("lib:LM358");
+    await userEvent.click(screen.getByRole("button", { name: "In Bibliothek speichern" }));
+    await waitFor(() => expect(api.adopt.symbol).toHaveBeenCalledWith("lib:LM358", "own:LM358 (eigen)"));
+    expect(onAdopted).toHaveBeenCalledTimes(1);
+    const status = await screen.findByText(/Das Projekt nutzt jetzt die Kopie \(U1\)\./);
+    expect(status.textContent).toContain("Diese Teile behalten das Original, weil Pins oder Verbindungen nicht passen: U2.");
+    expect(screen.queryByTestId("adopt-hint")).toBeNull();
+  });
+
+  it("opens one's own symbol as it is, without moving the project", async () => {
+    api.symbolEditor.load.mockResolvedValue({ symbol: { ...original, id: "own:LM358" }, library: "own", file: null });
+    api.symbolEditor.save.mockResolvedValue({ id: "own:LM358", symbols: [] });
+    render(<SymbolEditorPanel start="own:LM358" adopt="own:LM358" onSaved={vi.fn()} />);
+    await waitFor(() => expect(screen.getAllByLabelText("Name").some((input) => (input as HTMLInputElement).value === "LM358")).toBe(true));
+    expect(screen.queryByTestId("adopt-hint")).toBeNull();
+  });
+});
+
+describe("a symbol in units", () => {
+  it("is opened, changed and saved with its units", async () => {
+    const pin = (number: string) => ({ number, name: number, kind: "passive", at: { x: 0, y: 0 }, direction: "right", length: 1_270_000, hide_name: false, hide_number: false });
+    const units = [
+      { name: "A", graphics: [], pins: [pin("1")], alternate: { graphics: [], pins: [pin("1")] } },
+      { name: "B", graphics: [], pins: [pin("2")] },
+    ];
+    const symbol = { id: "own:Dual", name: "Dual", reference_prefix: "U", default_value: "Dual", description: "", graphics: [], pins: [pin("1"), pin("2")], units, part: {} };
+    api.symbolEditor.load.mockResolvedValue({ symbol, library: "own" } as never);
+    api.symbolEditor.save.mockResolvedValue({ id: "own:Dual", symbols: [] });
+    render(<SymbolEditorPanel onSaved={vi.fn()} start="own:Dual" />);
+    const bar = await screen.findByTestId("unit-bar");
+    await userEvent.click(await within(bar).findByRole("tab", { name: "B" }));
+    await userEvent.click(within(bar).getByRole("button", { name: "Teil kopieren" }));
+    expect(within(bar).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["A", "B", "C"]);
+    await userEvent.click(screen.getByRole("button", { name: "In Bibliothek speichern" }));
+    await waitFor(() => expect(api.symbolEditor.save).toHaveBeenCalled());
+    const spec = api.symbolEditor.save.mock.calls[0]![0];
+    expect(spec.units?.map((unit) => [unit.name, unit.pins.map((entry) => entry.number).join()])).toEqual([["A", "1"], ["B", "2"], ["C", "3"]]);
+    expect(spec.units?.[0]?.alternate?.pins).toHaveLength(1);
   });
 });

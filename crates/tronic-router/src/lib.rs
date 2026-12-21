@@ -8,7 +8,7 @@ mod grid;
 mod search;
 
 use serde::Serialize;
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -112,7 +112,9 @@ fn board_with(board: &Board, routes: &[Route]) -> (Board, HashMap<u64, usize>) {
 }
 
 /// Removes every route that adds a guarded DRC finding, until none is left.
-fn drop_violating_routes(board: &Board, routes: &mut Vec<Route>) {
+/// Returns the nets that lost a route.
+fn drop_violating_routes(board: &Board, routes: &mut Vec<Route>) -> BTreeSet<String> {
+    let mut dropped = BTreeSet::new();
     let guarded = |violation: &tronic_drc::Violation| GUARDED_CODES.contains(&violation.code);
     loop {
         let (candidate, owner) = board_with(board, routes);
@@ -125,12 +127,16 @@ fn drop_violating_routes(board: &Board, routes: &mut Vec<Route>) {
             }
         }
         if bad.is_empty() {
-            return;
+            return dropped;
         }
         let mut index = 0;
-        routes.retain(|_| {
+        routes.retain(|route| {
             let keep = !bad.contains(&index);
             index += 1;
+            if !keep {
+                dropped.extend(route.tracks.iter().map(|track| track.net.clone()));
+                dropped.extend(route.vias.iter().map(|via| via.net.clone()));
+            }
             keep
         });
     }
@@ -181,6 +187,50 @@ fn rebuild(base: &RouteGrid, routes: &[Route]) -> RouteGrid {
         grid.add_route(&route.tracks, &route.vias);
     }
     grid
+}
+
+/// Looks for another way for connections of `open` nets whose route the final
+/// check refused, now with the clearance kept along every step. The routes
+/// that passed stay as they are.
+fn route_carefully(
+    board: &Board,
+    nets: &BTreeMap<String, u32>,
+    open: &BTreeSet<String>,
+    routes: &mut Vec<Route>,
+    limits: &SearchLimits<'_>,
+) {
+    let Some(base) = RouteGrid::careful(board, nets) else {
+        return;
+    };
+    let mut map = rebuild(&base, routes);
+    let mut tried = HashSet::new();
+    while !limits.cancel.load(Ordering::Relaxed) && Instant::now() < limits.deadline {
+        // Analysed anew each time: the short links to the pads are measured
+        // against this copper, the routes found so far included.
+        let analysis = analyze(&board_with(board, routes).0);
+        let Some(wire) = analysis.airwires.into_iter().find(|wire| {
+            open.contains(&wire.net) && !tried.contains(&(wire.net.clone(), wire.a, wire.b))
+        }) else {
+            return;
+        };
+        // Once each, whatever comes of it, so that this always ends.
+        tried.insert((wire.net.clone(), wire.a, wire.b));
+        let connection = Connection {
+            net: wire.net.as_str(),
+            net_index: nets[&wire.net],
+            from: wire.a,
+            to: wire.b,
+        };
+        if let Some((tracks, vias)) = find_path(&map, board, &analysis.items, &connection, limits) {
+            map.add_route(&tracks, &vias);
+            routes.push(Route {
+                // Not moved any more, so it needs no place in the queue.
+                connection: usize::MAX,
+                tracks,
+                vias,
+            });
+        }
+    }
 }
 
 /// In which order the connections are routed.
@@ -363,7 +413,13 @@ pub fn route_board_with(
         (options.progress)(finished, total);
     }
 
-    drop_violating_routes(board, &mut routes);
+    let dropped = drop_violating_routes(board, &mut routes);
+    if !dropped.is_empty() {
+        route_carefully(board, &nets, &dropped, &mut routes, &limits);
+        drop_violating_routes(board, &mut routes);
+        cancelled |= options.cancel.load(Ordering::Relaxed);
+        timed_out |= !cancelled && Instant::now() >= deadline;
+    }
     let (result_board, _) = board_with(board, &routes);
     let remaining = analyze(&result_board).airwires;
     let mut tracks = Vec::new();

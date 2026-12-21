@@ -1,8 +1,10 @@
 // Draws a footprint's pads and drawing on a canvas: in the footprint editor
 // and as small pictures. Lengths in nanometres, Y down, like the board.
+import { DRAW_COLORS } from "../pcb/drawings";
+import { padBounds, traceHole, tracePad } from "../pcb/padShape";
 import type { PadDef } from "../designer/model";
 import type { Point } from "../pcb/types";
-import type { BodySpec, FootprintGraphic, FootprintLayer, FootprintShape } from "./types";
+import type { BodySpec, FootprintGraphic, FootprintLayer, FootprintShape, Opening } from "./types";
 
 export const NM = 1_000_000;
 
@@ -121,18 +123,17 @@ export function drawPad(ctx: CanvasRenderingContext2D, view: FootprintView, pad:
   const h = pad.size.y * view.scale;
   ctx.fillStyle = selected ? SELECTED : pad.drill ? COPPER_THT : COPPER;
   ctx.beginPath();
-  if (pad.shape === "round") ctx.ellipse(c.x, c.y, w / 2, h / 2, 0, 0, Math.PI * 2);
-  else if (pad.shape === "oblong") ctx.roundRect(c.x - w / 2, c.y - h / 2, w, h, Math.min(w, h) / 2);
-  else ctx.rect(c.x - w / 2, c.y - h / 2, w, h);
+  tracePad(ctx, pad, c.x, c.y, view.scale);
   ctx.fill();
   if (pad.drill) {
     ctx.fillStyle = DRILL;
     ctx.beginPath();
-    ctx.arc(c.x, c.y, (pad.drill * view.scale) / 2, 0, Math.PI * 2);
+    traceHole(ctx, pad, c.x, c.y, view.scale);
     ctx.fill();
   }
   if (numbers && Math.min(w, h) >= 9 && pad.number) {
-    ctx.fillStyle = "#1a1405";
+    // Light over a hole, where dark text would vanish.
+    ctx.fillStyle = pad.drill ? "#ffffff" : "#1a1405";
     ctx.font = `${Math.min(14, Math.min(w, h) * 0.6)}px "Segoe UI", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -140,10 +141,25 @@ export function drawPad(ctx: CanvasRenderingContext2D, view: FootprintView, pad:
   }
 }
 
+/** An opening in mask or paste, dashed over the pads. */
+export function drawOpening(ctx: CanvasRenderingContext2D, view: FootprintView, opening: Opening) {
+  const c = toScreen(view, opening.at);
+  ctx.strokeStyle = DRAW_COLORS[opening.layer === "mask" ? "mask_top" : "paste_top"];
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 2]);
+  ctx.beginPath();
+  tracePad(ctx, opening, c.x, c.y, view.scale);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
 /** The box around pads and graphics, at least a millimetre. */
 export function footprintBounds(pads: PadDef[], graphics: FootprintGraphic[]) {
   const points: Point[] = [];
-  for (const pad of pads) points.push({ x: pad.at.x - pad.size.x / 2, y: pad.at.y - pad.size.y / 2 }, { x: pad.at.x + pad.size.x / 2, y: pad.at.y + pad.size.y / 2 });
+  for (const pad of pads) {
+    const box = padBounds(pad);
+    points.push({ x: box.minX, y: box.minY }, { x: box.maxX, y: box.maxY });
+  }
   for (const graphic of graphics) points.push(...shapePoints(graphic.shape));
   if (points.length === 0) return { minX: -NM, minY: -NM, maxX: NM, maxY: NM };
   const xs = points.map((p) => p.x);

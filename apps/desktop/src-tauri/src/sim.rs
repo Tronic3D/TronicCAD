@@ -232,6 +232,7 @@ pub fn view3d_import_model(
                 positions: mesh.positions,
                 scale,
                 z_offset,
+                colors: mesh.colors,
             }),
         })?;
         Ok(ModelImport {
@@ -260,7 +261,11 @@ pub fn view3d_load_kicad_models(state: State<'_, AppState>) -> Result<KicadModel
             .board()
             .footprint_defs
             .values()
-            .filter(|definition| definition.id.starts_with("kicad:") && definition.model.is_none())
+            .filter(|definition| {
+                (definition.id.starts_with("kicad:")
+                    || definition.id.starts_with(crate::base_library::PREFIX))
+                    && definition.model.is_none()
+            })
             .map(|definition| definition.id.clone())
             .collect())
     })?;

@@ -6,9 +6,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tronic_pcb::{FootprintInstance, PcbCommand, PcbEditor, PcbError};
-use tronic_schematic::{Connectivity, EditError, Editor, Netlist, Point, Rotation, Schematic};
+use tronic_schematic::{
+    geometry::place, Connectivity, EditCommand, EditError, Editor, ElementId, LabelKind, Netlist,
+    PinDirection, Point, Rotation, Schematic, GRID,
+};
 
-use crate::examples::place_part;
 use crate::{builtin, find_footprint};
 
 /// The templates there are, by id.
@@ -145,6 +147,7 @@ fn build(spec: Spec) -> Result<Template, TemplateError> {
         let id = board.next_id;
         board.next_id += 1;
         Arc::make_mut(&mut board.footprints).push(FootprintInstance {
+            source: None,
             reference_at: None,
             id,
             reference: format!("H{}", index + 1),
@@ -306,6 +309,99 @@ fn eurocard() -> Spec {
     }
 }
 
+const SHEET: ElementId = 1;
+/// How far a pin's wire reaches out to its net label, in grid units.
+const STUB: i64 = 2;
+
+/// Places a part from the built-in library at `at` (grid units) and gives each
+/// listed pin a short wire with a label naming its net. Nets for which
+/// `global` says so get global labels, the others local ones.
+fn place_part(
+    editor: &mut Editor,
+    symbol_id: &str,
+    at: (i64, i64),
+    reference: &str,
+    value: &str,
+    nets: &[(String, String)],
+    global: &dyn Fn(&str) -> bool,
+) -> Result<(), EditError> {
+    let at = Point {
+        x: at.0 * GRID,
+        y: at.1 * GRID,
+    };
+    let created = editor.apply(EditCommand::PlaceComponent {
+        sheet: SHEET,
+        symbol: symbol_id.to_owned(),
+        at,
+        rotation: Rotation::default(),
+        mirror: false,
+        footprint: None,
+        slot: None,
+    })?;
+    let Some(&id) = created.created.first() else {
+        return Ok(());
+    };
+    editor.apply(EditCommand::SetComponent {
+        sheet: SHEET,
+        id,
+        reference: reference.to_owned(),
+        value: value.to_owned(),
+    })?;
+    let doc = editor.doc();
+    let Some(component) = doc
+        .sheet(SHEET)
+        .and_then(|sheet| sheet.components.iter().find(|c| c.id == id))
+    else {
+        return Ok(());
+    };
+    let Some(symbol) = doc.symbols.get(symbol_id) else {
+        return Ok(());
+    };
+    // A stub leaves the part the way its pin points. Judging by where the pin
+    // lies instead would send the corner pins of a tall symbol up and down,
+    // straight through their neighbours.
+    let ends: Vec<(String, Point, Point)> = symbol
+        .pins
+        .iter()
+        .zip(doc.pin_points(component))
+        .map(|(pin, end)| {
+            let out = match pin.direction {
+                PinDirection::Left => Point::new(1, 0),
+                PinDirection::Right => Point::new(-1, 0),
+                PinDirection::Up => Point::new(0, 1),
+                PinDirection::Down => Point::new(0, -1),
+            };
+            let out = place(out, Point::new(0, 0), component.rotation, component.mirror);
+            (pin.number.clone(), end, out)
+        })
+        .collect();
+    for (pin, net) in nets {
+        let Some((_, end, out)) = ends.iter().find(|(number, ..)| number == pin) else {
+            continue;
+        };
+        let step = Point::new(out.x * STUB * GRID, out.y * STUB * GRID);
+        let label = Point {
+            x: end.x + step.x,
+            y: end.y + step.y,
+        };
+        editor.apply(EditCommand::AddWires {
+            sheet: SHEET,
+            points: vec![*end, label],
+        })?;
+        editor.apply(EditCommand::AddLabel {
+            sheet: SHEET,
+            at: label,
+            name: net.clone(),
+            kind: if global(net) {
+                LabelKind::Global
+            } else {
+                LabelKind::Local
+            },
+        })?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
@@ -359,6 +455,36 @@ mod tests {
             );
         }
         assert!(template("nothing").is_none());
+    }
+
+    /// The stubs of two pins must never meet: a pin shares its net only with
+    /// pins of the same name.
+    #[test]
+    fn no_template_joins_pins_of_different_names() {
+        for id in TEMPLATES {
+            let schematic = template(id).unwrap().unwrap().schematic;
+            let names: BTreeMap<(String, String), Option<String>> = schematic
+                .sheet(SHEET)
+                .unwrap()
+                .components
+                .iter()
+                .flat_map(|c| {
+                    schematic.symbols[&c.symbol].pins.iter().map(|pin| {
+                        let key = (c.reference.clone(), pin.number.clone());
+                        (key, net_name(&pin.name))
+                    })
+                })
+                .collect();
+            let netlist = Netlist::build(&schematic, &Connectivity::analyze(&schematic));
+            for net in &netlist.nets {
+                let joined: std::collections::BTreeSet<_> = net
+                    .nodes
+                    .iter()
+                    .filter_map(|n| names[&(n.reference.clone(), n.pin.clone())].clone())
+                    .collect();
+                assert!(joined.len() <= 1, "{id}: {} joins {joined:?}", net.name);
+            }
+        }
     }
 
     #[test]

@@ -104,7 +104,8 @@ export function SyncDialog(props: { report: SyncReport; onClose: () => void; onO
     ["updated", report.updated],
     ["removed", report.removed],
   ] as const;
-  const nothing = problems.length === 0 && changes.every(([, list]) => list.length === 0);
+  const refreshed = report.refreshed ?? [];
+  const nothing = problems.length === 0 && refreshed.length === 0 && changes.every(([, list]) => list.length === 0);
   return (
     <Modal title={t("pcb.syncResult.title")} onEscape={props.onClose}>
       {nothing && <p>{t("pcb.syncResult.nothing")}</p>}
@@ -116,6 +117,7 @@ export function SyncDialog(props: { report: SyncReport; onClose: () => void; onO
             </p>
           ),
       )}
+      {refreshed.length > 0 && <p>{t("pcb.syncResult.refreshed", { count: refreshed.length })}</p>}
       {problems.length > 0 && (
         <>
           <p className="field-error">{t("pcb.syncResult.problems")}</p>

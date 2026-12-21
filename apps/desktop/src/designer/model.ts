@@ -1,17 +1,21 @@
 // The designer's data: what the form holds, in millimetres as typed, and what
 // the backend takes, in nanometres.
 
+import type { PadForm, PadSlot } from "../pcb/padShape";
+
 export const NM_PER_MM = 1_000_000;
 
 export type PadShape = "rect" | "round" | "oblong";
 
 /** A pad as the backend stores it. */
-export interface PadDef {
+export interface PadDef extends PadForm {
   number: string;
   at: { x: number; y: number };
   size: { x: number; y: number };
   shape: PadShape;
   drill: number | null;
+  /** Makes the hole a slot. */
+  slot?: PadSlot;
   plated: boolean;
 }
 

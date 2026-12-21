@@ -7,11 +7,12 @@ mod excellon;
 mod gerber;
 
 pub use excellon::{read_excellon, DrillImage, Hole};
-pub use gerber::{read_gerber, Aperture, GerberImage, Object, Primitive};
+pub use gerber::{read_gerber, Aperture, GerberImage, MacroPart, Object, Primitive};
 
 use serde::Serialize;
 use std::collections::BTreeMap;
-use tronic_pcb::{Board, PadShape};
+use tronic_pcb::geom::Shape;
+use tronic_pcb::{pad_area, Board, PadShape, ResolvedPad};
 use tronic_schematic::Point;
 
 /// Arcs become straight pieces of at most this length.
@@ -230,6 +231,80 @@ fn size_fits(aperture: &Aperture, shape: PadShape, size: Point) -> bool {
     }
 }
 
+/// Whether a macro draws exactly this area, given about the origin.
+fn macro_fits(parts: &[MacroPart], area: &Shape) -> bool {
+    let same =
+        |p: Point, q: (f64, f64)| near(p, Point::new(q.0.round() as i64, q.1.round() as i64));
+    let disc = |q: (f64, f64), r: f64| {
+        parts.iter().any(|part| {
+            matches!(part, MacroPart::Disc { at, diameter }
+                if same(*at, q) && (*diameter - (2.0 * r).round() as i64).abs() <= TOLERANCE)
+        })
+    };
+    let stroke = |p: (f64, f64), q: (f64, f64), r: f64| {
+        parts.iter().any(|part| {
+            matches!(part, MacroPart::Stroke { a, b, width }
+                if ((same(*a, p) && same(*b, q)) || (same(*a, q) && same(*b, p)))
+                    && (*width - (2.0 * r).round() as i64).abs() <= TOLERANCE)
+        })
+    };
+    match *area {
+        Shape::Capsule { a, b, r } => disc(a, r) && disc(b, r) && stroke(a, b, r),
+        Shape::Hull { corners, r } => {
+            let outline = parts.iter().any(|part| {
+                matches!(part, MacroPart::Outline { points }
+                    if points.len() == 4
+                        && points.iter().zip(corners).all(|(p, q)| same(*p, q)))
+            });
+            outline
+                && (r == 0.0
+                    || (0..4).all(|i| {
+                        disc(corners[i], r) && stroke(corners[i], corners[(i + 1) % 4], r)
+                    }))
+        }
+        Shape::Box { .. } => false,
+    }
+}
+
+fn has_pad(image: &GerberImage, pad: &ResolvedPad) -> bool {
+    if pad.form.is_plain() {
+        return has_flash(image, pad.at, pad.shape, pad.size);
+    }
+    let area = pad_area(Point::new(0, 0), pad.size, pad.shape, pad.form);
+    // A pad whose extras come to nothing is written with a plain aperture.
+    let (shape, size) = match area {
+        Shape::Capsule { a, b, r } if a == b => {
+            let diameter = (2.0 * r).round() as i64;
+            (PadShape::Round, Point::new(diameter, diameter))
+        }
+        _ => (pad.shape, pad.size),
+    };
+    image.objects.iter().any(|object| {
+        object.dark
+            && matches!(&object.primitive, Primitive::Flash { at, aperture }
+            if near(*at, pad.at)
+                && image.apertures.get(*aperture).is_some_and(|a| match a {
+                    Aperture::Macro { parts } => macro_fits(parts, &area),
+                    plain => !matches!(area, Shape::Hull { .. }) && size_fits(plain, shape, size),
+                }))
+    })
+}
+
+/// Whether the file fills exactly this area, from any corner on.
+fn has_region(image: &GerberImage, area: &[Point]) -> bool {
+    let n = area.len();
+    image.objects.iter().any(|object| {
+        let Primitive::Region { points } = &object.primitive else {
+            return false;
+        };
+        // The contour may come back with its first corner at the end again.
+        let closed = points.len() == n + 1 && near(points[0], points[n]);
+        object.dark
+            && (points.len() == n || closed)
+            && (0..n).any(|start| (0..n).all(|i| near(points[i], area[(start + i) % n])))
+    })
+}
+
 fn has_flash(image: &GerberImage, at: Point, shape: PadShape, size: Point) -> bool {
     image.objects.iter().any(|object| {
         object.dark
@@ -272,7 +347,7 @@ pub fn compare(board: &Board, layers: &[Layer]) -> Vec<Mismatch> {
             .iter()
             .filter(|pad| pad.plated && pad.layer.is_none_or(|own| own == layer))
         {
-            if !has_flash(image, pad.at, pad.shape, pad.size) {
+            if !has_pad(image, pad) || !pad.extra_on_board().all(|area| has_region(image, &area)) {
                 out.push(mismatch(
                     "missing_pad",
                     &file.name,
@@ -297,14 +372,15 @@ pub fn compare(board: &Board, layers: &[Layer]) -> Vec<Mismatch> {
         }
     }
 
-    let mut plated: Vec<(Point, i64)> = board.vias.iter().map(|v| (v.at, v.drill)).collect();
+    let mut plated: Vec<(Point, Point, i64)> =
+        board.vias.iter().map(|v| (v.at, v.at, v.drill)).collect();
     let mut bare = Vec::new();
     for pad in &pads {
-        if let Some(drill) = pad.drill {
+        if let (Some(drill), Some((a, b))) = (pad.drill, pad.hole_ends()) {
             if pad.plated {
-                plated.push((pad.at, drill));
+                plated.push((a, b, drill));
             } else {
-                bare.push((pad.at, drill));
+                bare.push((a, b, drill));
             }
         }
     }
@@ -326,11 +402,12 @@ pub fn compare(board: &Board, layers: &[Layer]) -> Vec<Mismatch> {
         let Content::Drill(image) = &file.content else {
             continue;
         };
-        for (at, diameter) in holes {
-            let found = image
-                .holes
-                .iter()
-                .any(|hole| near(hole.at, at) && (hole.diameter - diameter).abs() <= TOLERANCE);
+        for (at, end, diameter) in holes {
+            let found = image.holes.iter().any(|hole| {
+                let to = hole.to.unwrap_or(hole.at);
+                ((near(hole.at, at) && near(to, end)) || (near(hole.at, end) && near(to, at)))
+                    && (hole.diameter - diameter).abs() <= TOLERANCE
+            });
             if !found {
                 out.push(mismatch(
                     "missing_hole",

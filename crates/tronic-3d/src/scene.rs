@@ -10,8 +10,6 @@ use crate::collision::{check_mechanics, MechanicsReport};
 use crate::colorcode::{rings_for_value, Ring};
 use crate::mesh::{triangulate, Mesh};
 
-const FALLBACK_HEIGHT: f64 = 1.0;
-const FALLBACK_COLOR: [u8; 3] = [150, 150, 150];
 /// How far the provisional plate of a board without outline reaches beyond
 /// its parts.
 const PROVISIONAL_MARGIN: i64 = 3 * MM;
@@ -100,20 +98,6 @@ pub fn world_box(instance: &FootprintInstance, thickness: f64, body: &BodyPart) 
         min: [ax.min(bx), ay.min(by), z0],
         max: [ax.max(bx), ay.max(by), z1],
     }
-}
-
-/// The block standing in for a footprint without a model.
-pub fn fallback_box(
-    board: &Board,
-    instance: &FootprintInstance,
-    thickness: f64,
-) -> Option<WorldBox> {
-    let (min, max) = board.courtyard(instance)?;
-    let (z0, z1) = z_range(instance, thickness, 0.0, FALLBACK_HEIGHT);
-    Some(WorldBox {
-        min: [mm(min.x), -mm(max.y), z0],
-        max: [mm(max.x), -mm(min.y), z1],
-    })
 }
 
 fn body_mesh(instance: &FootprintInstance, thickness: f64, body: &BodyPart) -> Mesh {
@@ -240,6 +224,7 @@ fn body_meshes(
 /// origin on the top side, Y turned upwards like the scene.
 pub fn footprint_meshes(body: &[BodyPart]) -> Vec<ColoredMesh> {
     let instance = FootprintInstance {
+        source: None,
         id: 0,
         reference: String::new(),
         value: String::new(),
@@ -262,6 +247,55 @@ fn placed_model(
     thickness: f64,
     source: &tronic_pcb::ImportedModel,
 ) -> Mesh {
+    placed_model_part(instance, thickness, source, 0..source.positions.len() / 9)
+}
+
+/// An imported model on its part, one mesh per colour of its file.
+fn placed_model_colored(
+    instance: &FootprintInstance,
+    thickness: f64,
+    source: &tronic_pcb::ImportedModel,
+) -> Vec<ColoredMesh> {
+    let count = source.positions.len() / 9;
+    if source.colors.is_empty() {
+        return vec![ColoredMesh {
+            color: tronic_pcb::MODEL_GREY,
+            mesh: placed_model(instance, thickness, source),
+        }];
+    }
+    // Triangles before the first run, if any, are grey.
+    let mut runs = vec![(0usize, tronic_pcb::MODEL_GREY)];
+    runs.extend(
+        source
+            .colors
+            .iter()
+            .map(|run| ((run.first as usize).min(count), run.color)),
+    );
+    let mut meshes: Vec<ColoredMesh> = Vec::new();
+    for (index, &(start, color)) in runs.iter().enumerate() {
+        let end = runs.get(index + 1).map_or(count, |next| next.0).max(start);
+        if end == start {
+            continue;
+        }
+        let mesh = placed_model_part(instance, thickness, source, start..end);
+        // Runs of one colour share a mesh, so a part draws in few calls.
+        match meshes.iter_mut().find(|known| known.color == color) {
+            Some(known) => {
+                known.mesh.positions.extend(mesh.positions);
+                known.mesh.normals.extend(mesh.normals);
+            }
+            None => meshes.push(ColoredMesh { color, mesh }),
+        }
+    }
+    meshes
+}
+
+fn placed_model_part(
+    instance: &FootprintInstance,
+    thickness: f64,
+    source: &tronic_pcb::ImportedModel,
+    range: std::ops::Range<usize>,
+) -> Mesh {
     let mut mesh = Mesh::default();
     let turn = |x: f64, y: f64| match instance.rotation {
         Rotation::R0 => (x, y),
@@ -281,7 +315,10 @@ fn placed_model(
         let world_z = if instance.bottom { -thickness - z } else { z };
         [(ox + tx) as f32, -(oy + ty) as f32, world_z as f32]
     };
-    for triangle in source.positions.as_chunks::<9>().0 {
+    for triangle in source.positions[range.start * 9..range.end * 9]
+        .as_chunks::<9>()
+        .0
+    {
         let a = corner(&triangle[0..3]);
         let b = corner(&triangle[3..6]);
         let c = corner(&triangle[6..9]);
@@ -402,23 +439,11 @@ pub fn build_scene(board: &Board) -> Scene {
         };
         let mut meshes = Vec::new();
         let mut color_code = None;
-        let has_model = definition.model.is_some() || !definition.body.is_empty();
+        let has_model = definition.has_3d();
         if let Some(model) = &definition.model {
-            meshes.push(ColoredMesh {
-                color: [170, 170, 180],
-                mesh: placed_model(instance, thickness, model),
-            });
-        } else if definition.body.is_empty() {
-            if let Some(world) = fallback_box(board, instance, thickness) {
-                let mut mesh = Mesh::default();
-                mesh.cuboid(world.min.map(|v| v as f32), world.max.map(|v| v as f32));
-                meshes.push(ColoredMesh {
-                    color: FALLBACK_COLOR,
-                    mesh,
-                });
-            }
+            meshes.extend(placed_model_colored(instance, thickness, model));
         } else {
-            for body in &definition.body {
+            for body in definition.solids() {
                 let (pieces, rings) = body_meshes(instance, thickness, body);
                 meshes.extend(pieces);
                 color_code = color_code.or(rings);

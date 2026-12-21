@@ -26,6 +26,19 @@
   --copper: #f0a35e;
   --danger: #f0776c;
   --warning: #ffd166;
+  --icon-create: #4ade80;
+  --icon-file: #fbbf24;
+  --icon-save: #60a5fa;
+  --icon-remove: #f87171;
+  --icon-draw: #fb923c;
+  --icon-net: #34d399;
+  --icon-copper: #f0a35e;
+  --icon-change: #facc15;
+  --icon-view: #22d3ee;
+  --icon-extra: #c084fc;
+  --saved: #4ade80;
+  --unsaved: #fb923c;
+  --unsaved-ink: #1e1208;
   color-scheme: dark;
   font-family:
     "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", -apple-system, BlinkMacSystemFont,
@@ -61,6 +74,19 @@
   --copper: #a8581a;
   --danger: #b8372d;
   --warning: #8a5a00;
+  --icon-create: #15803d;
+  --icon-file: #b45309;
+  --icon-save: #1d4ed8;
+  --icon-remove: #b91c1c;
+  --icon-draw: #c2410c;
+  --icon-net: #047857;
+  --icon-copper: #a8581a;
+  --icon-change: #a16207;
+  --icon-view: #0e7490;
+  --icon-extra: #7e22ce;
+  --saved: #15803d;
+  --unsaved: #c2410c;
+  --unsaved-ink: #ffffff;
   color-scheme: light;
 }
 
@@ -122,6 +148,11 @@ button:disabled {
   outline-offset: 1px;
 }
 
+button.primary .icon {
+  margin-right: 7px;
+  vertical-align: -4px;
+}
+
 button.primary {
   background: var(--primary);
   border-color: var(--primary-line);
@@ -138,6 +169,61 @@ button.danger {
   width: 18px;
   height: 18px;
   flex: none;
+}
+
+/* Icon colours: by what a tool does, the same in every toolbar. */
+.icon-create {
+  color: var(--icon-create);
+}
+
+.icon-file {
+  color: var(--icon-file);
+}
+
+.icon-save {
+  color: var(--icon-save);
+}
+
+.icon-remove {
+  color: var(--icon-remove);
+}
+
+.icon-draw {
+  color: var(--icon-draw);
+}
+
+.icon-net {
+  color: var(--icon-net);
+}
+
+.icon-copper {
+  color: var(--icon-copper);
+}
+
+.icon-change {
+  color: var(--icon-change);
+}
+
+.icon-view {
+  color: var(--icon-view);
+}
+
+.icon-extra {
+  color: var(--icon-extra);
+}
+
+.icon-fill {
+  fill: currentColor;
+  fill-opacity: 0.22;
+}
+
+/* On coloured ground and where nothing can be clicked: one colour. */
+button:disabled .icon,
+.icon-tool-active .icon,
+.pill-button .icon,
+.start-side .icon,
+.save-unsaved .icon {
+  color: inherit;
 }
 
 .muted {
@@ -161,11 +247,13 @@ button.danger {
 }
 
 /* Title bar */
+/* One row at every width: were it to wrap when the save state changes, the
+   drawing below would jump while the user is clicking in it. */
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
+  min-width: 0;
   min-height: 38px;
   padding: 3px 10px;
   background: var(--chrome);
@@ -217,7 +305,45 @@ button.danger {
   border-color: var(--line);
 }
 
-.project-tab {
+/* The save button shows whether there is something to save. */
+.tool-button.save-unsaved:not(:disabled) {
+  color: var(--unsaved-ink);
+  background: var(--unsaved);
+  border-color: var(--unsaved);
+}
+
+.save-saved .icon {
+  color: var(--saved);
+}
+
+.save-state {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 2px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.save-state-saved {
+  color: var(--saved);
+}
+
+.save-state-unsaved {
+  color: var(--unsaved);
+  font-weight: 600;
+}
+
+/* Only the project name gives way; everything else in the bar keeps its size. */
+.toolbar > * {
+  flex-shrink: 0;
+}
+
+.toolbar > .project-tab {
+  flex-shrink: 1;
+  min-width: 30px;
   max-width: 260px;
   padding: 2px 10px;
   overflow: hidden;
@@ -228,7 +354,7 @@ button.danger {
   border-radius: 6px;
 }
 
-.toolbar-spacer {
+.toolbar > .toolbar-spacer {
   flex: 1;
 }
 
@@ -271,6 +397,11 @@ button.danger {
   background: var(--surface-raised);
 }
 
+.pill-report {
+  color: var(--text);
+  background: var(--surface-raised);
+}
+
 .pill-donate:hover:not(:disabled),
 .pill-update:hover:not(:disabled),
 .pill-security:hover:not(:disabled) {
@@ -308,11 +439,39 @@ button.danger {
   white-space: nowrap;
 }
 
-/* Narrow windows: the pills keep their icon only. */
-@media (max-width: 1100px) {
-  .pill-donate span,
+/* Narrow windows: the pills keep their icon only, the save state its words
+   for longest. The steps leave room for the longest language and for the
+   notice of an update; e2e/ui.mjs measures them. */
+@media (max-width: 1500px) {
+  .pill-report span,
   .language-picker > span {
     display: none;
+  }
+}
+
+@media (max-width: 1360px) {
+  .pill-donate span {
+    display: none;
+  }
+}
+
+@media (max-width: 1240px) {
+  .save-state-text {
+    display: none;
+  }
+}
+
+@media (max-width: 1160px) {
+  .toolbar {
+    gap: 4px 6px;
+  }
+
+  .toolbar .brand-name {
+    display: none;
+  }
+
+  .toolbar .menu-title {
+    padding-inline: 6px;
   }
 }
 
@@ -700,7 +859,11 @@ button.danger {
 }
 
 .status-dirty {
-  color: var(--copper);
+  color: var(--unsaved);
+}
+
+.status-saved {
+  color: var(--saved);
 }
 
 .status-warning {
@@ -785,6 +948,7 @@ button.rail-item {
 
 .library {
   padding: 10px;
+  overflow-y: auto;
   border-right: 1px solid var(--line);
 }
 
@@ -855,18 +1019,6 @@ button.rail-item {
 .part-active {
   color: var(--accent-ink);
   background: var(--accent);
-}
-
-.library-actions {
-  display: grid;
-  gap: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-
-.library-actions button {
-  padding: 4px 8px;
-  font-size: 12px;
 }
 
 .editor-main {
@@ -1077,6 +1229,28 @@ html[data-tool-labels="text"] .icon-tool-text {
 
 .erc-warning strong {
   color: var(--warning);
+}
+
+.erc-note {
+  border-left-color: var(--muted);
+}
+
+.erc-note strong {
+  color: var(--muted);
+}
+
+.unit-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.unit-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0;
 }
 
 .erc-item small {
@@ -2109,9 +2283,6 @@ html[data-tool-labels="text"] .icon-tool-text {
   font-size: 0.85em;
   text-align: center;
 }
-.footprint-preview {
-  margin: -4px 0 12px;
-}
 details.sync-banner summary {
   cursor: pointer;
 }
@@ -2167,79 +2338,6 @@ details.sync-banner ul {
 }
 
 /* The footprint chooser in the properties. */
-.footprint-current {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-}
-.footprint-current-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.footprint-panel {
-  margin-top: 6px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px;
-  display: grid;
-  gap: 6px;
-}
-.footprint-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  align-items: center;
-}
-.footprint-filters .chip {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.85em;
-}
-.footprint-filters .chip.active {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
-}
-.footprint-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 260px;
-  overflow-y: auto;
-}
-.footprint-list li[role="option"] {
-  padding: 3px 6px;
-  border-radius: 4px;
-  cursor: pointer;
-  display: grid;
-}
-.footprint-list li.active {
-  background: var(--surface-raised);
-  outline: 1px solid var(--line);
-}
-.footprint-list li[aria-selected="true"] .footprint-name,
-.footprint-list li.footprint-none[aria-selected="true"] {
-  font-weight: 600;
-}
-.footprint-group {
-  font-size: 0.8em;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  opacity: 0.7;
-  padding: 6px 6px 2px;
-}
-.footprint-meta {
-  font-size: 0.8em;
-}
-.footprint-hint {
-  margin: 0;
-  font-size: 0.8em;
-}
-
 /* Library groups that open and close, favourites and the source tree. */
 .library-group-title .group-toggle,
 .source-tree .tree-toggle {
@@ -2779,6 +2877,32 @@ summary.readiness-head {
   flex-direction: column;
   gap: 6px;
   margin-top: 6px;
+}
+
+.unit-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.unit-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.unit-tab-active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.unit-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .symbol-tools {
@@ -3452,6 +3576,52 @@ summary.readiness-head {
   font-size: 11px;
 }
 
+.editor-previews figure:has(.scene-preview) {
+  width: 100%;
+}
+
+/* The footprint editor's 3D preview: the part with its model and pads. */
+.scene-preview {
+  display: block;
+  width: 100%;
+  height: 240px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--chrome);
+  cursor: grab;
+  touch-action: none;
+}
+
+.scene-preview:active {
+  cursor: grabbing;
+}
+
+/* The model in the footprint assignment, as large as the pictures beside it. */
+.scene-preview.assign-scene {
+  width: 200px;
+  height: 130px;
+}
+
+.model-axes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.model-axes legend {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.model-axes .short-input {
+  width: 4.5em;
+}
+
 .editor-paths {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -3561,13 +3731,43 @@ summary.readiness-head {
   font-size: 12px;
 }
 
+/* The heading stays above the rows when they scroll, the section's padding
+   included, so no row shows through it. */
 .assign-table th {
   position: sticky;
-  top: 0;
-  padding: 3px 6px;
+  top: -8px;
+  z-index: 1;
+  padding: 11px 6px 3px;
   color: var(--muted);
   text-align: left;
   background: var(--surface);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+
+.assign-table .assign-footprint-cell {
+  overflow-wrap: anywhere;
+}
+
+.assign-table .assign-tick {
+  width: 22px;
+  padding-right: 0;
+}
+
+/* The footprints scroll by themselves, so the filters above stay in sight. */
+.assign-list {
+  flex: 1 1 0;
+  min-height: 120px;
+  overflow: auto;
+}
+
+.assign-list li {
+  cursor: pointer;
+}
+
+/* Long footprint names wrap instead of being cut. */
+.assign-list .editor-item strong {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .assign-table td {
@@ -3582,6 +3782,21 @@ summary.readiness-head {
 
 .assign-table tr.active td:first-child {
   box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.assign-table tr.ticked td {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+
+/* The row the keyboard is on, while the list has the focus. */
+.assign-table:focus-visible tr.cursor td {
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+}
+
+/* Rows scrolled into sight stop below the heading that stays on top. */
+.assign-table tbody tr {
+  scroll-margin-top: 34px;
 }
 
 .assign-table tr.changed td:last-child {
@@ -3668,4 +3883,186 @@ summary.readiness-head {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+}
+
+/* Report a problem */
+.report-form textarea {
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+}
+
+.report-form .report-attach {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.report-preview pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+}
+
+/* Board editor: kinds a selection box takes */
+.selection-kinds {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 10px;
+  font-size: 12px;
+}
+
+/* Moving an older project onto the library: old and new symbol side by side. */
+.migration-scroll {
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+
+.migration-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.migration-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px;
+  color: var(--muted);
+  text-align: left;
+  background: var(--surface);
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+
+.migration-table td {
+  padding: 6px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.library-check {
+  padding: 0 12px 8px;
+}
+
+.library-check h4 {
+  margin: 12px 0 4px;
+}
+
+.library-check ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library-check li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.library-check li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.library-check li > button {
+  flex: none;
+}
+
+.datasheets-table select {
+  width: 100%;
+  min-width: 180px;
+  max-width: 360px;
+}
+
+.datasheets-note {
+  padding: 0 12px;
+}
+
+.datasheet-offer {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.datasheet-offer button {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-check-error,
+.library-check-hint {
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.library-check-error {
+  color: var(--danger);
+}
+
+.library-check-hint {
+  color: var(--muted);
+}
+
+.library-missing {
+  max-height: 20vh;
+  margin-top: 10px;
+  overflow: auto;
+}
+
+.migration-table .assign-tick {
+  width: 22px;
+}
+
+.migration-table strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.migration-refs {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.migration-arrow {
+  font-size: 20px;
+  color: var(--muted);
+  vertical-align: middle !important;
+}
+
+.migration-choose input {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.migration-hits {
+  max-height: 160px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.migration-hits button {
+  width: 100%;
+  text-align: left;
+}
+
+.assign-project {
+  margin: 4px 0 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }

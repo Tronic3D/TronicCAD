@@ -45,6 +45,31 @@ export type Graphic =
   | { type: "arc"; center: Point; radius: number; start_deg: number; end_deg: number }
   | { type: "text"; at: Point; text: string; size: number };
 
+/** One part of a symbol about its own origin: a gate, an amplifier, the supply. */
+export interface SymbolUnit {
+  name: string;
+  /** Units of the same group can stand in for each other. */
+  swap_group?: number | null;
+  graphics: Graphic[];
+  pins: PinDef[];
+  /** The second form (De Morgan), with the same pins. */
+  alternate?: { graphics: Graphic[]; pins: PinDef[] } | null;
+}
+
+/** One place of a part: unit "B" of "U1". Without a reference: of a new part. */
+export interface UnitSlot {
+  reference: string;
+  unit: string;
+}
+
+/** A part drawn in units, and what of it is placed on any sheet. */
+export interface PartUnits {
+  reference: string;
+  symbol: string;
+  footprint: string | null;
+  placed: { unit: string; sheet: number; id: number }[];
+}
+
 export interface SymbolDef {
   id: string;
   name: string;
@@ -55,6 +80,8 @@ export interface SymbolDef {
   description: string;
   graphics: Graphic[];
   pins: PinDef[];
+  /** Absent for a symbol in one piece. `graphics` and `pins` show all units beside each other. */
+  units?: SymbolUnit[];
   part: {
     footprint: string | null;
     model_3d: string | null;
@@ -88,6 +115,10 @@ export interface Component {
   /** Where reference and value start when moved by hand, from `at`; absent puts them beside the symbol. */
   reference_at?: Point | null;
   value_at?: Point | null;
+  /** The unit drawn here, "B" of U1B; absent draws the whole symbol. */
+  unit?: string | null;
+  /** Draws the unit's second form (De Morgan). */
+  alternate?: boolean;
 }
 
 export interface Segment {
@@ -147,6 +178,8 @@ export interface SchematicView {
   junctions: Point[];
   cross_references: { label: number; sheets: string[] }[];
   symbols: Record<string, SymbolDef>;
+  /** Parts drawn in units, over all sheets. */
+  parts: PartUnits[];
   can_undo: boolean;
   can_redo: boolean;
   dirty: boolean;
@@ -159,7 +192,7 @@ export interface ApplyResult {
 
 export interface Violation {
   code: string;
-  severity: "error" | "warning";
+  severity: "error" | "warning" | "note";
   sheet: number;
   at: Point;
   elements: number[];
@@ -182,7 +215,9 @@ export interface Clip {
 }
 
 export type EditCommand =
-  | { type: "place_component"; sheet: number; symbol: string; at: Point; rotation: Rotation; mirror: boolean; footprint?: string | null }
+  | { type: "place_component"; sheet: number; symbol: string; at: Point; rotation: Rotation; mirror: boolean; footprint?: string | null; slot?: UnitSlot | null }
+  | { type: "set_unit"; sheet: number; id: number; slot: UnitSlot }
+  | { type: "set_alternate"; sheet: number; id: number; alternate: boolean }
   | { type: "add_wires"; sheet: number; points: Point[] }
   | { type: "add_buses"; sheet: number; points: Point[] }
   | { type: "add_label"; sheet: number; at: Point; name: string; kind: LabelKind }
@@ -207,11 +242,3 @@ export type EditCommand =
   | { type: "set_frame"; frame: import("./frame").DrawingFrame | null }
   | { type: "set_sheet_format"; sheet: number; format: import("./frame").PaperFormat | null };
 
-export interface CustomPartSpec {
-  id: string;
-  name: string;
-  category: string;
-  reference_prefix: string;
-  value: string;
-  pins: { number: string; name: string; kind: PinKind; side: "left" | "right" }[];
-}

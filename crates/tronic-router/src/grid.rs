@@ -5,7 +5,7 @@
 //! clearance plus half the new copper's width, measured exactly.
 
 use std::collections::BTreeMap;
-use tronic_pcb::copper::{copper_drawings, pad_shape, CopperDrawing};
+use tronic_pcb::copper::{copper_drawings, pad_shapes, CopperDrawing};
 use tronic_pcb::geom::in_polygons;
 use tronic_pcb::{Board, Shape, MM};
 use tronic_schematic::Point;
@@ -46,6 +46,18 @@ fn mark(cell: &mut u32, owner: u32) {
 impl RouteGrid {
     /// Returns None if the board does not fit the grid limits.
     pub fn new(board: &Board, nets: &BTreeMap<String, u32>) -> Option<Self> {
+        Self::build(board, nets, false)
+    }
+
+    /// A grid whose steps keep the clearance along their whole length. The
+    /// plain one checks nodes only: half way between two of them a track can
+    /// lie a few micrometres too close to a corner. In exchange this one
+    /// refuses the narrowest gaps.
+    pub fn careful(board: &Board, nets: &BTreeMap<String, u32>) -> Option<Self> {
+        Self::build(board, nets, true)
+    }
+
+    fn build(board: &Board, nets: &BTreeMap<String, u32>, careful: bool) -> Option<Self> {
         let rules = &board.rules;
         let min_x = board.outline.iter().map(|p| p.x).min()?;
         let max_x = board.outline.iter().map(|p| p.x).max()?;
@@ -73,6 +85,16 @@ impl RouteGrid {
         let y0 = min_y.div_euclid(pitch) * pitch;
         let width = ((max_x - x0) / pitch + 2) as usize;
         let height = ((max_y - y0) / pitch + 2) as usize;
+        // A point half way along a diagonal step is this far from both nodes,
+        // so nodes at the longer distance keep the margin there too.
+        let half_step = pitch as f64 * std::f64::consts::FRAC_1_SQRT_2;
+        let along_step = |margin: f64| {
+            if careful {
+                margin.hypot(half_step)
+            } else {
+                margin
+            }
+        };
 
         let mut grid = Self {
             x0,
@@ -83,7 +105,7 @@ impl RouteGrid {
             layers,
             tracks: vec![FREE; width * height * layers],
             vias: vec![FREE; width * height],
-            track_margin: (rules.min_clearance as f64) + rules.track_width as f64 / 2.0,
+            track_margin: along_step(rules.min_clearance as f64 + rules.track_width as f64 / 2.0),
             via_margin: (rules.min_clearance as f64) + rules.via_diameter as f64 / 2.0,
             hole_reach: rules.min_hole_spacing + rules.via_drill / 2,
             drill: rules.via_drill,
@@ -93,14 +115,15 @@ impl RouteGrid {
         grid.mark_board_area(board);
 
         for pad in board.resolved_pads() {
-            let shape = pad_shape(&pad);
             let owner = match (&pad.net, pad.plated) {
                 (Some(net), true) => nets.get(net).map_or(BLOCKED, |n| n + 1),
                 _ => BLOCKED,
             };
-            grid.mark_shape(&shape, owner, pad.layer);
-            if let Some(drill) = pad.drill {
-                grid.mark_hole(pad.at, drill);
+            for shape in pad_shapes(&pad) {
+                grid.mark_shape(&shape, owner, pad.layer);
+            }
+            if let Some(hole) = pad.hole() {
+                grid.mark_hole(&hole);
             }
         }
         for track in board.tracks.iter() {
@@ -111,7 +134,7 @@ impl RouteGrid {
         for via in board.vias.iter() {
             let owner = nets.get(&via.net).map_or(BLOCKED, |n| n + 1);
             grid.mark_shape(&Shape::circle(via.at, via.diameter), owner, None);
-            grid.mark_hole(via.at, via.drill);
+            grid.mark_hole(&Shape::circle(via.at, via.drill));
         }
         // Text and graphics in copper have no net: nothing may touch them.
         for drawing in copper_drawings(board) {
@@ -122,6 +145,9 @@ impl RouteGrid {
             if !drawing.areas.is_empty() {
                 grid.mark_covered(&drawing);
             }
+        }
+        for area in board.keepouts() {
+            grid.mark_keepout(&area);
         }
         // Zones are not obstacles: their filling gives way to new tracks.
         Some(grid)
@@ -163,6 +189,41 @@ impl RouteGrid {
                 None,
                 true,
             );
+        }
+    }
+
+    /// No copper inside a keepout, on any layer; its edge is kept clear like
+    /// foreign copper.
+    fn mark_keepout(&mut self, area: &[Point]) {
+        let contours = [area
+            .iter()
+            .map(|p| [p.x as f64, p.y as f64])
+            .collect::<Vec<[f64; 2]>>()];
+        let xs = || area.iter().map(|p| p.x as f64);
+        let ys = || area.iter().map(|p| p.y as f64);
+        let bounds = (
+            xs().fold(f64::INFINITY, f64::min),
+            ys().fold(f64::INFINITY, f64::min),
+            xs().fold(f64::NEG_INFINITY, f64::max),
+            ys().fold(f64::NEG_INFINITY, f64::max),
+        );
+        let nodes: Vec<(usize, usize)> = self.nodes_near(bounds, 0.0).collect();
+        for (x, y) in nodes {
+            let at = self.position(x, y);
+            if in_polygons((at.x as f64, at.y as f64), &contours) {
+                let node = y * self.width + x;
+                self.vias[node] = BLOCKED;
+                for layer in 0..self.layers {
+                    let index = self.index(layer, node);
+                    self.tracks[index] = BLOCKED;
+                }
+            }
+        }
+        let (track, via) = (self.track_margin, self.via_margin);
+        for i in 0..area.len() {
+            let edge = Shape::track(area[i], area[(i + 1) % area.len()], 0);
+            self.mark_within(&edge, track, None, false);
+            self.mark_within(&edge, via, None, true);
         }
     }
 
@@ -289,14 +350,12 @@ impl RouteGrid {
     }
 
     /// Holes keep their distance from all other holes, whatever the net.
-    fn mark_hole(&mut self, at: Point, drill: i64) {
-        let reach = (self.hole_reach + drill / 2) as f64;
-        let nodes: Vec<(usize, usize)> = self
-            .nodes_near((at.x as f64, at.y as f64, at.x as f64, at.y as f64), reach)
-            .collect();
+    fn mark_hole(&mut self, hole: &Shape) {
+        let reach = self.hole_reach as f64;
+        let nodes: Vec<(usize, usize)> = self.nodes_near(hole.bounds(), reach).collect();
         for (x, y) in nodes {
             let p = self.position(x, y);
-            if ((p.x - at.x) as f64).hypot((p.y - at.y) as f64) < reach {
+            if hole.distance_to_segment(p, p) < reach {
                 self.vias[y * self.width + x] = BLOCKED;
             }
         }
@@ -311,7 +370,7 @@ impl RouteGrid {
         for via in vias {
             let owner = self.nets.get(&via.net).map_or(BLOCKED, |n| n + 1);
             self.mark_shape(&Shape::circle(via.at, self.via_diameter), owner, None);
-            self.mark_hole(via.at, self.drill);
+            self.mark_hole(&Shape::circle(via.at, self.drill));
         }
     }
 }

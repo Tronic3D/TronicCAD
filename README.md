@@ -38,11 +38,11 @@ Electronics CAD for schematics and PCBs. Rust core, Tauri desktop app, React int
 - AI assistant: rule analysis without a model or network, your own local server or a cloud provider of your choice, consent before anything is sent, keys in the operating system's key store, changes only with preview and approval. **No model included, not yet tested with a real model** ([limits](docs/specs/ai.md))
 - Sync and backup: folder or NAS, WebDAV, S3 and an own cloud service, versions, comparison, restore, conflicts without silent data loss, usable offline. **No TronicCAD cloud service is running** ([limits](docs/specs/cloud.md))
 - Installer for Windows, without administrator rights and fully uninstallable. Disk image for macOS (universal), Debian package for Linux. None of them signed. Handbook in four languages inside the app.
-- Updates: a signed process with channels that rejects tampered and older updates, a backup before larger steps and an automatic rollback if a new version does not start. Updates come from GitHub Releases. **Installing from within the program on Windows only;** on macOS and Linux, "Check for updates" opens the release page.
+- Updates: a signed process with channels that rejects tampered and older updates, an automatic rollback if a new version does not start; after a successful start only the newest version stays installed. Updates come from GitHub Releases. **Installing from within the program on Windows only;** on macOS and Linux, "Check for updates" opens the release page.
 - Extensions: own tools in any language ([guide](docs/EXTENSIONS.md)), only after consent and only in the checked version.
 - Third-party components: all programs and source code used, with their licenses, are listed in the app under Help.
 - Teamwork: teams with five roles, invitations, areas and locks that the server checks against the content, automatic merging of separate areas, comments, audit log, a team server to host yourself ([limits](docs/specs/team.md), [guide](docs/SELF_HOSTING.md))
-- 3D view: board with copper and parts, import of STEP, STL, OBJ and WRL, collision, clearance and height checks, export of the board as STEP. STEP models without colors ([limits](docs/specs/view3d.md))
+- 3D view: board with copper and parts, import of STEP, STL, OBJ and WRL, collision, clearance and height checks, export of the board as STEP ([limits](docs/specs/view3d.md))
 
 Fully tested on Windows 11 only. On Ubuntu 26.04 in WSL, all Rust and interface tests pass, and the app installs and starts (`scripts/verify_linux.py`). In CI, `e2e/linux.mjs` drives part of the interface on Linux. On macOS, only the Rust tests have run.
 

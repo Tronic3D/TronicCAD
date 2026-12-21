@@ -177,11 +177,7 @@ fn through_hole(pads: &[&PadDef]) -> PackageGroup {
 
 /// The group of a footprint from its numbered pads.
 pub fn footprint_group(footprint: &FootprintDef) -> PackageGroup {
-    let pads: Vec<&PadDef> = footprint
-        .pads
-        .iter()
-        .filter(|pad| !pad.number.is_empty())
-        .collect();
+    let pads = footprint.main_pads();
     match mount_of(footprint) {
         Mount::Smd => surface(&pads),
         Mount::Tht => through_hole(&pads),
@@ -200,6 +196,7 @@ mod tests {
     fn of(template: FootprintTemplate) -> PackageGroup {
         let pads = template_pads(&template).unwrap();
         footprint_group(&FootprintDef {
+            openings: Vec::new(),
             id: "t".to_owned(),
             name: "t".to_owned(),
             pads,

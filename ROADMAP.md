@@ -37,7 +37,7 @@ Entschieden am 14.11.2026: Diese Punkte gehören nicht zur laufenden Version. We
 
 - [x] EasyEDA-Leiterplatten importieren (5, Teil von 3c): EasyEDA Standard, Bauteile mit Footprints, Kupfer, Umriss und Netze
 - [x] EasyEDA-Schaltpläne importieren und mit der Leiterplatte verbinden (5, Rest von 3c): EasyEDA Standard, alle Blätter, Symbole aus der Datei, Netzlabels und Netzsymbole; Footprints und Netznamen werden zwischen Schaltplan und Leiterplatte abgeglichen
-- [ ] EasyEDA-Bibliotheken aus eigenen Exporten (4, bisher Etappe C, Teil 2): die Footprints einer importierten Leiterplatte liegen im Projekt, nicht in der eigenen Bibliothek
+- [x] Footprints und Symbole aus eigenen EasyEDA-Exporten in die eigene Bibliothek (4, bisher Etappe C, Teil 2): Teil für Teil über „Footprint als eigenen bearbeiten“ und „Symbol als eigenes bearbeiten“ im importierten Projekt (21.12.2026). *Geplant: eine ganze Bibliothek auf einmal*
 - [ ] Dateien aus EasyEDA Pro
 
 ## Bibliotheksordner (22.11.2026)
@@ -50,7 +50,9 @@ Eigene Bauteile liegen in Bibliotheksordnern mit einer Datei je Bauteil. Freigeg
 - [x] Bauteil-Designer: Bibliothek wählbar, „Neue Bibliothek …“ legt Ordner und Dateien an und trägt sie in den Einstellungen ein
 - [x] Zuletzt gewählte Bibliothek vorgeschlagen, Rückfrage vor dem Ersetzen, Namen über alle Bibliotheken eindeutig, Sperrdatei beim Schreiben
 - [x] Bisherige Bibliotheksdatei wird einmal übernommen und bleibt als Sicherung
-- [ ] Ordner datasheets auswerten, Bibliotheksprüfung, Teil aus Projekt übernehmen, Export nach KiCad (geplant)
+- [x] Bibliotheksprüfung der eigenen Bibliotheken (Etappe D1)
+- [x] Ordner datasheets auswerten (Etappe D5) und Teil aus Projekt übernehmen („als eigenes bearbeiten“, auch für Teile, die nur im Projekt liegen)
+- [ ] Export nach KiCad (geplant)
 
 ## Auftrag vom 30.11.2026
 
@@ -100,6 +102,26 @@ Fragen geklärt am 05.12.2026.
 - [x] Nachtrag 05.12.2026: Text und SVG-Grafiken im Kupfer oben und unten, ohne Netz, mit DRC (Kurzschluss, Abstand, Rand, Sperrflächen); Kupferflächen und Autorouter halten Abstand; Lötstopp per Häkchen offen oder bedeckt. *Offen: STEP-Export, Innenlagen (3D-Ansicht seit 06.12.2026)*
 - [x] Ausgeblendete Lagen: was darauf liegt, ist weder sichtbar noch markierbar; Bauteile folgen dem Bestückungsdruck ihrer Seite
 
+## Rückmeldung zum Prüflauf (18.12.2026)
+
+- [x] Ohne 3D-Modell erscheint kein Ersatzkörper mehr: Leiterplatte, Footprint-Zuweisung, 3D-Ansicht, Editoren und STEP-Ausgabe ([view3d.md](docs/specs/view3d.md))
+- [x] Fehler: „Pin MP hat kein Pad“ bei Bohrungen; ein Bauteil mit nur einem Pin wird mit der einzigen Padnummer des Footprints verbunden
+- [x] Farbige Symbole in den Werkzeugleisten; Speicherzustand oben mit Text, Zeichen und Farbe
+- [x] Ältere Beispieldateien mit falschen Symbolen überarbeiten, etwa „Lueftersteuerung“ (als Kopien, Originale unverändert)
+
+## Beispielprojekte (15.12.2026)
+
+Fragen geklärt am 15.12.2026: Beispiele im Setup, vollständig bis zur Fertigung, ATmega16U2 wie im Original, kein „Arduino“ im Projektnamen. [Spezifikation](docs/specs/beispielprojekte.md).
+
+- [x] Fehler: Leiterbahnen verschwanden unter der Kupferfläche derselben Farbe; Flächen werden jetzt blass und unter allen Bahnen gezeichnet
+- [x] Fehler: SMD-Pads der Bibliothek galten als „nicht durchkontaktiert“ und damit als kein Kupfer; ohne Luftlinien, nicht geroutet und in Gerber fehlend
+- [x] Fehler: Versorgungssymbole der Bibliothek meldeten im ERC eine fehlende Versorgung
+- [x] Fehler: Bestückungsdruck von Bibliotheks-Footprints fehlte in Gerber, Ansicht und Bestellprüfung
+- [x] Drei Beispiele mit Bauteilen nur aus der TronicCAD-Bibliothek: NE555-Wechselblinker, ATmega328 mit ISP, Uno-kompatible Platine mit ATmega16U2
+- [x] Alle drei mit Umriss, Bohrungen, geroutet, GND-Flächen, ERC und DRC ohne Fehler, keine offenen Verbindungen
+- [x] Beispiele im Setup als fertige Projektdateien; „Neues Projekt“ kopiert sie unter dem gewählten Namen
+- [x] Altes Beispiel NE555-Blinker (nur Schaltplan, eingebaute Bauteile) entfernt
+
 ## Auftrag vom 10.12.2026, zweiter Teil: Release 0.2.0
 
 Fragen geklärt am 10.12.2026.
@@ -110,6 +132,47 @@ Fragen geklärt am 10.12.2026.
 - [x] Download und Updates über GitHub Releases; Update-Prüfung folgt den Weiterleitungen von GitHub nur über https; Release-Schlüssel angelegt
 - [x] Pakete für Windows (Setup), macOS (universelle `.dmg`, unsigniert) und Linux (`.deb`); AppImage weiter zurückgestellt (LGPL)
 - [x] Version 0.2.0, Release-Seite auf Englisch
+
+## Basisbibliothek (14.12.2026)
+
+Mitgelieferte Bibliothek, umgewandelt aus den KiCad-Bibliotheken (CC BY-SA 4.0). Freigegeben am 14.12.2026: umgewandelte Fassung, alles ins Setup, 3D-Modelle als STEP aus 9.0.9. [Spezifikation](docs/specs/basisbibliothek.md).
+
+- [x] Umgewandelte Bibliothek 9.0.0 geprüft: alle Dateien lesbar, Abgleich mit dem eigenen KiCad-Import
+- [x] Suchindex im Hintergrund, zwischengespeichert; Teile und 3D-Modelle erst bei Bedarf; Kennungen `lib:`
+- [x] Suche, Durchblättern, Footprint-Vorschläge und Zuweisung mit der Basisbibliothek; Anzeige mit Lizenz in Einstellungen > Bibliotheken
+- [x] Optionaler Modellversatz `offset` und Drehung `rotate` im Footprint-Format
+- [x] Setup trägt die Bibliothek (`scripts/setup.mjs --library`), geprüft auf Manifest, Lizenztexte und Teile; 3D-Modelle im Setup gepackt (`.step.gz`), TronicCAD liest sie direkt
+- [x] Anleitung für den Wandler korrigiert: Pins wie in KiCad, keine Auslassung wegen Größe, STEP-Kopien mit `offset`, Tag 9.0.9
+- [x] Bibliothek mit 9.0.9 und STEP-Modellen neu erzeugt und geprüft; Pads ohne Kupfer ausgefiltert, gedrehte Modelle übernommen
+- [x] Basisbibliothek ist die TronicCAD-Bibliothek: Bauteilliste nach Kennbuchstaben, Footprints unter „TronicCAD“, eingebaute Teile aus allen Listen entfernt (Versorgung und Simulationsquellen bleiben unter „Simulation“)
+- [x] Simulation erkennt Widerstände, Kondensatoren, Spulen, Potentiometer, Dioden, LEDs, Transistoren und einzelne Operationsverstärker der TronicCAD-Bibliothek an Name und Pin-Namen
+- [x] Footprints nur noch unter „Footprints zuweisen“ (und „Bauform tauschen“): Eigenschaften im Schaltplan ohne Footprint-Auswahl; Zuweisung zeigt die Kategorie des Kennbuchstabens (C1 → Kondensatoren), sucht in Name, Herkunftsbibliothek und Kategorie, sortiert Zahlen nach Wert und lädt nach, sobald die Bibliothek gelesen ist ([symbol-footprint-editors.md](docs/specs/symbol-footprint-editors.md))
+- [x] Zuweisung: Filter SMD/THT (aus den Pads), „Automatisch zuweisen“ ersetzt eingebaute Footprints durch dieselbe Bauform der Bibliothek (außer Dioden/LEDs wegen der Pinfolge), Mehrfachauswahl zum Entfernen; realistische Ansicht mit Körpern für Bibliotheks-Footprints
+- [x] Bearbeitung der Bibliothek in allen Bereichen geplant ([bibliothek-plan.md](docs/specs/bibliothek-plan.md)), Entscheidungen vom 15.12.2026
+- [x] Etappe A: ältere Projekte vollständig auf die Bibliothek (Symbole mit Vorschau, Projekt-Footprints, Leiterplatte auffrischen, Hinweis beim Öffnen)
+- [x] Etappe B: 3D (Farben aus STEP, Modell im Footprinteditor ausrichten, Draufsicht aus dem Modell)
+- [x] Etappe C: Editoren (mehrteilige Symbole, abgerundete Pads und Drehung, Bibliotheksteil als eigenes bearbeiten); Reihenfolge C3, C2, C1 (Entscheidung vom 18.12.2026)
+  - [x] C3: Symbol oder Footprint eines Projektteils als eigenes bearbeiten (Schaltplan, Leiterplatte, Zuweisung); das Projekt nutzt danach die Kopie
+  - [x] C2: Pad-Formen. Im Programm umgesetzt: abgerundet, Trapez, beliebiger Winkel, zusammengesetzte Pads, mehrere Pads gleicher Nummer; Wandler und Anleitung erweitert. Bibliothek neu umgewandelt (einmal für C2 und C1) und geprüft
+  - [x] C1: mehrteilige Symbole (U1A, U1B …) und De-Morgan-Darstellung im Schaltplan und im Symboleditor umgesetzt ([multi-part-symbols.md](docs/specs/multi-part-symbols.md)); Teile beim Import fremder Schaltpläne seit 21.12.2026. Geplant: automatischer Tausch beim Entflechten
+- [x] Etappe D: Verwaltung; Reihenfolge D1 und D2, D5, D3 und D4 (Entscheidung vom 20.12.2026)
+  - [x] D1 und D2: Bibliotheksprüfung der eigenen Bibliotheken und „Bibliotheksteile aktualisieren“ umgesetzt ([library-care.md](docs/specs/library-care.md))
+  - [x] D5: Datenblätter im Ordner `datasheets` lesen und zuordnen ([datasheets.md](docs/specs/datasheets.md))
+  - [x] D3: Bibliothek als eigener, signierter Download, auch für Linux und macOS, im Programm und mit Packwerkzeug umgesetzt ([library-download.md](docs/specs/library-download.md)), geprüft gegen einen lokalen Testserver und live gegen GitHub; Repository `Tronic3D/TronicCAD-Bibliothek` angelegt, Fassung 1 veröffentlicht (20.12.2026). Linux und macOS nicht geprüft
+  - [x] D4: geteilte Bauteile nach Annahme mit diesem Download ausliefern (Werkzeug `tronic-accept`, Nennung und Lizenz je Bauteil; noch keine Einreichung angenommen, die Annahmeseite der Webseite fehlt)
+
+## Auftrag vom 14.12.2026
+
+Fragen geklärt am 14.12.2026: Abbrechen bei einem älteren Projekt öffnet es nicht; Import und Export eigener Bauteile in den Bauteileditor; „Fehler melden“ vorerst als GitHub-Entwurf; Kupferfläche nur am Rand greifbar, mit Typ-Häkchen.
+
+- [x] Nach einem erfolgreichen Update wird die alte Fassung `troniccad.previous` gelöscht; „Vorherige Version“ (Zurück) und „Sicherungen vor Updates“ sind samt Code entfernt ([updates.md](docs/specs/updates.md))
+- [x] Projekt einer älteren Version: Hinweis mit „Abbrechen“ oder „OK, speichern“; erst OK schreibt die Datei im neuen Format, Abbrechen öffnet nichts ([project-file-format.md](docs/specs/project-file-format.md))
+- [x] Modulleiste: **Projekte** führt auch mit offenem Projekt zur Startseite, darunter **Projektdaten** (ohne Projekt ausgegraut); Neu und Öffnen fragen bei ungespeicherten Änderungen
+- [x] Schaltplan ohne die Knöpfe „Eigenes Bauteil“, „Bibliothek importieren“, „Eigene Bauteile exportieren“; Import und Export als `.troniclib` im Symboleditor ([libraries.md](docs/specs/libraries.md))
+- [x] Knopf **Fehler melden** zwischen Version und Handbuch: Art, Titel, Beschreibung, Systemangaben und Fehlermeldungen per Häkchen, Vorschau; öffnet einen öffentlichen GitHub-Entwurf ([problem-reports.md](docs/specs/problem-reports.md))
+- [x] Leiterplatte: Kupferfläche nur am Rand greifbar, Klick ins Innere zieht ein Auswahlrechteck auf; das Rechteck lässt Kupferflächen aus; Häkchen je Art unter „n Elemente ausgewählt“; nach dem Löschen von Leiterbahnen füllt die Fläche sofort nach ([pcb.md](docs/specs/pcb.md))
+- [x] Eigener Bug-Tracker auf troniccad.de: Plan mit Voransicht und Entscheidungen erstellt und im Projekt „TronicCAD Webseite“ abgelegt (`Planung_BugTracker.md`). Umsetzung (Phasen T1–T5, Senden aus TronicCAD in T4) ist geplant, noch nicht begonnen
+- [x] Anleitung als `.md` ([KI_BAUTEILE_ANLEITUNG.md](docs/KI_BAUTEILE_ANLEITUNG.md)) für eigene Bauteile, Footprints und 3D-Modelle nach KiCad-Angaben (ohne Kopien), mit Dateiendungen und Ordnerstruktur
 
 ## Auftrag vom 13.12.2026
 
@@ -265,7 +328,7 @@ Abnahme: Alle fünf Rollen durch Berechtigungstests abgedeckt, Bearbeitungsberei
 
 Signierte Updates, Sicherheitsprüfungen, Releasekanäle, Wiederherstellung, Compliance.
 
-Abnahme: Manipulierte, falsch signierte und ältere Updates werden abgelehnt (Tests, siehe Advisory in [SECURITY.md](SECURITY.md)), Backup vor größeren Updates, Schlüsselverwaltung dokumentiert, externer Penetrationstest, CRA-Anwendbarkeit fachlich geprüft.
+Abnahme: Manipulierte, falsch signierte und ältere Updates werden abgelehnt (Tests, siehe Advisory in [SECURITY.md](SECURITY.md)), Backup vor größeren Updates (am 14.12.2026 ersetzt durch die Rückfrage vor dem Umstellen älterer Projekte), Schlüsselverwaltung dokumentiert, externer Penetrationstest, CRA-Anwendbarkeit fachlich geprüft.
 
 **Stand 05.11.2026:** Technisch umgesetzt, Nachweise in [docs/specs/updates.md](docs/specs/updates.md) und [docs/RELEASE.md](docs/RELEASE.md). **Zwei Abnahmekriterien sind nicht erfüllt und können es nur extern werden:** der Penetrationstest ([Auftragsbeschreibung](docs/PENTEST_SCOPE.md)) und die fachliche Prüfung des CRA ([Vorarbeit](docs/CRA_ASSESSMENT.md)). **Phase 9 ist deshalb nicht abgenommen.**
 

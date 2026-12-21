@@ -1,6 +1,6 @@
 //! Reads 3D models: STL (binary and text), Wavefront OBJ, VRML 2 (WRL) and
 //! STEP. STEP goes through `tronic-stepread` (truck, see ADR 0002), with a
-//! time limit and without colours.
+//! time limit and the colours of its faces.
 
 use std::time::Duration;
 
@@ -18,19 +18,27 @@ fn parse_step(bytes: &[u8]) -> Result<Mesh, ImportError> {
 /// A STEP file with a time limit of its own.
 pub fn parse_step_within(bytes: &[u8], limit: Duration) -> Result<Mesh, ImportError> {
     use tronic_stepread::StepReadError;
-    let positions = tronic_stepread::read(bytes, limit).map_err(|error| match error {
+    let model = tronic_stepread::read(bytes, limit).map_err(|error| match error {
         StepReadError::Timeout => ImportError::StepTimeout,
         StepReadError::UnknownUnit => ImportError::StepUnit,
         StepReadError::Empty => ImportError::Empty,
         StepReadError::Invalid => ImportError::Invalid,
     })?;
-    if positions.len() / 9 > MAX_TRIANGLES {
+    if model.positions.len() / 9 > MAX_TRIANGLES {
         return Err(ImportError::TooLarge);
     }
     let mut mesh = Mesh::default();
-    for t in positions.as_chunks::<9>().0 {
+    for t in model.positions.as_chunks::<9>().0 {
         mesh.triangle([t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]);
     }
+    mesh.colors = model
+        .colors
+        .iter()
+        .map(|run| tronic_pcb::ModelColor {
+            first: run.first,
+            color: run.color.unwrap_or(tronic_pcb::MODEL_GREY),
+        })
+        .collect();
     checked(mesh)
 }
 

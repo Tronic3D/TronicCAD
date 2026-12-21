@@ -9,7 +9,9 @@ pub mod footprint_graphics;
 pub mod geom;
 pub mod graphic;
 pub mod model;
+pub mod model_view;
 pub mod sync;
+pub mod update;
 pub mod view;
 pub mod zones;
 

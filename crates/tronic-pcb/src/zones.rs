@@ -6,7 +6,7 @@ use i_overlay::float::single::SingleFloatOverlay;
 use serde::Serialize;
 use tronic_schematic::{ElementId, Point};
 
-use crate::copper::{copper_drawings, pad_shape};
+use crate::copper::{copper_drawings, pad_shapes};
 use crate::geom::{in_polygons, polygon_is_invalid, Shape};
 use crate::model::*;
 
@@ -84,13 +84,17 @@ pub fn fill_zones(board: &Board) -> Vec<ZoneFill> {
             if !on_layer {
                 continue;
             }
-            let shape = pad_shape(pad);
+            let shape = pad_shapes(pad)[0];
             let same_net = pad.net.as_deref() == Some(zone.net.as_str()) && pad.plated;
             if same_net {
                 own_points.push(shape.center());
             } else {
                 let margin = clearance;
                 obstacles.push(counter_clockwise(shape.polygon(margin)));
+                for polygon in pad.extra_on_board() {
+                    obstacles.push(counter_clockwise(contour(&polygon)));
+                    obstacles.extend(edge_keepouts(&polygon, margin));
+                }
             }
         }
         for track in board.tracks.iter().filter(|t| t.layer == zone.layer) {

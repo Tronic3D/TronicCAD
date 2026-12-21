@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, openSettings, selectLanguage, useIsolatedData, wait } from "./lib.mjs";
 
-const PORT = 9398;
+const PORT = 9413;
 const SERVER_PORT = 9399;
 const dataDir = useIsolatedData();
 const problems = [];

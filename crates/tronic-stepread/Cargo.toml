@@ -16,6 +16,7 @@ truck-meshalgo = { version = "=0.4.0", default-features = false, features = ["te
 tronic-step.workspace = true
 tronic-fab.workspace = true
 tronic-library.workspace = true
+flate2.workspace = true
 
 [lints]
 workspace = true

@@ -1,8 +1,9 @@
 // The only module that talks to the Rust backend and the native window.
+import type { PadForm, PadSlot } from "../pcb/padShape";
 import { invoke } from "@tauri-apps/api/core";
 import type { PadDef as DesignerPad, TemplateSpec } from "../designer/model";
 import type { EditedSymbol, SymbolListEntry, SymbolSpec } from "../designer/editorTypes";
-import type { EditedFootprint, FootprintListEntry, FootprintSpec, MountText, PackageGroup } from "../footprint/types";
+import type { EditedFootprint, FootprintListEntry, FootprintScene, FootprintSpec, MountText, PackageGroup } from "../footprint/types";
 import type { AssignFootprint, AssignLibrary, AssignPart, Assignment } from "../assign/types";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -12,6 +13,7 @@ import { AiAnalysis, AiAsk, AiPrepared, AiReply, AiSettings, AiStatus, Consent, 
 import { Choice, Comparison, LinkView, Mode, ResolveReport, SyncReport as CloudSyncReport, Target, TargetKind, Version } from "../cloud/types";
 import type { UpdateStatus } from "../update/UpdatePanel";
 import type { SupportInfo } from "../help/HelpPanel";
+import type { ReportKind } from "../report/ReportDialog";
 import type { Component } from "../help/ThirdPartyPanel";
 import type { ExtensionsOverview, RunResult } from "../extensions/ExtensionsPanel";
 import { AnalysisRequest, SimPreparation, SimRun } from "../simulation/types";
@@ -19,8 +21,9 @@ import { Scene } from "../view3d/types";
 import type { ReadinessReport } from "../readiness/types";
 import type { GerberPreview } from "../gerber/types";
 import type { OwnProfileDetails, ProfileList, ProfilePlan } from "../profiles/types";
+import type { CheckedLibrary, DatasheetOverview, SheetReport, SheetSuggestion, LibraryChanges, PartChoice, UpdateReport } from "../library/types";
 import type { BomView, PriceSettings, PriceSetup, Secrets } from "../prices/types";
-import { ApplyResult, Clip, Component as SchematicComponent, CustomPartSpec, EditCommand, NetHighlight, SchematicView, SymbolDef, Violation } from "../schematic/types";
+import { ApplyResult, Clip, Component as SchematicComponent, EditCommand, NetHighlight, SchematicView, SymbolDef, Violation } from "../schematic/types";
 import type { DrawingFrame, FrameDrawing, Logo, PaperFormat, SheetFrame, TitleBlockTemplate } from "../schematic/frame";
 import { today } from "../schematic/frame";
 import type { PdfDocument } from "../schematic/printout";
@@ -31,8 +34,8 @@ export interface StepSummary {
   parts: number;
   /** Parts written as the bounding box of their imported model. */
   model_boxes: number;
-  /** Parts without body or model, written as a block over the courtyard. */
-  fallback_boxes: number;
+  /** Parts without body or model; they are not in the file. */
+  without_model: number;
 }
 
 export interface ProjectView {
@@ -89,23 +92,13 @@ export interface FootprintEntry {
   pads: number;
 }
 
-/** A footprint of a library source found by its name. */
-export interface FootprintHit {
-  id: string;
-  library: string;
-  name: string;
-  pads: number;
-  /** As far as the names of the library tell. */
-  mount: FootprintEntry["mount"] | null;
-}
-
 /** A point in nanometres. */
 type Xy = { x: number; y: number };
 
 /** A footprint as its preview shows it. Coordinates in nanometres, Y down. */
 export interface FootprintPreview {
   name: string;
-  pads: { number: string; at: Xy; size: Xy; shape: "rect" | "round" | "oblong"; drill: number | null }[];
+  pads: ({ number: string; at: Xy; size: Xy; shape: "rect" | "round" | "oblong"; drill: number | null; slot?: PadSlot } & PadForm)[];
   silk: [Xy, Xy][];
   courtyard: [Xy, Xy];
 }
@@ -144,14 +137,43 @@ export interface FabExport {
   archive: string | null;
 }
 
-/** A footprint of a library source that fits a symbol by the library's filters. */
-export interface SourceFootprint {
-  id: string;
-  library: string;
+/** A library symbol proposed or chosen for an old one. */
+export interface MigrationTarget {
+  symbol: string;
   name: string;
-  /** One pad for each pin number of the symbol. */
-  fits: boolean;
-  mount: FootprintEntry["mount"] | null;
+  description: string;
+  /** Old pin number → new pin number; empty when the pins do not fit. */
+  pins: [string, string][];
+  /** The pins are numbered differently; the footprint follows. */
+  renumbered: boolean;
+  definition: SymbolDef;
+}
+
+/** One symbol of the project that can move to the library. */
+export interface MigrationGroup {
+  symbol: string;
+  name: string;
+  references: string[];
+  target: MigrationTarget | null;
+  /** The proposal only follows the name of a project symbol; not ticked from the start. */
+  guessed: boolean;
+  definition: SymbolDef;
+  /** The symbol stays; its units are drawn one by one. Only on the user's wish. */
+  split: boolean;
+}
+
+export interface MigrationReport {
+  replaced: string[];
+  kept: { reference: string; reason: "pins" | "connections" | "units" | "drawing" }[];
+  footprint_cleared: string[];
+  /** Parts now drawn in their units. */
+  split: string[];
+}
+
+/** Which parts moved onto the user's copy of a library part, and which kept the original. */
+export interface AdoptReport {
+  replaced: string[];
+  kept: { reference: string; reason: "pins" | "connections" | "units" }[];
 }
 
 export interface SourceHit {
@@ -283,6 +305,14 @@ export interface StoredDatasheet {
   alreadyThere: boolean;
 }
 
+/** What importing a library file brought: names already there and names that could not be taken over. */
+export interface ImportedParts {
+  imported: number;
+  existing: string[];
+  invalid: string[];
+  parts: OwnPartEntry[];
+}
+
 export interface OwnPartEntry {
   id: string;
   name: string;
@@ -296,6 +326,50 @@ export interface OwnPartEntry {
 }
 
 /** What a folder is before it is added: a TronicCAD library, empty, KiCad or something else. */
+/** How the base library stands: read and searchable, being read, or not installed. */
+export interface BaseGroup {
+  designator: string;
+  count: number;
+}
+
+/** A part of the TronicCAD library; `library` is the one it was converted from. */
+export interface BasePart {
+  id: string;
+  name: string;
+  description: string;
+  library: string;
+}
+
+export interface BaseLibraryView {
+  status: "ready" | "indexing" | "missing";
+  name: string;
+  license: string;
+  path: string | null;
+  symbols: number;
+  footprints: number;
+}
+
+/** A newer version of the TronicCAD library, and how the one in use stands. */
+export interface LibraryDownloadView {
+  configured: boolean;
+  /** 0 for a library without a version, or none. */
+  version: number;
+  available: {
+    version: number;
+    name: string;
+    notes: Record<string, string>;
+    /** Bytes to fetch, at most. */
+    fetch: number;
+    /** Bytes it takes on the disk. */
+    size: number;
+    /** The TronicCAD it needs when this one is too old. */
+    needsApp: string | null;
+  } | null;
+  lastCheck: number | null;
+  lastError: { code: string; params: Record<string, string> } | null;
+  working: boolean;
+}
+
 export interface FolderInspection {
   kind: "library" | "empty" | "kicad" | "other";
   name: string;
@@ -553,7 +627,8 @@ export const backend = {
     get: () => invoke<UserProfile>("profile_get"),
     set: (profile: UserProfile) => invoke<UserProfile>("profile_set", { profile }),
   },
-  openProject: (path: string) => ordered<ProjectView>("project_open", { path }),
+  /** `upgrade`: the user agreed to save a project of an older version in the current format. */
+  openProject: (path: string, upgrade = false) => ordered<ProjectView>("project_open", { path, upgrade }),
   updateProject: (name: string, description: string) =>
     ordered<ProjectView>("project_update", { name, description }),
   saveProject: (overwrite: boolean) => ordered<ProjectView>("project_save", { overwrite }),
@@ -611,16 +686,17 @@ export const backend = {
     search: (query: string) => invoke<SourceHit[]>("library_search", { query }),
     /** The definition of a part from a source, for the preview while placing. */
     symbol: (id: string) => invoke<SymbolDef | null>("library_source_symbol", { id }),
-    /** A footprint of any library, for its preview. */
-    footprintPreview: (id: string) => invoke<FootprintPreview | null>("library_footprint_preview", { id }),
-    /** The footprints of the sources that fit a part from a source. */
-    footprints: (symbol: string) => invoke<SourceFootprint[]>("library_source_footprints", { symbol }),
-    searchFootprints: (query: string) => invoke<FootprintHit[]>("library_footprint_search", { query }),
     /** The symbol libraries of the enabled sources. */
     libraries: () => invoke<SourceLibrary[]>("library_source_libraries"),
     /** The parts of one symbol library of the sources. */
     browse: (library: string) => invoke<SourceHit[]>("library_source_browse", { library }),
     onChanged: (handler: () => void) => listen("sources-changed", () => handler()),
+    /** The base library that comes with the program, read only. */
+    base: () => invoke<BaseLibraryView>("base_library_view"),
+    /** How many parts of the TronicCAD library each designator has. */
+    baseGroups: () => invoke<BaseGroup[]>("base_library_groups"),
+    /** The parts of the TronicCAD library under these designators. */
+    baseGroup: (designators: string[]) => invoke<BasePart[]>("base_library_group", { designators }),
   },
 
   libraries: {
@@ -643,6 +719,10 @@ export const backend = {
     save: (part: unknown, library: string, replace: boolean) =>
       ordered<{ id: string; tight: TightPads[]; parts: OwnPartEntry[] }>("own_library_save", { part, library, replace }),
     remove: (id: string, library: string) => invoke<OwnPartEntry[]>("own_library_delete", { id, library }),
+    /** Takes the parts of a library file into one of the user's libraries; nothing there is replaced. */
+    importLibrary: (path: string, library: string) => ordered<ImportedParts>("own_library_import", { path, library }),
+    /** Writes all parts of one of the user's libraries into a library file; how many. */
+    exportLibrary: (path: string, library: string) => ordered<number>("own_library_export", { path, library }),
     datasheet: {
       open: (path: string) => invoke<DatasheetOpened>("part_datasheet_open", { path }),
       prepare: (pages: number[], language: string) => invoke<DatasheetPrepared>("part_datasheet_prepare", { pages, language }),
@@ -678,6 +758,8 @@ export const backend = {
     remove: (id: string, library: string) => invoke<FootprintListEntry[]>("footprint_editor_delete", { id, library }),
     /** The package group and mount the pads give, while drawing. */
     group: (pads: DesignerPad[]) => invoke<[PackageGroup, MountText]>("footprint_editor_group", { pads }),
+    /** The footprint in 3D with its model or body, for the preview. */
+    preview: (footprint: FootprintSpec) => invoke<FootprintScene>("footprint_editor_preview", { footprint }),
   },
 
   /** The footprint assignment of the open project's parts. */
@@ -688,6 +770,45 @@ export const backend = {
     parts: () => ordered<AssignPart[]>("assign_parts"),
     /** Writes every assignment into the schematic as one undo step. */
     apply: (assignments: Assignment[]) => ordered<AssignPart[]>("assign_apply", { assignments }),
+    /** Library footprints with the pad count, pitch and size of a footprint the project holds. */
+    similar: (footprint: string) => invoke<AssignFootprint[]>("assign_similar", { footprint }),
+    /** Copies a footprint the project holds into the own library; returns its id there. */
+    adopt: (footprint: string, library?: string) => invoke<string>("assign_adopt", { footprint, library: library ?? null }),
+  },
+
+  /** "Edit as own part": the open project moves from a library part onto the user's saved copy. */
+  adopt: {
+    /** Every part using symbol `from` gets the copy `to`, as one undo step; parts whose connections would change keep the original. */
+    symbol: (from: string, to: string) => ordered<AdoptReport>("adopt_symbol", { from, to }),
+    /** Every part whose footprint is `from` gets the copy `to`, as one undo step. */
+    footprint: (from: string, to: string) => ordered<AdoptReport>("adopt_footprint", { from, to }),
+  },
+
+  /** The check of the user's own libraries, and project copies that differ from the library. */
+  libraryCare: {
+    check: () => invoke<CheckedLibrary[]>("library_check"),
+    changes: () => ordered<LibraryChanges>("library_changes"),
+    /** The symbols become one undo step of the schematic, the footprints one of the board. */
+    apply: (choices: PartChoice[]) => ordered<UpdateReport>("library_changes_apply", { choices }),
+  },
+
+  /** The PDFs in the `datasheets` folders of the user's libraries. */
+  datasheets: {
+    overview: () => invoke<DatasheetOverview>("datasheet_overview"),
+    assign: (choices: { library: string; id: string; path: string }[]) => invoke<SheetReport>("datasheet_assign", { choices }),
+    /** PDFs that fit a placed part, told by its value and the names of its symbol. */
+    suggestions: (names: string[]) => invoke<SheetSuggestion[]>("datasheet_suggestions", { names }),
+  },
+
+  /** Moving an older project onto the symbols of the TronicCAD library. */
+  migration: {
+    /** Parts using a symbol that is not from a library; for the hint on opening. */
+    count: () => ordered<number>("migration_count"),
+    plan: () => ordered<MigrationGroup[]>("migration_plan"),
+    /** How a library symbol chosen by hand fits an old one. */
+    check: (old: string, next: string) => ordered<MigrationTarget>("migration_check", { old, new: next }),
+    /** Swaps the symbols as one undo step; parts that would lose a connection keep theirs. */
+    apply: (choices: { old: string; new: string }[]) => ordered<MigrationReport>("migration_apply", { choices }),
   },
 
   pcb: {
@@ -781,6 +902,10 @@ export const backend = {
 
   // Not queued: transfers can take long, and local work must not wait for them.
   supportInfo: () => invoke<SupportInfo>("support_info"),
+  report: {
+    /** Opens the report as a public GitHub issue draft in the browser; nothing is sent by the program. */
+    open: (kind: ReportKind, title: string, body: string) => invoke<void>("report_open", { kind, title, body }),
+  },
   /** Opens the Ko-fi page in the system browser. */
   openDonation: () => invoke<void>("open_donation"),
   /** Opens the download page of troniccad.de (German or English) in the system browser. */
@@ -806,8 +931,14 @@ export const backend = {
     download: () => invoke<void>("update_download"),
     install: () => invoke<void>("update_install"),
     confirm: () => invoke<void>("update_confirm"),
-    rollback: () => invoke<void>("update_rollback"),
-    openBackup: (path: string) => invoke<void>("update_open_backup", { path }),
+  },
+  libraryDownload: {
+    status: () => invoke<LibraryDownloadView>("library_download_status"),
+    check: () => invoke<void>("library_download_check"),
+    install: () => invoke<void>("library_download_install"),
+    cancel: () => invoke<void>("library_download_cancel"),
+    onProgress: (handler: (progress: { done: number; total: number }) => void) =>
+      listen<{ done: number; total: number }>("library-download-progress", (event) => handler(event.payload)),
   },
   cloud: {
     overview: () => invoke<{ targets: Target[]; device: string }>("cloud_overview"),
@@ -866,11 +997,6 @@ export const backend = {
     netOf: (sheet: number, element: number) =>
       ordered<NetHighlight | null>("schematic_net_of", { sheet, element }),
     library: () => invoke<SymbolDef[]>("library_list"),
-    createPart: (sheet: number, spec: CustomPartSpec) =>
-      ordered<SchematicView>("library_create_part", { sheet, spec }),
-    importLibrary: (sheet: number, path: string) =>
-      ordered<SchematicView>("library_import", { sheet, path }),
-    exportLibrary: (path: string) => ordered<number>("library_export", { path }),
     /** The frame of a sheet as lines and texts, or null without a frame. */
     frame: (sheet: number, labels: Record<string, string>) => ordered<SheetFrame | null>("schematic_frame", { sheet, labels }),
     frameSettings: () => ordered<DrawingFrame | null>("schematic_frame_settings"),

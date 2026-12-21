@@ -20,6 +20,7 @@ fn pin(style: PinStyle) -> PinDef {
 
 fn symbol(pins: Vec<PinDef>, part: PartInfo) -> SymbolDef {
     SymbolDef {
+        units: Vec::new(),
         id: "own:test".to_owned(),
         name: "test".to_owned(),
         category: "custom".to_owned(),
@@ -107,4 +108,58 @@ fn filters_match_like_in_kicad() {
     assert!(filter_matches("R_*Metric", "R_0805_2012Metric"));
     // Many stars on a long name stay quick.
     assert!(!filter_matches(&"*a".repeat(30), &"a".repeat(29)));
+}
+
+#[test]
+fn the_units_of_a_symbol_have_exactly_its_pins() {
+    let pin = |number: &str| {
+        serde_json::json!({ "number": number, "name": "", "kind": "input",
+            "at": { "x": 0, "y": 0 }, "direction": "right", "length": 2_540_000 })
+    };
+    let unit = |name: &str, numbers: &[&str], other: Option<&[&str]>| {
+        let pins = |numbers: &[&str]| numbers.iter().map(|n| pin(n)).collect::<Vec<_>>();
+        let mut unit = serde_json::json!({ "name": name, "graphics": [], "pins": pins(numbers) });
+        if let Some(other) = other {
+            unit["alternate"] = serde_json::json!({ "graphics": [], "pins": pins(other) });
+        }
+        unit
+    };
+    let check = |units: Vec<serde_json::Value>| {
+        let mut value = serde_json::json!({
+            "id": "own:g", "name": "g", "category": "custom", "reference_prefix": "U",
+            "graphics": [], "pins": [pin("1"), pin("2"), pin("7")],
+            "provenance": { "source": "x", "author": "x", "license": "x", "reviewed": false }
+        });
+        if !units.is_empty() {
+            value["units"] = units.into();
+        }
+        let symbol: SymbolDef = serde_json::from_value(value.clone()).unwrap();
+        // Nothing is lost on the way back into a file.
+        assert_eq!(
+            serde_json::to_value(&symbol)
+                .unwrap()
+                .get("units")
+                .is_some(),
+            value.get("units").is_some()
+        );
+        validate_symbol(&symbol).is_ok()
+    };
+    assert!(check(vec![]));
+    assert!(check(vec![
+        unit("A", &["1", "7"], Some(&["7", "1"])),
+        unit("B", &["2", "7"], None)
+    ]));
+    assert!(!check(vec![unit("A", &["1", "7"], None)]), "pin 2 missing");
+    assert!(
+        !check(vec![unit("A", &["1", "2", "7", "8"], None)]),
+        "a pin too many"
+    );
+    assert!(
+        !check(vec![unit("A", &["1", "7"], None), unit("A", &["2"], None)]),
+        "name twice"
+    );
+    assert!(
+        !check(vec![unit("A", &["1", "2", "7"], Some(&["1", "2"]))]),
+        "alternate"
+    );
 }

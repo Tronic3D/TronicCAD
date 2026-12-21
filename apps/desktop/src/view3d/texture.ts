@@ -1,5 +1,6 @@
 // Draws what is visible on one face of the board into a canvas, used as a texture.
 import { BoardView, PadView, Point } from "../pcb/types";
+import { traceHole, tracePad } from "../pcb/padShape";
 import { MM } from "../pcb/geometry";
 import { Drawing, paintDrawing } from "../pcb/drawings";
 import { FONT } from "../pcb/render";
@@ -58,14 +59,8 @@ function polygon(ctx: CanvasRenderingContext2D, points: Point[]) {
 }
 
 function padShape(ctx: CanvasRenderingContext2D, pad: PadView) {
-  const x = pad.at.x / MM;
-  const y = pad.at.y / MM;
-  const w = pad.size.x / MM;
-  const h = pad.size.y / MM;
   ctx.beginPath();
-  if (pad.shape === "rect") ctx.rect(x - w / 2, y - h / 2, w, h);
-  else if (pad.shape === "round") ctx.arc(x, y, w / 2, 0, Math.PI * 2);
-  else ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) / 2);
+  tracePad(ctx, pad, pad.at.x / MM, pad.at.y / MM, 1 / MM);
 }
 
 /** Paints one side; `bottom` selects the last copper layer and the mirrored silk. */
@@ -143,7 +138,7 @@ export function paintFace(board: BoardView, rect: FaceRect, bottom: boolean): HT
   for (const pad of board.pads) {
     if (pad.drill === null) continue;
     ctx.beginPath();
-    ctx.arc(pad.at.x / MM, pad.at.y / MM, pad.drill / MM / 2, 0, Math.PI * 2);
+    traceHole(ctx, pad, pad.at.x / MM, pad.at.y / MM, 1 / MM);
     ctx.fill();
   }
   return canvas;

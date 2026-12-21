@@ -20,6 +20,7 @@ import { Module, ModuleRail } from "./components/ModuleRail";
 import {
   AboutDialog,
   ConflictDialog,
+  UpgradeDialog,
   ErrorDialog,
   ArchiveReportDialog,
   ImportReportDialog,
@@ -30,17 +31,21 @@ import {
   UnsavedDialog,
 } from "./components/dialogs";
 import { SettingsPanel, SettingsSection } from "./settings/SettingsPanel";
+import { DatasheetDialog } from "./library/DatasheetDialog";
+import { LibraryCheckDialog } from "./library/LibraryCheckDialog";
+import { LibraryUpdateDialog } from "./library/LibraryUpdateDialog";
 import { SymbolEditorPanel } from "./designer/SymbolEditorPanel";
 import { FootprintEditorPanel } from "./footprint/FootprintEditorPanel";
 import { AssignPanel } from "./assign/AssignPanel";
 import { Modal } from "./components/dialogs";
+import { ReportDialog, ShownError } from "./report/ReportDialog";
 import { errorMessage, formatDate } from "./components/format";
 import { ProjectPanel } from "./components/ProjectPanel";
 import { TeamPanel } from "./team/TeamPanel";
 import { StartSidebar } from "./components/StartSidebar";
 import { Toolbar, VersionBadge } from "./components/Toolbar";
 import { WelcomePanel } from "./components/WelcomePanel";
-import { matchLanguage } from "./i18n";
+import languages, { matchLanguage } from "./i18n";
 import { PcbEditor } from "./pcb/PcbEditor";
 import { SchematicEditor, SchematicRequest } from "./schematic/SchematicEditor";
 import { SnippetManager } from "./schematic/Snippets";
@@ -54,6 +59,7 @@ import { moduleSwitcher } from "./moduleSwitch";
 import { ReadinessDialog } from "./readiness/ReadinessDialog";
 import { GerberViewer } from "./gerber/GerberViewer";
 import { BomDialog } from "./prices/BomDialog";
+import { MigrationDialog, migrationSkipped, skipMigration } from "./migration/MigrationDialog";
 import type { FocusRequest, FocusTarget, ReadinessReport } from "./readiness/types";
 
 type Dialog =
@@ -61,6 +67,7 @@ type Dialog =
   | { kind: "unsaved"; proceed: () => void | Promise<void> }
   | { kind: "switch"; next: Module }
   | { kind: "conflict"; path: string }
+  | { kind: "upgrade"; path: string; from: string; to: string }
   | { kind: "recovery"; entries: RecoveryEntry[] }
   | { kind: "about" }
   | { kind: "snippets" }
@@ -70,7 +77,13 @@ type Dialog =
   | { kind: "import"; result: ImportResult }
   | { kind: "archived"; report: ArchiveReport }
   | { kind: "restored"; report: RestoreReport }
-  | { kind: "error"; error: unknown };
+  | { kind: "error"; error: unknown }
+  | { kind: "report" }
+  | { kind: "migration" }
+  | { kind: "libraryCheck" }
+  | { kind: "datasheets" }
+  | { kind: "libraryUpdate" }
+  | { kind: "migrationHint"; count: number; path: string };
 
 const AUTO_SYNC_MS = 60_000;
 
@@ -98,6 +111,7 @@ type StatusKey = "ready" | "saved" | "created" | "opened" | "recovered" | "upgra
 
 export default function App() {
   const [update, setUpdate] = useState<UpdateStatus | null>(null);
+  const [newLibrary, setNewLibrary] = useState(false);
   const { t, i18n } = useTranslation();
   const [project, setProject] = useState<ProjectView | null>(null);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
@@ -129,7 +143,16 @@ export default function App() {
   // with "save as" share it, and the same file can be reopened with new content.
   const [documentKey, setDocumentKey] = useState(0);
 
-  const showError = useCallback((error: unknown) => setDialog({ kind: "error", error }), []);
+  // The last error messages of this session, offered to "Fehler melden"; kept only in memory.
+  // showError stays the same function: effects that set the language depend on it.
+  const shownErrors = useRef<ShownError[]>([]);
+  const translate = useRef(t);
+  translate.current = t;
+  const showError = useCallback((error: unknown) => {
+    const code = isCommandError(error) ? error.code : "unknown";
+    shownErrors.current = [...shownErrors.current, { code, message: errorMessage(translate.current, error) }].slice(-5);
+    setDialog({ kind: "error", error });
+  }, []);
   const closeDialog = useCallback(() => setDialog(null), []);
 
   const refreshRecent = useCallback(async () => {
@@ -142,6 +165,10 @@ export default function App() {
 
   const loadUpdate = useCallback(() => {
     backend.update.status().then(setUpdate).catch(() => setUpdate(null));
+    backend.libraryDownload
+      .status()
+      .then((view) => setNewLibrary(view.available !== null && view.available.needsApp === null))
+      .catch(() => setNewLibrary(false));
   }, []);
 
   // Tells a program that was just installed, and is waited for, that it works.
@@ -160,7 +187,7 @@ export default function App() {
     backend
       .getLanguage()
       .then((stored) => {
-        if (stored) void i18n.changeLanguage(matchLanguage(stored));
+        if (stored) void languages.changeLanguage(matchLanguage(stored));
       })
       .catch(showError);
     void refreshRecent();
@@ -170,7 +197,9 @@ export default function App() {
         if (entries.length) setDialog({ kind: "recovery", entries });
       })
       .catch(showError);
-  }, [i18n, refreshRecent, showError]);
+    // Once, at the start. Not with the hook's `i18n`, which is a new object after
+    // every change of language: this would read the old one back over it.
+  }, [refreshRecent, showError]);
 
   const loadSettings = useCallback(() => {
     backend.settings().then(setSettings).catch(showError);
@@ -213,6 +242,15 @@ export default function App() {
   const projectRef = useRef(project);
   projectRef.current = project;
 
+  /** Adopts a project the user opened or created: from the start page it shows its data. */
+  const enter = useCallback(
+    (view: ProjectView, nextStatus: StatusKey) => {
+      adopt(view, nextStatus);
+      setModule((current) => (current === "project" ? "details" : current));
+    },
+    [adopt],
+  );
+
   /** Runs `action`, first asking what to do with unsaved changes. */
   const guarded = useCallback((action: () => void | Promise<void>) => {
     if (projectRef.current?.dirty) setDialog({ kind: "unsaved", proceed: action });
@@ -246,16 +284,26 @@ export default function App() {
   }, [adopt, showError, t]);
 
   const openPath = useCallback(
-    async (path: string) => {
+    async (path: string, upgrade = false) => {
       try {
-        const opened = await backend.openProject(path);
-        adopt(opened, opened.upgraded?.saved ? "upgraded" : "opened");
+        const opened = await backend.openProject(path, upgrade);
+        enter(opened, opened.upgraded?.saved ? "upgraded" : "opened");
         if (opened.recovery) setDialog({ kind: "recovery", entries: [opened.recovery] });
+        else if (!migrationSkipped(opened.path)) {
+          // Older projects: offer the move to the library; nothing changes without consent.
+          const count = await backend.migration.count().catch(() => 0);
+          if (count > 0) setDialog({ kind: "migrationHint", count, path: opened.path });
+        }
       } catch (error) {
-        showError(error);
+        // A project of an older version opens only once the user agreed to save it anew.
+        if (isCommandError(error) && error.code === "project.upgradeNeeded") {
+          setDialog({ kind: "upgrade", path, from: error.params.from ?? "", to: error.params.to ?? "" });
+        } else {
+          showError(error);
+        }
       }
     },
-    [adopt, showError],
+    [enter, showError],
   );
 
   const openProject = useCallback(() => {
@@ -283,13 +331,13 @@ export default function App() {
         const location = settings?.projectsDirectory ?? (await backend.pickDirectory());
         if (!location) return;
         const result = await backend.importKicad(location, schematic, settings?.ownFolder ?? true);
-        adopt(result.project, "created");
+        enter(result.project, "created");
         setDialog({ kind: "import", result });
       } catch (error) {
         showError(error);
       }
     });
-  }, [adopt, guarded, settings, showError, t]);
+  }, [enter, guarded, settings, showError, t]);
 
   // A schematic and a board exported from EasyEDA Standard, or one of them, become a new project.
   const importEasyeda = useCallback(() => {
@@ -300,13 +348,13 @@ export default function App() {
         const location = settings?.projectsDirectory ?? (await backend.pickDirectory());
         if (!location) return;
         const result = await backend.importEasyeda(location, files, settings?.ownFolder ?? true);
-        adopt(result.project, "created");
+        enter(result.project, "created");
         setDialog({ kind: "import", result });
       } catch (error) {
         showError(error);
       }
     });
-  }, [adopt, guarded, settings, showError, t]);
+  }, [enter, guarded, settings, showError, t]);
 
   // The project as it is now, with the files it links to, in one ZIP file.
   const archiveProject = useCallback(async () => {
@@ -333,13 +381,13 @@ export default function App() {
         const location = settings?.projectsDirectory ?? (await backend.pickDirectory());
         if (!location) return;
         const report = await backend.restoreArchive(archive, location);
-        adopt(report.project, "opened");
+        enter(report.project, "opened");
         setDialog({ kind: "restored", report });
       } catch (error) {
         showError(error);
       }
     });
-  }, [adopt, guarded, settings, showError, t]);
+  }, [enter, guarded, settings, showError, t]);
 
   const closeProject = useCallback(() => {
     guarded(async () => {
@@ -482,8 +530,22 @@ export default function App() {
     },
     [switchModule],
   );
-  // A footprint the symbol editor asks the footprint editor to open.
-  const [footprintStart, setFootprintStart] = useState<{ id: string | null; key: number }>({ id: null, key: 0 });
+  // A footprint the symbol editor asks the footprint editor to open, or a
+  // part of the project to edit as one's own (`adopt`: the project then moves onto the copy).
+  const [footprintStart, setFootprintStart] = useState<{ id: string | null; adopt: string | null; key: number }>({ id: null, adopt: null, key: 0 });
+  const [symbolStart, setSymbolStart] = useState<{ id: string | null; adopt: string | null; key: number }>({ id: null, adopt: null, key: 0 });
+  const editOwn = useCallback(
+    (kind: "symbol" | "footprint", id: string) => {
+      if (kind === "symbol") {
+        setSymbolStart((current) => ({ id, adopt: id, key: current.key + 1 }));
+        selectModule("designer");
+      } else {
+        setFootprintStart((current) => ({ id, adopt: id, key: current.key + 1 }));
+        selectModule("footprint");
+      }
+    },
+    [selectModule],
+  );
 
   const openSettings = useCallback(
     (section: SettingsSection) => {
@@ -575,6 +637,10 @@ export default function App() {
         { id: "module:designer", label: t("menu.designer") },
         { id: "module:footprint", label: t("menu.footprintEditor") },
         { id: "frame", label: t("menu.frame"), disabled: !project },
+        { id: "migration", label: t("menu.migration"), disabled: !project },
+        { id: "libraryUpdate", label: t("menu.libraryUpdate"), disabled: !project },
+        { id: "libraryCheck", label: t("menu.libraryCheck") },
+        { id: "datasheets", label: t("menu.datasheets") },
         { id: "snippets", label: t("menu.snippets") },
         { id: "module:extensions", label: t("modules.extensions") },
         { id: "settings", label: t("menu.settings") },
@@ -640,7 +706,7 @@ export default function App() {
     else if (id === "save") void save();
     else if (id === "saveAs") void saveAs();
     else if (id === "close") closeProject();
-    else if (id === "projectDetails") selectModule("project");
+    else if (id === "projectDetails") selectModule("details");
     else if (id === "insertGraphic") setGraphicRequest((seq) => seq + 1);
     else if (id === "snippets") setDialog({ kind: "snippets" });
     else if (id === "frame" || id === "pdf" || id === "print" || id === "snippetSave" || id === "snippetInsert") {
@@ -655,6 +721,10 @@ export default function App() {
     else if (id === "readiness") showReadiness();
     else if (id === "gerber") setDialog({ kind: "gerber" });
     else if (id === "bom") setDialog({ kind: "bom" });
+    else if (id === "migration") setDialog({ kind: "migration" });
+    else if (id === "libraryUpdate") setDialog({ kind: "libraryUpdate" });
+    else if (id === "libraryCheck") setDialog({ kind: "libraryCheck" });
+    else if (id === "datasheets") setDialog({ kind: "datasheets" });
     else if (id === "stepExport") {
       selectModule("view3d");
       setStepRequested(true);
@@ -699,6 +769,7 @@ export default function App() {
         menu={<MenuBar menus={menus} label={t("menu.label")} onCommand={onMenu} />}
         hasProject={project !== null}
         canSave={canSave}
+        unsaved={project?.dirty ?? false}
         onNew={newProject}
         onOpen={openProject}
         onSave={() => void save()}
@@ -712,26 +783,44 @@ export default function App() {
         projectName={project?.name ?? null}
         onHelp={() => onMenu("handbook")}
         onSettings={() => onMenu("settings")}
+        onReport={() => setDialog({ kind: "report" })}
       />
+      {/* "Projekte" is the start page, with a project open too; the blue side bar only without one. */}
       <div className={module === "project" && !project ? "workspace workspace-start" : "workspace"}>
         {module === "project" && !project ? (
           <StartSidebar onCommand={onMenu} />
         ) : (
           <ModuleRail active={module} hasProject={project !== null} onSelect={selectModule} />
         )}
-        <main className={(project && module !== "project") || module === "settings" || module === "designer" || module === "footprint" || module === "extensions" || module === "help" ? "content content-flush" : "content"}>
+        <main className={(project && module !== "project" && module !== "details") || module === "settings" || module === "designer" || module === "footprint" || module === "extensions" || module === "help" ? "content content-flush" : "content"}>
           {module === "designer" ? (
             <SymbolEditorPanel
+              key={symbolStart.key}
+              start={symbolStart.id}
+              adopt={project ? symbolStart.adopt : null}
               onSaved={() => undefined}
+              onAdopted={() => onSchematicDirty(true)}
               onOpenFootprintEditor={(id) => {
-                setFootprintStart((current) => ({ id, key: current.key + 1 }));
+                setFootprintStart((current) => ({ id, adopt: null, key: current.key + 1 }));
                 selectModule("footprint");
               }}
             />
           ) : module === "footprint" ? (
-            <FootprintEditorPanel key={footprintStart.key} start={footprintStart.id} onSaved={() => undefined} />
+            <FootprintEditorPanel
+              key={footprintStart.key}
+              start={footprintStart.id}
+              adopt={project ? footprintStart.adopt : null}
+              onSaved={() => undefined}
+              onAdopted={() => onSchematicDirty(true)}
+            />
           ) : project && module === "assign" ? (
-            <AssignPanel key={documentKey} onApplied={() => onSchematicDirty(true)} onPending={setAssignPending} onError={showError} />
+            <AssignPanel
+              key={documentKey}
+              onApplied={() => onSchematicDirty(true)}
+              onPending={setAssignPending}
+              onError={showError}
+              onEditOwn={(id) => editOwn("footprint", id)}
+            />
           ) : module === "extensions" ? (
             <ExtensionsPanel hasProject={project !== null} />
           ) : module === "help" ? (
@@ -781,6 +870,7 @@ export default function App() {
               onJump={jumpTo}
               display={settings?.pcb}
               onSettingsChanged={loadSettings}
+              onEditOwn={(id) => editOwn("footprint", id)}
             />
           ) : project && module === "schematic" ? (
             <SchematicEditor
@@ -794,8 +884,9 @@ export default function App() {
               onSelectionCount={setSchematicSelected}
               projectName={project?.name}
               display={settings?.schematic}
+              onEditOwn={editOwn}
             />
-          ) : project ? (
+          ) : project && module === "details" ? (
             <ProjectPanel
               key={documentKey}
               project={project}
@@ -821,7 +912,7 @@ export default function App() {
         </main>
       </div>
       <footer className="statusbar">
-        <span role="status" className={project?.dirty ? "status-dirty" : undefined}>
+        <span role="status" className={project ? (project.dirty ? "status-dirty" : "status-saved") : undefined}>
           {statusText}
         </span>
         <span className="statusbar-path" title={project?.path}>
@@ -844,6 +935,11 @@ export default function App() {
             {t(update.available.kind === "security" ? "update.statusSecurity" : "update.statusFeature", {
               version: update.available.version,
             })}
+          </button>
+        )}
+        {newLibrary && (
+          <button type="button" className="status-link" onClick={() => openSettings("libraries")}>
+            {t("libraryDownload.statusline")}
           </button>
         )}
         {cloudStatus && <span className="status-warning">{t(`cloud.status.${cloudStatus}`)}</span>}
@@ -870,7 +966,7 @@ export default function App() {
           onCancel={() => setDialog(null)}
           onCreate={async (location, name, description, ownFolder, outline, example) => {
             // Board size and example circuit are part of the new project, not undoable steps.
-            adopt(await backend.createProject(location, name, description, ownFolder, outline, example), "created");
+            enter(await backend.createProject(location, name, description, ownFolder, outline, example), "created");
             setDialog(null);
           }}
         />
@@ -955,6 +1051,66 @@ export default function App() {
       )}
       {dialog?.kind === "gerber" && <GerberViewer onClose={closeDialog} onError={showError} />}
       {dialog?.kind === "bom" && <BomDialog onClose={closeDialog} onError={showError} />}
+      {dialog?.kind === "migrationHint" && (
+        <Modal title={t("migration.hintTitle")} onEscape={closeDialog}>
+          <p>{t("migration.hintText", { count: dialog.count })}</p>
+          <div className="modal-actions">
+            <button
+              type="button"
+              onClick={() => {
+                skipMigration(dialog.path);
+                closeDialog();
+              }}
+            >
+              {t("migration.hintNever")}
+            </button>
+            <button type="button" onClick={closeDialog}>
+              {t("migration.hintLater")}
+            </button>
+            <button type="button" className="primary" onClick={() => setDialog({ kind: "migration" })}>
+              {t("migration.hintShow")}
+            </button>
+          </div>
+        </Modal>
+      )}
+      {dialog?.kind === "migration" && (
+        <MigrationDialog
+          onClose={closeDialog}
+          onError={showError}
+          onApplied={() => {
+            onSchematicDirty(true);
+            setDocumentKey((key) => key + 1);
+          }}
+          onAssign={() => {
+            closeDialog();
+            selectModule("assign");
+          }}
+        />
+      )}
+      {dialog?.kind === "libraryUpdate" && (
+        <LibraryUpdateDialog
+          onClose={closeDialog}
+          onError={showError}
+          onApplied={() => {
+            onSchematicDirty(true);
+            setDocumentKey((key) => key + 1);
+          }}
+        />
+      )}
+      {dialog?.kind === "libraryCheck" && (
+        <LibraryCheckDialog
+          onClose={closeDialog}
+          onError={showError}
+          onEdit={(kind, id) => {
+            closeDialog();
+            const start = (current: { key: number }) => ({ id, adopt: null, key: current.key + 1 });
+            if (kind === "symbol") setSymbolStart(start);
+            else setFootprintStart(start);
+            selectModule(kind === "symbol" ? "designer" : "footprint");
+          }}
+        />
+      )}
+      {dialog?.kind === "datasheets" && <DatasheetDialog onClose={closeDialog} onError={showError} />}
       {dialog?.kind === "snippets" && (
         <SnippetManager
           canCreate={inSchematic && schematicSelected > 0}
@@ -975,6 +1131,19 @@ export default function App() {
           onLicenses={() => {
             setDialog(null);
             openHelp("third-party");
+          }}
+        />
+      )}
+      {dialog?.kind === "upgrade" && (
+        <UpgradeDialog
+          name={dialog.path.split(/[\\/]/).pop()?.replace(/\.tronic$/i, "") ?? dialog.path}
+          from={dialog.from}
+          to={dialog.to}
+          onCancel={() => setDialog(null)}
+          onSave={() => {
+            const { path } = dialog;
+            setDialog(null);
+            void openPath(path, true);
           }}
         />
       )}
@@ -999,7 +1168,7 @@ export default function App() {
           onRestore={async (entry) => {
             setDialog(null);
             try {
-              adopt(await backend.recoverProject(entry.path), "recovered");
+              enter(await backend.recoverProject(entry.path), "recovered");
             } catch (error) {
               showError(error);
             }
@@ -1015,6 +1184,7 @@ export default function App() {
           }}
         />
       )}
+      {dialog?.kind === "report" && <ReportDialog errors={shownErrors.current} onClose={closeDialog} />}
       {dialog?.kind === "error" && (
         <ErrorDialog error={dialog.error} onClose={() => setDialog(null)} />
       )}

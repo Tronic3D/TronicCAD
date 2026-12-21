@@ -14,14 +14,28 @@ pub struct Circle {
     pub r: f64,
 }
 
+/// A hole through a board: round, or a slot milled from `a` to `b`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hole {
+    pub a: (f64, f64),
+    pub b: (f64, f64),
+    pub r: f64,
+}
+
+impl Hole {
+    pub fn middle(&self) -> (f64, f64) {
+        ((self.a.0 + self.b.0) / 2.0, (self.a.1 + self.b.1) / 2.0)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Solid {
-    /// A polygon extruded from `z0` to `z1`, with round holes through it.
+    /// A polygon extruded from `z0` to `z1`, with holes through it.
     Prism {
         name: String,
         color: [u8; 3],
         outline: Vec<(f64, f64)>,
-        holes: Vec<Circle>,
+        holes: Vec<Hole>,
         z0: f64,
         z1: f64,
     },
@@ -177,6 +191,70 @@ impl Writer {
         ]
     }
 
+    /// A slot from `z0` to `z1`: its edges at both ends, counter-clockwise seen
+    /// from above, and its walls, two planes and two half cylinders.
+    fn slot(&mut self, hole: &Hole, z0: f64, z1: f64) -> ([Id; 4], [Id; 4], Vec<Id>) {
+        let (a, b, r) = (hole.a, hole.b, hole.r);
+        let length = (b.0 - a.0).hypot(b.1 - a.1);
+        let along = [(b.0 - a.0) / length, (b.1 - a.1) / length, 0.0];
+        let left = [-along[1], along[0], 0.0];
+        let beside =
+            |c: (f64, f64), way: f64, z: f64| [c.0 + way * r * left[0], c.1 + way * r * left[1], z];
+        let corners = |z: f64| {
+            [
+                beside(a, -1.0, z),
+                beside(b, -1.0, z),
+                beside(b, 1.0, z),
+                beside(a, 1.0, z),
+            ]
+        };
+        let mut ends = Vec::with_capacity(2);
+        for z in [z0, z1] {
+            let at = corners(z);
+            let v = at.map(|p| self.vertex(p));
+            let there = self.line((v[0], at[0]), (v[1], at[1]));
+            let around_b = self.arc(b, r, z, v[1], v[2]);
+            let back = self.line((v[2], at[2]), (v[3], at[3]));
+            let around_a = self.arc(a, r, z, v[3], v[0]);
+            ends.push((v, at, [there, around_b, back, around_a]));
+        }
+        let (high, low) = (ends[1], ends[0]);
+        let rising: [Id; 4] =
+            std::array::from_fn(|i| self.line((low.0[i], low.1[i]), (high.0[i], high.1[i])));
+        let back = along.map(|v| -v);
+        let surfaces = [
+            self.plane(low.1[0], left, back),
+            self.pipe(b, r, z0),
+            self.plane(low.1[2], left.map(|v| -v), along),
+            self.pipe(a, r, z0),
+        ];
+        let walls = (0..4)
+            .map(|i| {
+                let edges = vec![
+                    Use(rising[i], true),
+                    Use(high.2[i], true),
+                    Use(rising[(i + 1) % 4], false),
+                    Use(low.2[i], false),
+                ];
+                // The outside of a cylinder is the board here.
+                self.face(surfaces[i], i % 2 == 0, &[edges])
+            })
+            .collect();
+        (low.2, high.2, walls)
+    }
+
+    /// Counter-clockwise on a circle from one vertex to the other.
+    fn arc(&mut self, c: (f64, f64), r: f64, z: f64, from: Id, to: Id) -> Id {
+        let placement = self.placement([c.0, c.1, z], UP, X);
+        let circle = self.add(format!("CIRCLE('',{placement},{})", real(r)));
+        self.add(format!("EDGE_CURVE('',{from},{to},{circle},.T.)"))
+    }
+
+    fn pipe(&mut self, c: (f64, f64), r: f64, z: f64) -> Id {
+        let placement = self.placement([c.0, c.1, z], UP, X);
+        self.add(format!("CYLINDRICAL_SURFACE('',{placement},{})", real(r)))
+    }
+
     fn shell(&mut self, name: &str, faces: &[Id]) -> Id {
         let list: Vec<String> = faces.iter().map(Id::to_string).collect();
         let shell = self.add(format!("CLOSED_SHELL('',({}))", list.join(",")));
@@ -237,7 +315,7 @@ fn prism(
     w: &mut Writer,
     name: &str,
     outline: &[(f64, f64)],
-    holes: &[Circle],
+    holes: &[Hole],
     z0: f64,
     z1: f64,
 ) -> Id {
@@ -268,12 +346,24 @@ fn prism(
         .map(|e| Use(*e, false))
         .collect::<Vec<_>>()];
     for hole in holes {
-        let (low, a0, b0) = w.ring(*hole, z0);
-        let (high, a1, b1) = w.ring(*hole, z1);
+        if hole.a != hole.b {
+            let (low, high, walls) = w.slot(hole, z0, z1);
+            top_loops.push(high.iter().rev().map(|e| Use(*e, false)).collect());
+            bottom_loops.push(low.iter().map(|e| Use(*e, true)).collect());
+            faces.extend(walls);
+            continue;
+        }
+        let circle = Circle {
+            x: hole.a.0,
+            y: hole.a.1,
+            r: hole.r,
+        };
+        let (low, a0, b0) = w.ring(circle, z0);
+        let (high, a1, b1) = w.ring(circle, z1);
         // Seen from above a hole runs clockwise in the top face.
         top_loops.push(vec![Use(high.lower, false), Use(high.upper, false)]);
         bottom_loops.push(vec![Use(low.upper, true), Use(low.lower, true)]);
-        faces.extend(w.wall(*hole, z0, &low, &high, [a0, b0, a1, b1], false));
+        faces.extend(w.wall(circle, z0, &low, &high, [a0, b0, a1, b1], false));
     }
     let top_plane = w.plane([0.0, 0.0, z1], UP, X);
     faces.push(w.face(top_plane, true, &top_loops));
@@ -409,26 +499,31 @@ mod tests {
             // Clockwise on purpose: it is turned round.
             outline: vec![(0.0, 0.0), (0.0, 30.0), (40.0, 30.0), (40.0, 0.0)],
             holes: vec![
-                Circle {
-                    x: 10.0,
-                    y: 10.0,
+                Hole {
+                    a: (10.0, 10.0),
+                    b: (10.0, 10.0),
                     r: 1.5,
                 },
-                Circle {
-                    x: 30.0,
-                    y: 20.0,
+                Hole {
+                    a: (30.0, 20.0),
+                    b: (30.0, 20.0),
                     r: 0.4,
+                },
+                Hole {
+                    a: (20.0, 10.0),
+                    b: (23.0, 14.0),
+                    r: 0.5,
                 },
             ],
             z0: -1.6,
             z1: 0.0,
         });
         let uses = edge_uses(&text);
-        // 4 × 3 edges of the prism, 2 holes × 6 edges.
-        assert_eq!(uses.len(), 24);
+        // 4 × 3 edges of the prism, 2 holes × 6 edges, a slot of 3 × 4.
+        assert_eq!(uses.len(), 36);
         assert!(uses.values().all(|u| *u == (1, 1)), "{uses:?}");
-        assert_eq!(text.matches("ADVANCED_FACE").count(), 2 + 4 + 2 * 2);
-        assert_eq!(text.matches("CYLINDRICAL_SURFACE").count(), 2);
+        assert_eq!(text.matches("ADVANCED_FACE").count(), 2 + 4 + 2 * 2 + 4);
+        assert_eq!(text.matches("CYLINDRICAL_SURFACE").count(), 4);
     }
 
     #[test]

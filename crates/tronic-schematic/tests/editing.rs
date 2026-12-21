@@ -24,6 +24,7 @@ fn two_pin() -> SymbolDef {
         style: PinStyle::Line,
     };
     SymbolDef {
+        units: Vec::new(),
         id: "t:r".to_owned(),
         name: "R".to_owned(),
         category: "resistors".to_owned(),
@@ -74,6 +75,7 @@ fn place(editor: &mut Editor, sheet: ElementId, x: i64, y: i64) -> ElementId {
             rotation: Rotation::R0,
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap()
         .created[0]
@@ -227,6 +229,7 @@ fn global_labels_and_supplies_connect_across_sheets_and_cross_reference() {
             rotation: Rotation::R0,
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap();
     }
@@ -261,6 +264,7 @@ fn a_supply_and_a_global_label_of_one_name_are_one_net() {
         rotation: Rotation::R0,
         mirror: false,
         footprint: None,
+        slot: None,
     })
     .unwrap();
     assert!(connected(&e, "R1.1", "R1.2"));
@@ -512,6 +516,7 @@ fn a_failing_command_changes_nothing_and_adds_no_undo_step() {
             rotation: Rotation::R0,
             mirror: false,
             footprint: None,
+            slot: None,
         }),
         Err(EditError::UnknownSymbol(_))
     ));
@@ -628,6 +633,8 @@ fn normalization_keeps_connectivity_on_random_wires() {
             components.push(Component {
                 reference_at: None,
                 value_at: None,
+                unit: None,
+                alternate: false,
                 id: 100 + n,
                 symbol: "t:r".to_owned(),
                 reference: format!("R{}", n + 1),
@@ -762,6 +769,7 @@ fn a_part_placed_in_a_package_gets_it_in_one_undo_step() {
             rotation: Rotation::R0,
             mirror: false,
             footprint: Some("chip:0402".to_owned()),
+            slot: None,
         })
         .unwrap()
         .created[0];
@@ -855,6 +863,7 @@ fn a_label_on_a_pin_points_away_from_the_part() {
         rotation: Rotation::R90,
         mirror: false,
         footprint: None,
+        slot: None,
     })
     .unwrap();
     assert_eq!(label_at(&mut e, Point::grid(22, 0)), Rotation::R0, "right");

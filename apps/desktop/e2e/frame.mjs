@@ -55,11 +55,11 @@ try {
     await statusIs(page, "Projekt angelegt");
     await page.getByRole("button", { name: "Schaltplan öffnen" }).click();
     await page.locator(".editor-canvas").waitFor();
-    const symbols = await invoke(page, "library_list");
-    const resistor = symbols.find((symbol) => symbol.id === "device:resistor") ?? symbols.find((symbol) => /resistor/i.test(symbol.id));
+    // The built-in resistor is no longer listed, but older projects and the
+    // examples still place it.
     await invoke(page, "schematic_apply", {
       viewSheet: 1,
-      command: { type: "place_component", sheet: 1, symbol: resistor.id, at: { x: 100 * 1_270_000, y: 80 * 1_270_000 }, rotation: 0, mirror: false },
+      command: { type: "place_component", sheet: 1, symbol: "device:resistor", at: { x: 100 * 1_270_000, y: 80 * 1_270_000 }, rotation: 0, mirror: false },
     });
     const { sheet } = await invoke(page, "schematic_view", { sheet: 1 });
     assert(sheet.components.length === 1, "one part");

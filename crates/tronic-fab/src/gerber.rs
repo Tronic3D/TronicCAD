@@ -3,7 +3,8 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
-use tronic_pcb::PadShape;
+use tronic_pcb::geom::Shape;
+use tronic_pcb::{pad_area, PadForm, PadShape};
 use tronic_schematic::Point;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,11 +13,47 @@ pub enum Polarity {
     Negative,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum Aperture {
     Circle(i64),
     Rect(i64, i64),
     Oblong(i64, i64),
+    /// Everything within a radius of two or four corners, relative to the
+    /// flash, with Y pointing up as in the file.
+    Around(Vec<(i64, i64)>, i64),
+}
+
+/// The macro for [`Aperture::Around`]: the area between the corners, with
+/// strokes and discs of twice the radius along its edge.
+fn around_macro(code: u32, corners: &[(i64, i64)], radius: i64) -> String {
+    let mut out = format!("%AMPAD{code}*\n");
+    if corners.len() > 2 {
+        let _ = write!(out, "4,1,{}", corners.len());
+        for (x, y) in corners.iter().chain(corners.first()) {
+            let _ = write!(out, ",{},{}", mm(*x), mm(*y));
+        }
+        out.push_str(",0*\n");
+    }
+    if radius > 0 {
+        let width = mm(2 * radius);
+        let edges = if corners.len() > 2 { corners.len() } else { 1 };
+        for i in 0..edges {
+            let (a, b) = (corners[i], corners[(i + 1) % corners.len()]);
+            let _ = writeln!(
+                out,
+                "20,1,{width},{},{},{},{},0*",
+                mm(a.0),
+                mm(a.1),
+                mm(b.0),
+                mm(b.1)
+            );
+        }
+        for (x, y) in corners {
+            let _ = writeln!(out, "1,1,{width},{},{},0*", mm(*x), mm(*y));
+        }
+    }
+    out.push_str("%\n");
+    out
 }
 
 pub struct Gerber {
@@ -103,6 +140,52 @@ impl Gerber {
         self.position = Some(at);
     }
 
+    /// A pad, its edge moved outwards by `margin`.
+    pub fn flash_pad(
+        &mut self,
+        at: Point,
+        shape: PadShape,
+        size: Point,
+        form: PadForm,
+        margin: i64,
+    ) {
+        if form.is_plain() {
+            let size = Point::new(size.x + 2 * margin, size.y + 2 * margin);
+            return self.flash(at, shape, size);
+        }
+        let corner = |p: (f64, f64)| (p.0.round() as i64, -p.1.round() as i64);
+        let area = pad_area(Point::new(0, 0), size, shape, form).grown(margin as f64);
+        let aperture = match area {
+            Shape::Capsule { a, b, r } if a == b => Aperture::Circle((2.0 * r).round() as i64),
+            Shape::Capsule { a, b, r } => {
+                Aperture::Around(vec![corner(a), corner(b)], r.round() as i64)
+            }
+            Shape::Box { min, max } => Aperture::Rect(
+                (max.0 - min.0).round() as i64,
+                (max.1 - min.1).round() as i64,
+            ),
+            Shape::Hull { corners, r } => {
+                Aperture::Around(corners.map(corner).to_vec(), r.round() as i64)
+            }
+        };
+        self.set_dark(true);
+        self.select(aperture);
+        let _ = writeln!(self.body, "{}D03*", Self::coordinate(at));
+        self.position = Some(at);
+    }
+
+    /// Further copper of a composed pad: an area, and where it grows by
+    /// `margin`, a stroke along its edge.
+    pub fn area(&mut self, contour: &[Point], margin: i64) {
+        self.set_dark(true);
+        self.region(contour);
+        if margin > 0 {
+            for (i, point) in contour.iter().enumerate() {
+                self.stroke(*point, contour[(i + 1) % contour.len()], 2 * margin);
+            }
+        }
+    }
+
     fn region(&mut self, contour: &[Point]) {
         let Some(first) = contour.first() else {
             return;
@@ -133,6 +216,10 @@ impl Gerber {
                 Aperture::Circle(d) => writeln!(out, "%ADD{code}C,{}*%", mm(*d)),
                 Aperture::Rect(w, h) => writeln!(out, "%ADD{code}R,{}X{}*%", mm(*w), mm(*h)),
                 Aperture::Oblong(w, h) => writeln!(out, "%ADD{code}O,{}X{}*%", mm(*w), mm(*h)),
+                Aperture::Around(corners, radius) => {
+                    out.push_str(&around_macro(*code, corners, *radius));
+                    writeln!(out, "%ADD{code}PAD{code}*%")
+                }
             };
         }
         out.push_str("G01*\n");

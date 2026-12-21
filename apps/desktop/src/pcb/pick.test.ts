@@ -54,13 +54,19 @@ describe("picking with the select tool", () => {
     expect(pick(6, 4.5)).toBe(10);
   });
 
-  it("reaches a second zone lying on a larger one", () => {
-    expect(pick(25, 25)).toBe(3);
+  it("takes nothing inside a zone, so the click starts a selection box", () => {
+    expect(pick(25, 25)).toBeNull();
+    expect(pick(10, 40)).toBeNull();
   });
 
-  it("takes the zone of the active layer where zones lie on top of each other", () => {
-    expect(pick(10, 40, 0)).toBe(1);
-    expect(pick(10, 40, 1)).toBe(2);
+  it("reaches a second zone lying on a larger one at its edge", () => {
+    expect(pick(20, 25)).toBe(3);
+    expect(pick(25, 30)).toBe(3);
+  });
+
+  it("takes the zone of the active layer where edges lie on top of each other", () => {
+    expect(pick(0, 40, 0)).toBe(1);
+    expect(pick(0, 40, 1)).toBe(2);
   });
 
   it("takes the inside of a keepout only where nothing else lies", () => {
@@ -69,7 +75,7 @@ describe("picking with the select tool", () => {
 
   it("puts all drawings first while a drawing layer is worked on", () => {
     expect(pick(6, 4.5, 0, true)).toBe(10);
-    expect(pick(25, 25, 0, true)).toBe(3);
+    expect(pick(20, 25, 0, true)).toBe(3);
   });
 
   it("finds nothing next to the board", () => {

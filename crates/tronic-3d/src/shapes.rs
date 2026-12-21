@@ -301,6 +301,7 @@ mod tests {
 
     fn instance(rotation: Rotation, bottom: bool) -> FootprintInstance {
         FootprintInstance {
+            source: None,
             id: 1,
             reference: "U1".to_owned(),
             value: String::new(),

@@ -9,6 +9,7 @@ pub mod areas;
 pub mod autosave;
 pub mod compare;
 pub mod format;
+pub mod library_check;
 pub mod library_folder;
 pub mod location;
 pub mod session;

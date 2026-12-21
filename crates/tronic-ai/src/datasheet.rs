@@ -64,6 +64,28 @@ pub fn pdf_pages(bytes: &[u8]) -> Result<Vec<String>, DatasheetError> {
     Ok(pages)
 }
 
+/// The text of the first page alone, which is quick also for a long PDF.
+pub fn first_page_text(bytes: &[u8]) -> Result<String, DatasheetError> {
+    if bytes.len() > MAX_PDF_BYTES {
+        return Err(DatasheetError::TooLarge);
+    }
+    if !bytes.starts_with(b"%PDF") {
+        return Err(DatasheetError::Unreadable);
+    }
+    let read = std::panic::catch_unwind(|| {
+        let document = pdf_extract::Document::load_mem(bytes).ok()?;
+        let mut text = String::new();
+        let mut output = pdf_extract::PlainTextOutput::new(&mut text);
+        pdf_extract::output_doc_page(&document, &mut output, 1).ok()?;
+        Some(text)
+    });
+    let text = tidy(&read.ok().flatten().ok_or(DatasheetError::Unreadable)?);
+    if text.trim().is_empty() {
+        return Err(DatasheetError::NoText);
+    }
+    Ok(text)
+}
+
 /// What a page is about, as far as a part needs it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -471,6 +493,7 @@ fn pad_of(value: &Value) -> Result<PadDef, &'static str> {
     let width = mm(field("width")).ok_or("width")?;
     let height = mm(field("height")).ok_or("height")?;
     Ok(PadDef {
+        slot: None,
         number,
         at: Point::new(
             position(field("x")).ok_or("x")?,
@@ -482,6 +505,8 @@ fn pad_of(value: &Value) -> Result<PadDef, &'static str> {
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     })
 }
 
@@ -767,5 +792,11 @@ mod pdf_tests {
         assert!(pages[0].contains("TST358"), "{:?}", pages[0]);
         assert!(pages[1].contains("Pin 8 VCC power"), "{:?}", pages[1]);
         assert_eq!(page_topic(&pages[1]), Some(PageTopic::Pins));
+        // The first page alone reads the same.
+        assert_eq!(first_page_text(bytes).unwrap(), pages[0]);
+        assert_eq!(
+            first_page_text(b"%PDF-1.4 broken"),
+            Err(DatasheetError::Unreadable)
+        );
     }
 }

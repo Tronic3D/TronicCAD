@@ -85,7 +85,8 @@ fn the_test_library_is_read_with_its_changes_noted() {
     assert_eq!(footprint.footprint.pads.len(), 2);
     assert_eq!(footprint.footprint.pads[0].at.x, -912_500);
     assert_eq!(footprint.footprint.silk.len(), 2);
-    assert_eq!(footprint.changes, ["model", "roundrect"]);
+    assert_eq!(footprint.changes, ["model"]);
+    assert!(footprint.footprint.pads.iter().all(|p| p.form.corner > 0));
     // The model it names, as a WRL file that only exists as STEP.
     let model = footprint.model.unwrap();
     assert_eq!(model.rotate, [0.0, 0.0, 90.0]);
@@ -132,6 +133,13 @@ fn kicads_own_libraries_where_installed() {
     )
     .unwrap();
     assert_eq!(lm358.symbol.pins.len(), 8, "both op amps and the supply");
+    tronic_schematic::validate_symbol(&lm358.symbol).unwrap();
+    assert_eq!(lm358.symbol.units.len(), 3, "and each by itself");
+    let gates = index.symbol_file("74xx").unwrap();
+    let nand = load_symbol(&gates, "74xx", "74HC00", "KiCad", KICAD_LICENSE).unwrap();
+    tronic_schematic::validate_symbol(&nand.symbol).unwrap();
+    assert_eq!(nand.symbol.units.len(), 5);
+    assert!(nand.symbol.units[0].alternate.is_some(), "De Morgan");
     let file = index
         .footprint_file("Resistor_SMD", "R_0805_2012Metric")
         .unwrap();
@@ -388,6 +396,56 @@ fn a_test_schematic_connects_as_drawn() {
     );
     assert_eq!(import.notes.0.get("drawing"), Some(&1));
     assert_eq!(import.notes.0.get("wireSplit"), Some(&1));
+}
+
+/// The units of a part stay where they are, one of them in its second
+/// drawing; only a part whose units do not fit together, here one placed
+/// twice, is drawn as a whole beside the sheet.
+#[test]
+fn units_of_a_part_stay_where_they_are() {
+    use tronic_schematic::{Connectivity, Netlist, Point};
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/units/Units.kicad_sch");
+    let import = tronic_kicad::import_schematic(&path).unwrap();
+    let doc = &import.schematic;
+    let mut shown: Vec<(String, bool, Point)> = doc.sheets[0]
+        .components
+        .iter()
+        .filter(|c| c.reference == "U1")
+        .map(|c| (c.shown_reference(), c.alternate, c.at))
+        .collect();
+    shown.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        shown,
+        [
+            ("U1A".to_owned(), false, Point::new(50_800_000, 50_800_000)),
+            ("U1B".to_owned(), true, Point::new(81_280_000, 50_800_000)),
+            ("U1C".to_owned(), false, Point::new(50_800_000, 76_200_000)),
+        ]
+    );
+    let netlist = Netlist::build(doc, &Connectivity::analyze(doc));
+    let nodes = |name: &str| -> Vec<String> {
+        let net = netlist.nets.iter().find(|net| net.name.contains(name));
+        let mut all: Vec<String> = net
+            .unwrap()
+            .nodes
+            .iter()
+            .map(|n| format!("{}.{}", n.reference, n.pin))
+            .collect();
+        all.sort();
+        all
+    };
+    assert_eq!(nodes("MID"), ["U1.2", "U1.3"]);
+    assert!(
+        nodes("VCC").contains(&"U1.8".to_owned()),
+        "the invisible supply"
+    );
+    let whole: Vec<_> = doc.sheets[0]
+        .components
+        .iter()
+        .filter(|c| c.reference == "U2")
+        .collect();
+    assert_eq!((whole.len(), whole[0].unit.is_none()), (1, true));
+    assert_eq!(import.notes.0.get("unitsParked"), Some(&1));
 }
 
 /// A schematic written for this test with what large KiCad projects use:

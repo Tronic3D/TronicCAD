@@ -17,6 +17,7 @@ import type { FrameDrawing } from "./frame";
 import { isRecording } from "./printout";
 import { MIN_TEXT_PX, TextField, textAnchor } from "./texts";
 import { Clip, Component, Graphic, Label, PinDef, Point, Rotation, SchematicView, Segment, SymbolDef, Violation } from "./types";
+import { shownReference, symbolOf } from "./units";
 
 const FONT = '"Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif';
 
@@ -386,7 +387,7 @@ function drawComponent(
       ctx.setLineDash([]);
     }
     ctx.fillStyle = selected || moved ? color.selected : field === "reference" ? color.reference : color.value;
-    ctx.fillText(field === "reference" ? component.reference : component.value, toGrid(anchor.x), toGrid(anchor.y));
+    ctx.fillText(field === "reference" ? shownReference(component) : component.value, toGrid(anchor.x), toGrid(anchor.y));
   }
 }
 
@@ -593,7 +594,7 @@ function drawSceneWith(
 
   // Components.
   for (const component of sheet.components) {
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     if (!symbol) continue;
     const moved = delta(component.id);
     const shown = moved ? { ...component, at: offsetPoint(component.at, moved) } : component;
@@ -660,7 +661,7 @@ function drawSceneWith(
     if (violation.sheet !== sheet.id) continue;
     const x = toGrid(violation.at.x);
     const y = toGrid(violation.at.y);
-    const style = violation.severity === "error" ? color.error : color.warning;
+    const style = violation.severity === "error" ? color.error : violation.severity === "note" ? color.reference : color.warning;
     ctx.strokeStyle = style;
     ctx.lineWidth = Math.max(0.15, 2 / camera.scale);
     ctx.beginPath();
@@ -743,7 +744,7 @@ function drawClipIn(frame: Frame, clip: Clip, symbols: Record<string, SymbolDef>
     ctx.stroke();
   }
   for (const component of clip.components) {
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     if (symbol) drawComponent(frame, { ...component, at: offsetPoint(component.at, delta) }, symbol, false);
   }
   for (const label of clip.labels) {

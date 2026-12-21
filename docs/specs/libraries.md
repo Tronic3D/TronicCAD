@@ -146,9 +146,16 @@ Während ein Bauteil geschrieben oder gelöscht wird, liegt `tronic-library.lock
 - Die alte Datei bleibt als Sicherung liegen. Die Einstellung `own_library_migrated` hält die Zahl fest, und die Einstellungen nennen sie mit dem Pfad der alten Datei.
 - Bis zur Übernahme, etwa wenn sie scheitert, werden die Bauteile der alten Datei weiter gelesen.
 
+## Austausch als Bibliotheksdatei
+
+Seit 14.12.2026 geschieht das im Symboleditor (Bauteileditor), nicht mehr im Schaltplan; dort sind die Knöpfe „Eigenes Bauteil“, „Bibliothek importieren“ und „Eigene Bauteile exportieren“ samt den Befehlen `library_create_part`, `library_import` und `library_export` entfallen. Beide Knöpfe wirken auf die Bibliothek, die rechts unter „Bibliothek“ gewählt ist.
+
+- **Importieren …** (`own_library_import`, `path`, `library`): liest eine `.troniclib` (`tronic_library::decode_full`). Jedes Symbol heißt danach `own:<Name>` wie ein im Editor gespeichertes. Bringt die Datei den Footprint des Symbols mit, wird er unter demselben Namen gespeichert, ein eingebettetes 3D-Modell als STL. Nennt das Symbol nur einen Footprint (eingebaut oder aus einer Quelle), bleibt es bei diesem Verweis. Was es in einer der eigenen Bibliotheken schon gibt, bleibt unverändert (`existing`); unvollständige Teile werden ausgelassen (`invalid`). Die Antwort nennt beide Listen.
+- **Exportieren …** (`own_library_export`, `path`, `library`): schreibt alle Bauteile der Bibliothek mit Footprints und 3D-Modellen in eine `.troniclib` und nennt die Zahl. Eine leere Bibliothek ergibt `designer.nothingToExport`.
+
 ## Fehlercodes
 
-`library.io`, `library.notALibraryFolder`, `library.folderVersion`, `library.kicadFolder`, `library.locked`, `library.setupNeeded`, `designer.unknownLibrary`, `designer.partExists`, `designer.nameInOtherLibrary`, `sources.emptyFolder`, `sources.ownLibrary`, alle in vier Sprachen.
+`library.io`, `library.notALibrary`, `designer.nothingToExport`, `library.notALibraryFolder`, `library.folderVersion`, `library.kicadFolder`, `library.locked`, `library.setupNeeded`, `designer.unknownLibrary`, `designer.partExists`, `designer.nameInOtherLibrary`, `sources.emptyFolder`, `sources.ownLibrary`, alle in vier Sprachen.
 
 ## Abnahme und Nachweise
 
@@ -162,11 +169,11 @@ Während ein Bauteil geschrieben oder gelöscht wird, liegt `tronic-library.lock
 | Alte Datei wird einmal übernommen, Modell bleibt gleich, Datei bleibt | `own_library` Test `the_old_library_file_is_taken_over_once_and_kept` |
 | Ersetzen nur nach Rückfrage, Namen über Bibliotheken eindeutig | `saving_the_same_name_again_asks_first`, `a_new_library_is_set_up_added_and_remembered`, `SymbolEditorPanel.test.tsx` |
 | Einstellungen: neutraler Text, eigene Bibliothek oben, Rückfrage vor dem Einrichten | `SourcesSection.test.tsx` |
-| Im echten Programm: Speichern in den Ordner, Ersetzen, neue Bibliothek, Anzeige in den Einstellungen | `apps/desktop/e2e/designer.mjs` |
+| Bibliotheksdatei: Export mit Footprints, Import auf einem anderen Rechner, nichts wird ersetzt, Verweise bleiben | `own_library` Tests `exported_parts_come_in_on_another_computer_with_their_footprints_once`, `a_file_of_project_symbols_keeps_the_footprints_it_only_names`, `nothing_to_export_and_no_library_file_are_said_as_such`, `SymbolEditorPanel.test.tsx` |
+| Im echten Programm: Speichern in den Ordner, Ersetzen, Export und Import, neue Bibliothek, Anzeige in den Einstellungen | `apps/desktop/e2e/designer.mjs` |
 
 ## Geplant
 
-- Der Ordner `datasheets` wird noch nicht gelesen.
 - Eine Prüfung der Bibliothek (Symbole ohne Footprint, Footprints ohne Modell, fehlende Lizenz).
 - Ein Teil aus einem Projekt oder einer KiCad-Quelle in die eigene Bibliothek übernehmen.
 - Export einer TronicCAD-Bibliothek nach KiCad.
@@ -179,6 +186,8 @@ Während ein Bauteil geschrieben oder gelöscht wird, liegt `tronic-library.lock
 - Ein Bauteil der TronicCAD-Bibliothek lässt sich im Symboleditor unter „Kopie eines Symbols“ als Kopie laden: Symbol und Pins kommen mit, Name „<Name> (eigen)“. Die Kopie wird in einer eigenen Bibliothek gespeichert.
 
 ## Datenblätter
+
+Zuordnen vorhandener PDFs: [datasheets.md](datasheets.md).
 
 Code: `tronic_project::library_folder::store_datasheet`, Befehl `datasheet_store` (`apps/desktop/src-tauri/src/own_library.rs`).
 

@@ -25,7 +25,7 @@ Das Format ist von EasyEDA nicht als Norm veröffentlicht. Die Feldbedeutungen s
 | EasyEDA | TronicCAD |
 |---|---|
 | `LIB` mit `PAD` | Bauteil mit Footprint aus der Datei; Referenz und Wert aus den Texten `P` und `N`, Gehäuse aus `package` |
-| `PAD` (RECT, ELLIPSE, OVAL) | Pad: Rechteck, rund oder Langloch; Lage 1 oben, 2 unten, 11 durchkontaktiert mit Bohrung |
+| `PAD` (RECT, ELLIPSE, OVAL) | Pad: Rechteck, rund oder Langloch; Lage 1 oben, 2 unten, 11 durchkontaktiert mit Bohrung, auch als Langloch |
 | `PAD` POLYGON | Rechteck um das Polygon, mit Notiz |
 | Netz am Pad | Netz des Pads |
 | `TRACK` auf Kupfer | Leiterbahn je Strecke |
@@ -60,7 +60,7 @@ Der Anschlusspunkt eines Pins steht in der zweiten Feldgruppe. Die erste Gruppe 
 
 Jedes Symbol wird in die eigene Lage des Bauteils zurückgerechnet, so dass jeder Pin nach dem Platzieren genau, ohne Toleranz, an seiner EasyEDA-Stelle liegt; sonst träfe er seine Leitung nicht. EasyEDA speichert keine Spiegelung, sondern ein gespiegeltes Bauteil gespiegelt. Ist ein Symbol eine gedrehte oder gespiegelte Kopie eines schon übernommenen Symbols gleichen Namens, teilen beide das Symbol, und das Bauteil bekommt Drehung und Spiegelung. Pins müssen dafür genau übereinstimmen, Zeichnungen auf 2 µm, eine Linie darf in beiden Richtungen gezeichnet sein. Eine wirklich abweichende Kopie bekommt ein eigenes Symbol mit Notiz.
 
-Weggelassen und gezählt werden: Teile ohne Pins (Zeichnungsrahmen, Logos), Bilder, Texte und Zeichnungen außerhalb von Bauteilen, Buseinträge und unbekannte Formen. Doppelte Pinnummern werden mit `#2` usw. umbenannt. Einheiten eines Bauteils mit mehreren Einheiten (etwa `U1.1`) bleiben eigene Bauteile, mit Notiz.
+Weggelassen und gezählt werden: Teile ohne Pins (Zeichnungsrahmen, Logos), Bilder, Texte und Zeichnungen außerhalb von Bauteilen, Buseinträge und unbekannte Formen. Doppelte Pinnummern werden mit `#2` usw. umbenannt. Einheiten eines Bauteils (etwa `U1.1` und `U1.2`) werden die Teile eines Bauteils U1; kommt eine doppelt vor, bleiben sie eigene Bauteile, mit Notiz.
 
 ## Schaltplan und Leiterplatte zusammen
 
@@ -86,7 +86,7 @@ Jede Auslassung wird gezählt und nach dem Import angezeigt (Schlüssel `import.
 - Innenlagen über acht hinaus;
 - Bögen in Leiterbahnen werden in Strecken geteilt;
 - Ausschnitte im Umriss;
-- 3D-Modelle der Bauteile: Der Körper ist ein Quader über den Pads.
+- 3D-Modelle der Bauteile: Sie erscheinen nur als Footprint.
 
 ## Nachweise
 

@@ -58,6 +58,7 @@ fn main() -> std::io::Result<()> {
                 let holes: Vec<String> = image
                     .holes
                     .iter()
+                    .filter(|h| h.to.is_none())
                     .map(|h| {
                         format!(
                             "[{:.4},{:.4},{:.4}]",
@@ -67,7 +68,25 @@ fn main() -> std::io::Result<()> {
                         )
                     })
                     .collect();
-                let _ = write!(out, "\"holes\":[{}]", holes.join(","));
+                let slots: Vec<String> = image
+                    .holes
+                    .iter()
+                    .filter_map(|h| Some((h, h.to?)))
+                    .map(|(h, to)| {
+                        format!(
+                            "[{},{},{:.4}]",
+                            mm(h.at.x, h.at.y),
+                            mm(to.x, to.y),
+                            h.diameter as f64 / 1e6
+                        )
+                    })
+                    .collect();
+                let _ = write!(
+                    out,
+                    "\"holes\":[{}],\"slots\":[{}]",
+                    holes.join(","),
+                    slots.join(",")
+                );
             }
             Content::Error(error) => {
                 let _ = write!(out, "\"error\":\"{} line {}\"", error.code, error.line);

@@ -36,9 +36,16 @@ for path in sorted(directory.iterdir()):
         warnings.simplefilter("ignore", SyntaxWarning)
         if path.suffix == ".drl":
             theirs = ExcellonFile.open(path)
-            holes = sorted(key(o.x, o.y, o.tool.diameter) for o in theirs.objects if o.unit == MM)
+            holes = sorted(key(o.x, o.y, o.tool.diameter) for o in theirs.drills() if o.unit == MM)
             if holes != sorted(key(*h) for h in mine["holes"]):
-                errors.append(f"{path.name}: holes differ")
+                errors.append(f"{path.name}: holes differ ({len(holes)} against {len(mine['holes'])})")
+            # A slot by its two ends, in either order, and its width.
+            slots = sorted((*sorted([key(o.x1, o.y1), key(o.x2, o.y2)]), *key(o.tool.diameter)) for o in theirs.slots() if o.unit == MM)
+            if slots != sorted((*sorted([key(*a), key(*b)]), *key(d)) for a, b, d in mine["slots"]):
+                errors.append(f"{path.name}: slots differ ({len(slots)} against {len(mine['slots'])})")
+            if len(holes) + len(slots) != len(theirs.objects):
+                errors.append(f"{path.name}: objects that are neither hole nor slot, or not in millimetres")
+            print(f"{'FAIL ' if any(e.startswith(path.name) for e in errors) else 'ok   '} {path.name}: {len(holes)} holes, {len(slots)} slots")
             continue
         theirs = GerberFile.open(path, override_settings=None)
     flashes = sorted(key(o.x, o.y) for o in theirs.objects if isinstance(o, Flash))

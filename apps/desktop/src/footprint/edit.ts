@@ -1,13 +1,16 @@
 // Editing a footprint drawing: pads and graphics in nanometres, Y down.
 // Pure functions; the backend checks the result again when it is saved.
+import { mirrorForm, onPad, quarterTurn, slotLength, withSlot } from "../pcb/padShape";
 import type { PadDef } from "../designer/model";
 import type { Point } from "../pcb/types";
 import { shapePoints } from "./draw";
-import type { FootprintGraphic, FootprintShape } from "./types";
+import type { FootprintGraphic, FootprintShape, Opening } from "./types";
 
 export interface FootprintDrawing {
   pads: PadDef[];
   graphics: FootprintGraphic[];
+  /** Kept as they came; they move and mirror with the whole footprint. */
+  openings?: Opening[];
 }
 
 export type FootprintItem = { kind: "pad"; index: number } | { kind: "graphic"; index: number };
@@ -59,7 +62,7 @@ function shapeDistance(shape: FootprintShape, p: Point): number {
 export function hitItem(drawing: FootprintDrawing, p: Point, tolerance: number, visible: (graphic: FootprintGraphic) => boolean = () => true): FootprintItem | null {
   for (let index = drawing.pads.length - 1; index >= 0; index--) {
     const pad = drawing.pads[index] as PadDef;
-    if (Math.abs(p.x - pad.at.x) <= pad.size.x / 2 + tolerance / 2 && Math.abs(p.y - pad.at.y) <= pad.size.y / 2 + tolerance / 2) return { kind: "pad", index };
+    if (onPad(pad, p, tolerance / 2)) return { kind: "pad", index };
   }
   for (let index = drawing.graphics.length - 1; index >= 0; index--) {
     const graphic = drawing.graphics[index] as FootprintGraphic;
@@ -118,7 +121,7 @@ export function rotateShape(shape: FootprintShape): FootprintShape {
 /** Turns an item a quarter: a pad about its centre (width and height swap), a graphic about its pivot. */
 export function rotateItem(drawing: FootprintDrawing, item: FootprintItem): FootprintDrawing {
   return item.kind === "pad"
-    ? { ...drawing, pads: replace(drawing.pads, item.index, (pad) => ({ ...pad, size: { x: pad.size.y, y: pad.size.x } })) }
+    ? { ...drawing, pads: replace(drawing.pads, item.index, quarterTurn) }
     : { ...drawing, graphics: replace(drawing.graphics, item.index, (g) => ({ ...g, shape: rotateShape(g.shape) })) };
 }
 
@@ -142,9 +145,9 @@ export function mirrorShape(shape: FootprintShape): FootprintShape {
 
 /** One item, or everything without a selection, mirrored about the vertical axis through the origin. */
 export function mirrorItems(drawing: FootprintDrawing, item: FootprintItem | null): FootprintDrawing {
-  const pad = (p: PadDef): PadDef => ({ ...p, at: flip(p.at) });
+  const pad = (p: PadDef): PadDef => ({ ...mirrorForm(p), at: flip(p.at) });
   const graphic = (g: FootprintGraphic): FootprintGraphic => ({ ...g, shape: mirrorShape(g.shape) });
-  if (!item) return { pads: drawing.pads.map(pad), graphics: drawing.graphics.map(graphic) };
+  if (!item) return { pads: drawing.pads.map(pad), graphics: drawing.graphics.map(graphic), openings: drawing.openings?.map((o) => ({ ...mirrorForm(o), at: flip(o.at) })) };
   return item.kind === "pad" ? { ...drawing, pads: replace(drawing.pads, item.index, pad) } : { ...drawing, graphics: replace(drawing.graphics, item.index, graphic) };
 }
 
@@ -154,6 +157,7 @@ export function moveOrigin(drawing: FootprintDrawing, at: Point): FootprintDrawi
   return {
     pads: drawing.pads.map((pad) => ({ ...pad, at: shift(pad.at, d) })),
     graphics: drawing.graphics.map((g) => ({ ...g, shape: moveShape(g.shape, d) })),
+    openings: drawing.openings?.map((opening) => ({ ...opening, at: shift(opening.at, d) })),
   };
 }
 
@@ -176,7 +180,7 @@ export function newPad(pads: PadDef[], at: Point, mount: "smd" | "tht"): PadDef 
  */
 export function convertPads(pads: PadDef[], mount: "smd" | "tht"): PadDef[] {
   return pads.map((pad) => {
-    if (mount === "smd") return { ...pad, drill: null, plated: true };
+    if (mount === "smd") return withSlot({ ...pad, drill: null, plated: true }, 0);
     if (pad.drill) return pad;
     const drill = Math.max(300_000, Math.round((Math.min(pad.size.x, pad.size.y) * 0.6) / 10_000) * 10_000);
     return { ...pad, drill, plated: true };
@@ -184,17 +188,12 @@ export function convertPads(pads: PadDef[], mount: "smd" | "tht"): PadDef[] {
 }
 
 /** What the backend would refuse, found early. */
-export function footprintProblem(drawing: FootprintDrawing): { code: "noPads" | "noNumber" | "duplicate" | "badSize" | "drillTooLarge"; detail: string } | null {
+export function footprintProblem(drawing: FootprintDrawing): { code: "noPads" | "noNumber" | "badSize" | "drillTooLarge"; detail: string } | null {
   const numbered = drawing.pads.filter((pad) => pad.number.trim() !== "");
   if (drawing.pads.length === 0) return { code: "noPads", detail: "" };
-  const seen = new Set<string>();
   for (const pad of drawing.pads) {
     if (pad.size.x <= 0 || pad.size.y <= 0) return { code: "badSize", detail: pad.number };
-    if (pad.drill !== null && pad.drill >= Math.min(pad.size.x, pad.size.y) && pad.plated) return { code: "drillTooLarge", detail: pad.number };
-  }
-  for (const pad of numbered) {
-    if (seen.has(pad.number)) return { code: "duplicate", detail: pad.number };
-    seen.add(pad.number);
+    if (pad.drill !== null && (pad.drill >= Math.min(pad.size.x, pad.size.y) || slotLength(pad) >= Math.max(pad.size.x, pad.size.y)) && pad.plated) return { code: "drillTooLarge", detail: pad.number };
   }
   return numbered.length === 0 ? { code: "noNumber", detail: "" } : null;
 }

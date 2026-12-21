@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use tronic_schematic::{
     Graphic, PartInfo, PinDef, PinDirection, PinKind, Point, Provenance, SymbolDef, SymbolKind,
-    GRID,
+    SymbolUnit, GRID,
 };
 
 pub const SOURCE: &str = "TronicCAD built-in library";
@@ -102,6 +102,7 @@ pub struct Meta<'a> {
 
 pub fn symbol(meta: Meta<'_>, graphics: Vec<Graphic>, pins: Vec<PinDef>) -> SymbolDef {
     SymbolDef {
+        units: Vec::new(),
         id: meta.id.to_owned(),
         name: meta.name.to_owned(),
         category: meta.category.to_owned(),
@@ -239,6 +240,64 @@ pub fn check_drawn(symbol: &DrawnSymbol) -> Result<(), DrawnError> {
     Ok(())
 }
 
+/// The whole symbol from its units: beside each other, with four grid steps
+/// between them. A pin that several units show is drawn once.
+pub fn compose_units(units: &[SymbolUnit]) -> DrawnSymbol {
+    let mut whole = DrawnSymbol {
+        graphics: Vec::new(),
+        pins: Vec::new(),
+    };
+    let mut right: Option<i64> = None;
+    for unit in units {
+        let mut xs: Vec<i64> = unit.pins.iter().map(|pin| pin.at.x).collect();
+        for graphic in &unit.graphics {
+            match graphic {
+                Graphic::Line { points } | Graphic::Polygon { points, .. } => {
+                    xs.extend(points.iter().map(|p| p.x));
+                }
+                Graphic::Rect { a, b } => xs.extend([a.x, b.x]),
+                Graphic::Circle { center, radius, .. } | Graphic::Arc { center, radius, .. } => {
+                    xs.extend([center.x - radius, center.x + radius]);
+                }
+                Graphic::Text { at, .. } => xs.push(at.x),
+            }
+        }
+        let low = xs.iter().copied().min().unwrap_or(0).div_euclid(GRID);
+        let high = -(-xs.iter().copied().max().unwrap_or(0)).div_euclid(GRID);
+        let shift = right.map_or(0, |right| right + 4 - low);
+        right = Some(high + shift);
+        let by = Point::new(shift * GRID, 0);
+        for pin in &unit.pins {
+            if whole.pins.iter().all(|known| known.number != pin.number) {
+                whole.pins.push(PinDef {
+                    at: pin.at.offset(by),
+                    ..pin.clone()
+                });
+            }
+        }
+        for graphic in &unit.graphics {
+            let mut graphic = graphic.clone();
+            match &mut graphic {
+                Graphic::Line { points } | Graphic::Polygon { points, .. } => {
+                    for point in points {
+                        *point = point.offset(by);
+                    }
+                }
+                Graphic::Rect { a, b } => {
+                    *a = a.offset(by);
+                    *b = b.offset(by);
+                }
+                Graphic::Circle { center, .. } | Graphic::Arc { center, .. } => {
+                    *center = center.offset(by);
+                }
+                Graphic::Text { at, .. } => *at = at.offset(by),
+            }
+            whole.graphics.push(graphic);
+        }
+    }
+    whole
+}
+
 /// Draws a part as a box with pins on the left and right side.
 pub fn rectangular_part(spec: &CustomPartSpec) -> SymbolDef {
     let (left, right): (Vec<&SpecPin>, Vec<&SpecPin>) =
@@ -272,6 +331,7 @@ pub fn rectangular_part(spec: &CustomPartSpec) -> SymbolDef {
         b: Point::grid(half_width, bottom + 2),
     }];
     SymbolDef {
+        units: Vec::new(),
         id: spec.id.clone(),
         name: spec.name.clone(),
         category: spec.category.clone(),
@@ -283,5 +343,45 @@ pub fn rectangular_part(spec: &CustomPartSpec) -> SymbolDef {
         pins,
         part: PartInfo::default(),
         provenance: spec.provenance.clone().unwrap_or_else(provenance),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn unit(name: &str, pins: &[(&str, i64, i64)], half: i64) -> SymbolUnit {
+        let pins: Vec<serde_json::Value> = pins
+            .iter()
+            .map(|(number, x, y)| {
+                serde_json::json!({"number": number, "name": "", "kind": "passive",
+                    "at": Point::grid(*x, *y), "direction": "left", "length": GRID})
+            })
+            .collect();
+        SymbolUnit {
+            name: name.to_owned(),
+            swap_group: None,
+            graphics: vec![Graphic::Rect {
+                a: Point::grid(-half, -2),
+                b: Point::grid(half, 2),
+            }],
+            pins: serde_json::from_value(pins.into()).unwrap(),
+            alternate: None,
+        }
+    }
+
+    #[test]
+    fn units_stand_beside_each_other_and_a_shared_pin_is_drawn_once() {
+        let whole = compose_units(&[
+            unit("A", &[("1", -4, 0), ("9", 0, -4)], 3),
+            unit("B", &[("2", -6, 0), ("9", 0, -4)], 5),
+        ]);
+        let numbers: Vec<&str> = whole.pins.iter().map(|pin| pin.number.as_str()).collect();
+        assert_eq!(numbers, ["1", "9", "2"]);
+        // The first unit ends at 3, the second begins four steps later.
+        assert_eq!(whole.pins[2].at, Point::grid(7, 0));
+        assert_eq!(whole.graphics.len(), 2);
+        assert!(whole.pins.iter().all(|pin| pin.at.x % GRID == 0));
     }
 }

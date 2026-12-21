@@ -34,6 +34,7 @@ tronic-pcb.workspace = true
 tronic-drc.workspace = true
 tronic-readiness.workspace = true
 tronic-profiles.workspace = true
+flate2.workspace = true
 tronic-step.workspace = true
 tronic-pdf.workspace = true
 tronic-share.workspace = true

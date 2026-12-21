@@ -148,7 +148,14 @@ pub fn circuit_from_schematic(
                 continue;
             }
             let reference = component.reference.as_str();
-            let pin = |number: &str| node_of.get(&(component.id, number.to_owned())).copied();
+            let kind = crate::kinds::kind_of(symbol);
+            let kind_id = kind.as_ref().map_or(symbol.id.as_str(), |kind| kind.id);
+            // Pins by the built-in symbol's numbers, also for parts of the
+            // TronicCAD library numbered otherwise.
+            let pin = |number: &str| {
+                let own = kind.as_ref().map_or(number, |kind| kind.pin(number));
+                node_of.get(&(component.id, own.to_owned())).copied()
+            };
             let mut model = |kind: &'static str, detail: String| {
                 report.models.push(ModelEntry {
                     reference: reference.to_owned(),
@@ -158,7 +165,7 @@ pub fn circuit_from_schematic(
             };
             let value = component.value.as_str();
             let two = pin("1").zip(pin("2"));
-            match symbol.id.as_str() {
+            match kind_id {
                 "device:resistor"
                 | "device:capacitor"
                 | "device:capacitor_polarized"
@@ -175,7 +182,7 @@ pub fn circuit_from_schematic(
                             .push((reference.to_owned(), value.to_owned()));
                         continue;
                     }
-                    let element = match symbol.id.as_str() {
+                    let element = match kind_id {
                         "device:resistor" => Element::Resistor { a, b, ohms: parsed },
                         "device:inductor" => Element::Inductor {
                             a,
@@ -244,7 +251,7 @@ pub fn circuit_from_schematic(
                     let Some((anode, cathode)) = two else {
                         continue;
                     };
-                    let chosen = match symbol.id.as_str() {
+                    let chosen = match kind_id {
                         "device:led" => D_LED,
                         "device:diode_schottky" => D_SCHOTTKY,
                         "device:diode_zener" => DiodeModel {
@@ -294,7 +301,7 @@ pub fn circuit_from_schematic(
                             collector,
                             base,
                             emitter,
-                            pnp: symbol.id == "device:pnp",
+                            pnp: kind_id == "device:pnp",
                             model: Q_DEFAULT,
                         },
                     );
@@ -314,7 +321,7 @@ pub fn circuit_from_schematic(
                             drain,
                             gate,
                             source,
-                            p_channel: symbol.id == "device:pmos",
+                            p_channel: kind_id == "device:pmos",
                             model: M_DEFAULT,
                         },
                     );
@@ -359,6 +366,8 @@ pub fn circuit_from_schematic(
                     circuit.add(reference, element);
                 }
                 id if id.starts_with("connector:") => report.ignored.push(reference.to_owned()),
+                // The units of one part are named once.
+                _ if report.unsupported.iter().any(|known| known == reference) => {}
                 _ => report.unsupported.push(reference.to_owned()),
             }
         }

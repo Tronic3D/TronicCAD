@@ -3,8 +3,12 @@
 //! The signature covers everything that decides about an update: version, channel,
 //! platform, size, content hash and how recent the statement is. That is deliberate:
 //! CVE-2026-95625 describes an updater whose signature covered only the binary, which
-//! allows forcing an older version. This crate knows nothing about networks or files,
-//! so that all rules can be tested. See `docs/specs/updates.md`.
+//! allows forcing an older version. This crate knows nothing about networks, so that
+//! all rules can be tested. See `docs/specs/updates.md`; the library has versions of
+//! its own, see [`library`].
+
+pub mod library;
+pub mod library_files;
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -99,12 +103,6 @@ impl Version {
             patch: number(patch)?,
             pre,
         })
-    }
-
-    /// Worth a backup first: more than a correction.
-    #[must_use]
-    pub fn is_larger_step_from(&self, older: &Self) -> bool {
-        self.major != older.major || self.minor != older.minor
     }
 }
 
@@ -268,7 +266,11 @@ impl ReleaseKey {
     /// # Errors
     /// When the manifest cannot be written, which does not happen for valid data.
     pub fn sign(&self, manifest: &Manifest) -> Result<SignedManifest, UpdateError> {
-        let payload = serde_json::to_string(manifest).map_err(|_| UpdateError::Malformed)?;
+        self.sign_payload(manifest)
+    }
+
+    fn sign_payload(&self, statement: &impl Serialize) -> Result<SignedManifest, UpdateError> {
+        let payload = serde_json::to_string(statement).map_err(|_| UpdateError::Malformed)?;
         let signature = self.0.sign(payload.as_bytes());
         Ok(SignedManifest {
             payload,
@@ -285,6 +287,18 @@ impl SignedManifest {
     /// # Errors
     /// When no trusted key signed exactly these bytes.
     pub fn verify(&self, trusted: &[String]) -> Result<Manifest, UpdateError> {
+        let manifest: Manifest = self.verified(trusted)?;
+        if manifest.format != FORMAT {
+            return Err(UpdateError::UnknownFormat(manifest.format));
+        }
+        Ok(manifest)
+    }
+
+    /// The payload, read only once the signature holds.
+    fn verified<T: serde::de::DeserializeOwned>(
+        &self,
+        trusted: &[String],
+    ) -> Result<T, UpdateError> {
         let signature = unhex::<64>(&self.signature).ok_or(UpdateError::BadSignature)?;
         let signature = Signature::from_bytes(&signature);
         let holds = trusted.iter().any(|key| {
@@ -298,12 +312,7 @@ impl SignedManifest {
         if !holds {
             return Err(UpdateError::BadSignature);
         }
-        let manifest: Manifest =
-            serde_json::from_str(&self.payload).map_err(|_| UpdateError::Malformed)?;
-        if manifest.format != FORMAT {
-            return Err(UpdateError::UnknownFormat(manifest.format));
-        }
-        Ok(manifest)
+        serde_json::from_str(&self.payload).map_err(|_| UpdateError::Malformed)
     }
 }
 
@@ -349,7 +358,6 @@ pub struct Offer {
     pub sequence: u64,
     pub notes: BTreeMap<String, String>,
     pub artifact: Artifact,
-    pub backup_first: bool,
 }
 
 /// Plain http only to this computer, for tests and nothing else.
@@ -409,7 +417,6 @@ pub fn decide(signed: &SignedManifest, context: &Context<'_>) -> Result<Decision
         return Err(UpdateError::Malformed);
     }
     Ok(Decision::Available(Box::new(Offer {
-        backup_first: version.is_larger_step_from(&context.current),
         version,
         kind: manifest.kind,
         sequence: manifest.sequence,
@@ -502,7 +509,6 @@ mod tests {
         };
         assert_eq!(offer.version.to_string(), "1.2.0");
         assert_eq!(offer.sequence, 10);
-        assert!(offer.backup_first);
     }
 
     /// The point of CVE-2026-95625: an older package with a valid signature.
@@ -709,14 +715,6 @@ mod tests {
                 Err(UpdateError::Malformed)
             );
         }
-    }
-
-    #[test]
-    fn a_small_step_needs_no_backup_and_a_larger_one_does() {
-        let new = |text| Version::parse(text).unwrap();
-        assert!(!new("1.2.4").is_larger_step_from(&new("1.2.3")));
-        assert!(new("1.3.0").is_larger_step_from(&new("1.2.3")));
-        assert!(new("2.0.0").is_larger_step_from(&new("1.9.9")));
     }
 
     #[test]

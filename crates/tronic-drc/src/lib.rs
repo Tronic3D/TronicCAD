@@ -1,8 +1,9 @@
 //! Design rule check. Rules and severities: `docs/specs/pcb.md`.
 
 use serde::Serialize;
-use std::collections::{BTreeMap, HashSet};
-use tronic_pcb::copper::{analyze, copper_drawings, copper_items, pad_shape, CopperItem};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use tronic_pcb::copper::{analyze, copper_drawings, copper_items, pad_shapes, CopperItem};
 use tronic_pcb::geom::polygon_is_invalid;
 use tronic_pcb::*;
 use tronic_schematic::{ElementId, Point};
@@ -181,6 +182,9 @@ fn check_copper_spacing(board: &Board, report: &mut Report) {
             .is_some_and(|graphic| graphic.covers(other.shape.center())),
         _ => false,
     };
+    // A composed pad consists of many pieces too; the closest ones count.
+    let mut close: Vec<(f64, usize, usize)> = Vec::new();
+    let mut place: HashMap<(ItemKind, ItemKind), usize> = HashMap::new();
     for (index, item) in items.iter().enumerate() {
         let (x0, y0, x1, y1) = item.shape.bounds();
         let search = (
@@ -221,40 +225,55 @@ fn check_copper_spacing(board: &Board, report: &mut Report) {
             {
                 continue;
             }
-            let center_a = item.shape.center();
-            let center_b = candidate.shape.center();
-            let at = point_of((
-                (center_a.0 + center_b.0) / 2.0,
-                (center_a.1 + center_b.1) / 2.0,
-            ));
-            let net_a = item.net.clone().unwrap_or_default();
-            let net_b = candidate.net.clone().unwrap_or_default();
-            let elements = vec![item.element(), candidate.element()];
-            let layer = shared_layer(item, candidate);
-            if gap <= 0.0 {
-                report.add(
-                    "short",
-                    Severity::Error,
-                    at,
-                    layer,
-                    elements,
-                    &[("a", net_a), ("b", net_b)],
-                );
-            } else {
-                report.add(
-                    "clearance",
-                    Severity::Error,
-                    at,
-                    layer,
-                    elements,
-                    &[
-                        ("a", net_a),
-                        ("b", net_b),
-                        ("actual", mm(gap)),
-                        ("required", mm(clearance)),
-                    ],
-                );
+            match place.entry((item.kind, candidate.kind)) {
+                Entry::Occupied(found) => {
+                    let known = &mut close[*found.get()];
+                    if gap < known.0 {
+                        *known = (gap, index, other);
+                    }
+                }
+                Entry::Vacant(free) => {
+                    free.insert(close.len());
+                    close.push((gap, index, other));
+                }
             }
+        }
+    }
+    for (gap, index, other) in close {
+        let (item, candidate) = (&items[index], &items[other]);
+        let center_a = item.shape.center();
+        let center_b = candidate.shape.center();
+        let at = point_of((
+            (center_a.0 + center_b.0) / 2.0,
+            (center_a.1 + center_b.1) / 2.0,
+        ));
+        let net_a = item.net.clone().unwrap_or_default();
+        let net_b = candidate.net.clone().unwrap_or_default();
+        let elements = vec![item.element(), candidate.element()];
+        let layer = shared_layer(item, candidate);
+        if gap <= 0.0 {
+            report.add(
+                "short",
+                Severity::Error,
+                at,
+                layer,
+                elements,
+                &[("a", net_a), ("b", net_b)],
+            );
+        } else {
+            report.add(
+                "clearance",
+                Severity::Error,
+                at,
+                layer,
+                elements,
+                &[
+                    ("a", net_a),
+                    ("b", net_b),
+                    ("actual", mm(gap)),
+                    ("required", mm(clearance)),
+                ],
+            );
         }
     }
 }
@@ -372,14 +391,17 @@ fn check_sizes(board: &Board, report: &mut Report) {
 
 fn check_holes(board: &Board, report: &mut Report) {
     let rules = &board.rules;
-    // (position, drill, owner, element)
-    let mut holes: Vec<(Point, i64, ElementId)> =
-        board.vias.iter().map(|v| (v.at, v.drill, v.id)).collect();
+    // (position, area, element)
+    let mut holes: Vec<(Point, Shape, ElementId)> = board
+        .vias
+        .iter()
+        .map(|v| (v.at, Shape::circle(v.at, v.drill), v.id))
+        .collect();
     for pad in board.resolved_pads() {
-        let Some(drill) = pad.drill else {
+        let (Some(drill), Some(hole)) = (pad.drill, pad.hole()) else {
             continue;
         };
-        holes.push((pad.at, drill, pad.instance));
+        holes.push((pad.at, hole, pad.instance));
         if drill < rules.min_drill {
             report.add(
                 "pad_drill",
@@ -406,9 +428,7 @@ fn check_holes(board: &Board, report: &mut Report) {
                 ],
             );
         }
-        if pad.plated {
-            let smaller = pad.size.x.min(pad.size.y);
-            let ring = (smaller - drill) as f64 / 2.0;
+        if let (true, Some(ring)) = (pad.plated, pad.ring()) {
             if ring < rules.min_annular_ring as f64 {
                 report.add(
                     "annular_ring",
@@ -439,15 +459,13 @@ fn check_holes(board: &Board, report: &mut Report) {
             );
         }
     }
-    holes.sort_by_key(|hole| (hole.0.x, hole.0.y));
+    holes.sort_by(|a, b| a.1.bounds().0.total_cmp(&b.1.bounds().0));
     for (i, a) in holes.iter().enumerate() {
         for b in &holes[i + 1..] {
-            let reach = rules.min_hole_spacing + (a.1 + b.1) / 2;
-            if b.0.x - a.0.x > reach {
+            if b.1.bounds().0 - a.1.bounds().2 > rules.min_hole_spacing as f64 {
                 break;
             }
-            let center = ((a.0.x - b.0.x) as f64).hypot((a.0.y - b.0.y) as f64);
-            let spacing = center - (a.1 + b.1) as f64 / 2.0;
+            let spacing = a.1.gap(&b.1);
             if spacing < rules.min_hole_spacing as f64 {
                 report.add(
                     "hole_spacing",
@@ -489,7 +507,7 @@ fn check_edge(board: &Board, report: &mut Report) {
     let segments = outline_segments(board);
     let pads = board.resolved_pads();
     let items = copper_items(board, &pads);
-    let mut drawings_reported: HashSet<ElementId> = HashSet::new();
+    let mut pieces_reported: HashSet<ItemKind> = HashSet::new();
     for item in &items {
         // A part still parked outside the board is reported as such.
         if let ItemKind::Pad { .. } = item.kind {
@@ -505,8 +523,7 @@ fn check_edge(board: &Board, report: &mut Report) {
         let center = point_of(item.shape.center());
         let outside = !in_outline(board, center);
         let violated = distance < edge || outside;
-        let repeated =
-            violated && matches!(item.kind, ItemKind::Drawing(id) if !drawings_reported.insert(id));
+        let repeated = violated && !pieces_reported.insert(item.kind);
         if violated && !repeated {
             report.add(
                 "board_edge",
@@ -526,7 +543,7 @@ fn check_edge(board: &Board, report: &mut Report) {
         if !in_outline(board, pad.at) {
             continue;
         }
-        let shape = pad_shape(pad);
+        let shape = pad_shapes(pad)[0];
         let distance = segments
             .iter()
             .map(|(a, b)| shape.distance_to_segment(*a, *b))
@@ -562,7 +579,13 @@ fn check_placement(board: &Board, report: &mut Report) {
                 let bounds = pads
                     .iter()
                     .filter(|pad| pad.instance == instance.id)
-                    .map(|pad| pad_shape(pad).bounds())
+                    .map(|pad| {
+                        if pad.plated {
+                            pad.bounds()
+                        } else {
+                            pad_shapes(pad)[0].bounds()
+                        }
+                    })
                     .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)))?;
                 return Some((
                     instance,

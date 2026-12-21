@@ -23,6 +23,7 @@ fn board(footprint: &str, value: &str, rotation: Rotation) -> Board {
         .footprint_defs
         .insert(definition.id.clone(), Arc::new(definition));
     board.footprints = Arc::new(vec![FootprintInstance {
+        source: None,
         reference_at: None,
         id: 1,
         reference: "R1".to_owned(),
@@ -112,6 +113,8 @@ fn the_rings_follow_the_value_in_the_schematic() {
     let component = |reference: &str, value: &str| Component {
         reference_at: None,
         value_at: None,
+        unit: None,
+        alternate: false,
         id: 1,
         symbol: "device:resistor".to_owned(),
         reference: reference.to_owned(),

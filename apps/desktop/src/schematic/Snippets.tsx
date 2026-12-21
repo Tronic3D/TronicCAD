@@ -8,6 +8,7 @@ import { icons } from "../components/icons";
 import { IconTool } from "../components/IconTool";
 import { ClipPreview } from "../components/Preview";
 import { SymbolDef } from "./types";
+import { shownReference } from "./units";
 
 /** Longest name and description, as the backend checks them. */
 export const SNIPPET_MAX_NAME = 80;
@@ -37,7 +38,7 @@ export function matchSnippets<T extends { snippet: Snippet }>(entries: T[], sear
 /** References of the parts in a snippet, sorted naturally (R2 before R10). */
 export function referencesOf(snippet: Snippet): string[] {
   return snippet.clip.components
-    .map((component) => component.reference)
+    .map(shownReference)
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }

@@ -1,7 +1,7 @@
 //! Mechanical checks: collisions, clearances and height limits.
 //!
 //! Parts are compared as axis-parallel boxes: each body part of a footprint, or
-//! the bounding box of an imported model. That is exact for the built-in bodies
+//! the bounding box of an imported model. A part without either is not checked. That is exact for the built-in bodies
 //! and conservative for imported models.
 
 use serde::Serialize;
@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use tronic_pcb::{Board, FootprintInstance, MM};
 use tronic_schematic::ElementId;
 
-use crate::scene::{fallback_box, world_box, WorldBox};
+use crate::scene::{world_box, WorldBox};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Finding {
@@ -44,13 +44,8 @@ fn boxes_of(board: &Board, instance: &FootprintInstance, thickness: f64) -> Vec<
     if let Some(model) = &definition.model {
         return vec![model_box(instance, thickness, model)];
     }
-    if definition.body.is_empty() {
-        return fallback_box(board, instance, thickness)
-            .into_iter()
-            .collect();
-    }
     definition
-        .body
+        .solids()
         .iter()
         .map(|body| world_box(instance, thickness, body))
         .collect()
@@ -146,7 +141,7 @@ pub fn check_mechanics(board: &Board) -> MechanicsReport {
             })
             .fold(0.0, f64::max);
         let height = to_nanometres(height);
-        let has_model = definition.model.is_some() || !definition.body.is_empty();
+        let has_model = definition.has_3d();
         report.heights.push(PartHeight {
             id: instance.id,
             reference: instance.reference.clone(),
@@ -159,7 +154,8 @@ pub fn check_mechanics(board: &Board) -> MechanicsReport {
         } else {
             report.max_top = report.max_top.max(height);
         }
-        if !has_model {
+        // A hole or a test point has nothing on the board that could be missing.
+        if !has_model && definition.only_pad_number().is_none() && !definition.is_mechanical() {
             report.findings.push(Finding {
                 code: "no_model",
                 elements: vec![instance.id],

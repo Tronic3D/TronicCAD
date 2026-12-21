@@ -7,7 +7,7 @@
 //!   symbols/<part>.tronicsym
 //!   footprints/<part>.tronicfp   refers to its model by file name
 //!   3dmodels/<part>.step
-//!   datasheets/              for the user's own files; not read yet
+//!   datasheets/              of the parts; symbols name them as datasheets/<file>
 //! ```
 //!
 //! One file per part lets a library live in Git, on a network drive or in a
@@ -15,7 +15,6 @@
 //! part is written, a lock file keeps a second writer out.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -201,6 +200,18 @@ pub struct ModelRef {
     pub file: String,
     pub scale: f32,
     pub z_offset: f32,
+    /// Shift of the model in millimetres (x, y with Y up, z), added after
+    /// scaling. Most models need none.
+    #[serde(default, skip_serializing_if = "no_offset")]
+    pub offset: [f32; 3],
+    /// Turn of the model in degrees about X, then Y, then Z, applied before
+    /// the offset, as KiCad's `rotate`. Most models need none.
+    #[serde(default, skip_serializing_if = "no_offset")]
+    pub rotate: [f32; 3],
+}
+
+fn no_offset(offset: &[f32; 3]) -> bool {
+    offset.iter().all(|value| *value == 0.0)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -253,16 +264,24 @@ impl Contents {
     }
 }
 
+/// Extension of a packed model file, `<model>.step.gz`, read in place of
+/// `<model>.step`.
+pub const PACKED_EXTENSION: &str = "gz";
+
 /// The model a part gets when it is saved.
 pub enum ModelSource<'a> {
     None,
     /// The model the footprint has in the library already, if any.
     Keep,
-    /// A file made elsewhere; it is copied into `3dmodels`.
+    /// A file made elsewhere; it is copied into `3dmodels`. A packed
+    /// `<model>.step.gz` stays packed.
     File {
         path: &'a Path,
         scale: f32,
         z_offset: f32,
+        /// Shift in millimetres and turn in degrees, as in [`ModelRef`].
+        offset: [f32; 3],
+        rotate: [f32; 3],
     },
     /// Triangles without their original file, written as STL.
     Mesh {
@@ -323,7 +342,8 @@ pub fn missing_subfolders(path: &Path) -> Vec<&'static str> {
         .collect()
 }
 
-fn read_manifest_file(path: &Path) -> Result<Manifest, FolderError> {
+/// The manifest of a library folder.
+pub fn read_manifest_file(path: &Path) -> Result<Manifest, FolderError> {
     let file = path.join(MANIFEST_FILE);
     let bytes = read_if_exists(&file)
         .map_err(|error| io(&file, error))?
@@ -457,13 +477,10 @@ fn check_footprint(footprint: &FootprintDef) -> Result<(), String> {
     if footprint.pads.is_empty() {
         return Err("no pads".to_owned());
     }
-    let mut numbers = HashSet::new();
+    // Several pads may share a number: they belong to the same pin.
     for pad in &footprint.pads {
-        if pad.size.x <= 0 || pad.size.y <= 0 || pad.drill.is_some_and(|drill| drill <= 0) {
-            return Err(format!("pad {} has no size", pad.number));
-        }
-        if !pad.number.is_empty() && !numbers.insert(pad.number.as_str()) {
-            return Err(format!("pad {} twice", pad.number));
+        if let Some(problem) = pad.problem() {
+            return Err(format!("pad {} {problem}", pad.number));
         }
     }
     Ok(())
@@ -478,16 +495,60 @@ fn files(path: &Path, extension: &str) -> Vec<PathBuf> {
     found
 }
 
-fn read_symbol(file: &Path) -> Result<SymbolDef, String> {
+/// One symbol file, checked as when the folder is read.
+pub fn read_symbol(file: &Path) -> Result<SymbolDef, String> {
     let bytes = read_if_exists(file)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "gone".to_owned())?;
     let parsed: SymbolFile = decode(file, &bytes, SYMBOL_FORMAT)?;
-    validate_symbol(&parsed.symbol)?;
-    Ok(parsed.symbol)
+    let mut symbol = parsed.symbol;
+    validate_symbol(&symbol)?;
+    if let (Some(link), Some(folder)) = (
+        symbol.part.datasheet.as_deref(),
+        file.parent().and_then(Path::parent),
+    ) {
+        if let Some(found) = datasheet_in(folder, link) {
+            symbol.part.datasheet = Some(found.display().to_string());
+        }
+    }
+    Ok(symbol)
 }
 
-fn read_footprint(file: &Path) -> Result<StoredFootprint, String> {
+/// The file a symbol's link means, if it is one in the library's own
+/// `datasheets` folder. Symbols are stored with `datasheets/<file>`, so that
+/// a library can be moved; older ones have the full path, which is looked up
+/// here once it no longer leads anywhere.
+fn datasheet_in(folder: &Path, link: &str) -> Option<PathBuf> {
+    let link = link.trim();
+    let inside = |name: &str| plain_file_name(name).then(|| folder.join(DATASHEETS_DIR).join(name));
+    if let Some(name) = link
+        .strip_prefix(DATASHEETS_DIR)
+        .and_then(|rest| rest.strip_prefix('/'))
+    {
+        return inside(name);
+    }
+    if link.contains("://") || Path::new(link).is_file() {
+        return None;
+    }
+    let (_, name) = link.rsplit_once(['/', '\\'])?;
+    inside(name).filter(|path| path.is_file())
+}
+
+/// How a link to a datasheet is stored: a file in the library's own folder
+/// without where the library is.
+fn stored_link(folder: &Path, link: &str) -> Option<String> {
+    let path = Path::new(link.trim());
+    let name = path.file_name()?.to_str()?;
+    (path.parent()? == folder.join(DATASHEETS_DIR)).then(|| format!("{DATASHEETS_DIR}/{name}"))
+}
+
+/// The datasheets in a library, by name.
+pub fn datasheets(folder: &Path) -> Vec<PathBuf> {
+    files(&folder.join(DATASHEETS_DIR), "pdf")
+}
+
+/// One footprint file, checked as when the folder is read; without its mesh.
+pub fn read_footprint(file: &Path) -> Result<StoredFootprint, String> {
     let bytes = read_if_exists(file)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "gone".to_owned())?;
@@ -497,7 +558,11 @@ fn read_footprint(file: &Path) -> Result<StoredFootprint, String> {
     // The mesh comes from the model file, never from the footprint file.
     footprint.model = None;
     if let Some(model) = &parsed.model {
-        let placed = model.scale.is_finite() && model.scale > 0.0 && model.z_offset.is_finite();
+        let placed = model.scale.is_finite()
+            && model.scale > 0.0
+            && model.z_offset.is_finite()
+            && model.offset.iter().all(|value| value.is_finite())
+            && model.rotate.iter().all(|value| value.is_finite());
         if !plain_file_name(&model.file) || !placed {
             return Err(format!("model {:?} is not usable", model.file));
         }
@@ -731,18 +796,36 @@ fn store_model(
             path,
             scale,
             z_offset,
+            offset,
+            rotate,
         } => {
-            let extension = path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            let file = format!("{stem}.{extension}");
-            copy_into(path, &models.join(&file))?;
+            let extension = |path: &Path| {
+                path.extension()
+                    .and_then(|extension| extension.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+            };
+            let packed = extension(path) == PACKED_EXTENSION;
+            let inner = if packed {
+                extension(&path.with_extension(""))
+            } else {
+                extension(path)
+            };
+            // The reference names the unpacked file; a packed one is found
+            // beside it under `<file>.gz`.
+            let file = format!("{stem}.{inner}");
+            let target = if packed {
+                models.join(format!("{file}.{PACKED_EXTENSION}"))
+            } else {
+                models.join(&file)
+            };
+            copy_into(path, &target)?;
             Some(ModelRef {
                 file,
                 scale,
                 z_offset,
+                offset,
+                rotate,
             })
         }
         ModelSource::Mesh {
@@ -757,6 +840,8 @@ fn store_model(
                 file,
                 scale,
                 z_offset,
+                offset: [0.0; 3],
+                rotate: [0.0; 3],
             })
         }
     })
@@ -795,7 +880,11 @@ fn write_footprint(
     if let Some(old) = old_model {
         let replaced = model_ref.as_ref().is_none_or(|new| new.file != old.file);
         if replaced && !model_in_use(folder, &old.file, &footprint.id) {
-            let _ = fs::remove_file(folder.join(MODELS_DIR).join(&old.file));
+            let old_path = folder.join(MODELS_DIR).join(&old.file);
+            let _ = fs::remove_file(&old_path);
+            let mut packed = old_path.into_os_string();
+            packed.push(format!(".{PACKED_EXTENSION}"));
+            let _ = fs::remove_file(PathBuf::from(packed));
         }
     }
     Ok(model_ref)
@@ -812,12 +901,21 @@ fn write_symbol(
             .join(SYMBOLS_DIR)
             .join(format!("{stem}.{SYMBOL_EXTENSION}"))
     });
+    let mut symbol = symbol.clone();
+    if let Some(link) = symbol
+        .part
+        .datasheet
+        .as_deref()
+        .and_then(|link| stored_link(folder, link))
+    {
+        symbol.part.datasheet = Some(link);
+    }
     write_json(
         &symbol_path,
         &SymbolFile {
             format: SYMBOL_FORMAT.to_owned(),
             format_version: FORMAT_VERSION,
-            symbol: symbol.clone(),
+            symbol,
         },
     )
 }
@@ -959,6 +1057,47 @@ mod tests {
     use tronic_schematic::{Point, Provenance};
 
     #[test]
+    fn a_datasheet_link_moves_with_the_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let library = dir.path().join("Lib");
+        create(&library, "Lib").unwrap();
+        let pdf = library.join(DATASHEETS_DIR).join("a b.pdf");
+        fs::write(&pdf, b"%PDF-1.4").unwrap();
+        let (mut symbol, _) = part("A");
+        symbol.part.datasheet = Some(pdf.display().to_string());
+        save_symbol(&library, &symbol).unwrap();
+
+        let file = symbol_file(&library, &symbol.id).unwrap();
+        assert!(fs::read_to_string(&file)
+            .unwrap()
+            .contains("\"datasheets/a b.pdf\""));
+        let moved = dir.path().join("Anderswo");
+        fs::rename(&library, &moved).unwrap();
+        let file = symbol_file(&moved, &symbol.id).unwrap();
+        let there = moved.join(DATASHEETS_DIR).join("a b.pdf");
+        assert_eq!(
+            read_symbol(&file).unwrap().part.datasheet,
+            Some(there.display().to_string())
+        );
+        assert_eq!(datasheets(&moved), vec![there.clone()]);
+
+        // A full path from before, whose place is gone, is found by its name.
+        assert_eq!(
+            datasheet_in(&moved, &pdf.display().to_string()),
+            Some(there)
+        );
+        // Links to the web, other files and ways out of the folder stay as they are.
+        for link in [
+            "https://example.com/a b.pdf",
+            "C:\\weg\\anders.pdf",
+            "datasheets/../a b.pdf",
+        ] {
+            assert_eq!(datasheet_in(&moved, link), None, "{link}");
+            assert_eq!(stored_link(&moved, link), None, "{link}");
+        }
+    }
+
+    #[test]
     fn a_datasheet_is_copied_once_and_found_again_by_its_content() {
         let dir = tempfile::tempdir().unwrap();
         let library = dir.path().join("Lib");
@@ -1050,9 +1189,11 @@ mod tests {
             provenance: Some(provenance()),
         });
         let footprint = FootprintDef {
+            openings: Vec::new(),
             id,
             name: name.to_owned(),
             pads: vec![PadDef {
+                slot: None,
                 number: "1".to_owned(),
                 at: Point { x: 0, y: 0 },
                 size: Point {
@@ -1064,6 +1205,8 @@ mod tests {
                 plated: true,
                 back: false,
                 paste: true,
+                form: Default::default(),
+                extra: Vec::new(),
             }],
             silk: Vec::new(),
             courtyard: [Point { x: -1, y: -1 }, Point { x: 1, y: 1 }],
@@ -1074,6 +1217,7 @@ mod tests {
                 positions: vec![0.0; 9],
                 scale: 1.0,
                 z_offset: 0.0,
+                colors: Vec::new(),
             })),
             graphics: Vec::new(),
         };
@@ -1172,6 +1316,8 @@ mod tests {
                 path: &model,
                 scale: 1.0,
                 z_offset: 0.5,
+                offset: [0.0; 3],
+                rotate: [0.0; 3],
             },
         )
         .unwrap();
@@ -1196,9 +1342,33 @@ mod tests {
             Some(ModelRef {
                 file: "NE555 _ Eigen.step".to_owned(),
                 scale: 1.0,
-                z_offset: 0.5
+                z_offset: 0.5,
+                offset: [0.0; 3],
+                rotate: [0.0; 3],
             })
         );
+    }
+
+    #[test]
+    fn a_model_offset_is_read_and_a_missing_one_is_none() {
+        let with: ModelRef = serde_json::from_str(
+            r#"{"file":"a.step","scale":1.0,"z_offset":0.0,"offset":[1.5,-2.0,0.25]}"#,
+        )
+        .unwrap();
+        assert_eq!(with.offset, [1.5, -2.0, 0.25]);
+        assert_eq!(with.rotate, [0.0; 3]);
+        let turned: ModelRef = serde_json::from_str(
+            r#"{"file":"a.step","scale":1.0,"z_offset":0.0,"rotate":[0.0,0.0,90.0]}"#,
+        )
+        .unwrap();
+        assert_eq!(turned.rotate, [0.0, 0.0, 90.0]);
+        assert!(!serde_json::to_string(&with).unwrap().contains("rotate"));
+        let without: ModelRef =
+            serde_json::from_str(r#"{"file":"a.step","scale":1.0,"z_offset":0.0}"#).unwrap();
+        assert_eq!(without.offset, [0.0; 3]);
+        assert!(!serde_json::to_string(&without)
+            .unwrap()
+            .contains("\"offset\""));
     }
 
     #[test]
@@ -1212,6 +1382,8 @@ mod tests {
             path: &stl_file,
             scale: 1.0,
             z_offset: 0.0,
+            offset: [0.0; 3],
+            rotate: [0.0; 3],
         };
         save_part(dir.path(), &symbol, &footprint, with_model).unwrap();
         assert!(dir.path().join("3dmodels/R.stl").is_file());
@@ -1221,6 +1393,37 @@ mod tests {
         assert_eq!(contents.symbols.len(), 1);
         assert_eq!(contents.footprints.len(), 1);
         assert_eq!(contents.footprints[0].model, None);
+    }
+
+    #[test]
+    fn a_packed_model_stays_packed_with_its_placement() {
+        let dir = tempfile::tempdir().unwrap();
+        create(dir.path(), "x").unwrap();
+        let (symbol, footprint) = part("R");
+        let packed = dir.path().join("SOIC-8.step.gz");
+        fs::write(&packed, b"packed").unwrap();
+        let stored = save_part(
+            dir.path(),
+            &symbol,
+            &footprint,
+            ModelSource::File {
+                path: &packed,
+                scale: 1.0,
+                z_offset: 0.0,
+                offset: [0.5, -1.0, 0.0],
+                rotate: [0.0, 0.0, 90.0],
+            },
+        );
+        assert!(stored.is_ok(), "{stored:?}");
+        assert!(dir.path().join("3dmodels/R.step.gz").is_file());
+        let contents = read(dir.path()).unwrap();
+        let model = contents.footprints[0].model.clone().unwrap();
+        assert_eq!(model.file, "R.step");
+        assert_eq!(model.offset, [0.5, -1.0, 0.0]);
+        assert_eq!(model.rotate, [0.0, 0.0, 90.0]);
+        // Without a model, the packed file goes too.
+        save_part(dir.path(), &symbol, &footprint, ModelSource::None).unwrap();
+        assert!(!dir.path().join("3dmodels/R.step.gz").exists());
     }
 
     #[test]
@@ -1273,6 +1476,8 @@ mod tests {
                 path: &step,
                 scale: 1.0,
                 z_offset: 0.0,
+                offset: [0.0; 3],
+                rotate: [0.0; 3],
             },
         )
         .unwrap();

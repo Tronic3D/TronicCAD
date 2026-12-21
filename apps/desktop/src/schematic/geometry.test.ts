@@ -7,7 +7,6 @@ import {
   GRID,
   hitTest,
   isConnectionPoint,
-  parsePinList,
   pinAt,
   place,
   pinPoints,
@@ -201,28 +200,6 @@ describe("selection helpers", () => {
     expect(isConnectionPoint(scene, symbols, g(0, -4))).toBe(true);
     expect(isConnectionPoint(scene, symbols, g(2, 4))).toBe(true);
     expect(isConnectionPoint(scene, symbols, g(2, 7))).toBe(false);
-  });
-});
-
-describe("pin list of a custom part", () => {
-  it("parses numbers, names, kinds and sides with defaults", () => {
-    expect(parsePinList("1 VCC power_in\n\n2 OUT output right\n3 X")).toEqual({
-      ok: true,
-      pins: [
-        { number: "1", name: "VCC", kind: "power_in", side: "left" },
-        { number: "2", name: "OUT", kind: "output", side: "right" },
-        { number: "3", name: "X", kind: "passive", side: "left" },
-      ],
-    });
-  });
-
-  it.each([
-    ["1", 1],
-    ["1 A input\n2 B nonsense", 2],
-    ["1 A input left extra", 1],
-    ["", 1],
-  ])("reports the line of a mistake in %j", (text, line) => {
-    expect(parsePinList(text)).toEqual({ ok: false, line });
   });
 });
 

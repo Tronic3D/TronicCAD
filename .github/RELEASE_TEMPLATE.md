@@ -75,7 +75,7 @@ Settings and projects are kept. Projects from an older version are brought up to
 ## Requirements
 
 - Windows 10 or 11 (64-bit) with WebView2 (included in Windows 11), macOS 11 or newer, or a 64-bit Linux with WebKitGTK 4.1
-- 4 GB RAM, 500 MB free disk space
+- 4 GB RAM; free disk space: about 2.5 GB on Windows (the setup brings the part library), 500 MB on macOS and Linux plus 1 GB if you download the part library
 - A graphics card with WebGL2 for the 3D view
 
 ## Known issues

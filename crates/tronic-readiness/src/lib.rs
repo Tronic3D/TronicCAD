@@ -5,7 +5,7 @@
 
 use serde::Serialize;
 use std::collections::BTreeMap;
-use tronic_pcb::copper::pad_shape;
+use tronic_pcb::copper::pad_shapes;
 use tronic_pcb::{compare_with_netlist, place_on_board, Board, Deviation, Shape};
 use tronic_schematic::{ElementId, Netlist, Point, Schematic};
 
@@ -235,6 +235,7 @@ fn erc_severity(severity: tronic_erc::Severity) -> Status {
     match severity {
         tronic_erc::Severity::Error => Status::Error,
         tronic_erc::Severity::Warning => Status::Warning,
+        tronic_erc::Severity::Note => Status::Ok,
     }
 }
 
@@ -284,7 +285,7 @@ fn silk_on_pads(board: &Board) -> Vec<Finding> {
         };
         // One finding for each pad that a part's silkscreen touches.
         let mut hit: BTreeMap<(String, String), Point> = BTreeMap::new();
-        for stroke in &definition.silk {
+        for stroke in &definition.silk_strokes() {
             let a = place_on_board(stroke[0], instance.at, instance.rotation, instance.bottom);
             let b = place_on_board(stroke[1], instance.at, instance.rotation, instance.bottom);
             let line = Shape::track(a, b, 0);
@@ -294,7 +295,10 @@ fn silk_on_pads(board: &Board) -> Vec<Finding> {
                 if !exposed {
                     continue;
                 }
-                if line.gap(&pad_shape(pad)) < margin + half_width {
+                if pad_shapes(pad)
+                    .iter()
+                    .any(|shape| line.gap(shape) < margin + half_width)
+                {
                     hit.entry((pad.reference.clone(), pad.number.clone()))
                         .or_insert(pad.at);
                 }

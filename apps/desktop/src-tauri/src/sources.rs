@@ -11,8 +11,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tronic_kicad::index::INDEX_VERSION;
 use tronic_kicad::{
-    build_index, default_footprint, footprint_candidates, load_footprint, load_symbol, Index,
-    KICAD_LICENSE,
+    build_index, default_footprint, load_footprint, load_symbol, Index, KICAD_LICENSE,
 };
 use tronic_library::find_footprint;
 use tronic_pcb::FootprintDef;
@@ -483,13 +482,25 @@ pub fn library_search(
     if query.trim().is_empty() {
         return Ok(Vec::new());
     }
+    // The base library first: it comes with the program. It and the sources
+    // each have their own limit, shown apart: with its 22 000 symbols the base
+    // library would otherwise fill the list and hide every source.
     let mut hits = Vec::new();
+    if let Some(base) = crate::base_library::index(&state) {
+        hits.extend(
+            base.index
+                .search(&query, SEARCH_LIMIT)
+                .into_iter()
+                .map(|entry| base_hit(&base, entry)),
+        );
+    }
+    let mut found = Vec::new();
     for source in sources(&state)?.into_iter().filter(|source| source.enabled) {
         let Some(index) = index_of(&state, &source.id) else {
             continue;
         };
         for entry in index.search(&query, SEARCH_LIMIT) {
-            hits.push(SearchHit {
+            found.push(SearchHit {
                 id: format!("kicad:{}:{}", entry.library, entry.name),
                 library: entry.library.clone(),
                 name: entry.name.clone(),
@@ -500,8 +511,21 @@ pub fn library_search(
             });
         }
     }
-    hits.truncate(SEARCH_LIMIT);
+    found.truncate(SEARCH_LIMIT);
+    hits.extend(found);
     Ok(hits)
+}
+
+fn base_hit(base: &crate::base_library::BaseIndex, entry: &tronic_kicad::SymbolEntry) -> SearchHit {
+    SearchHit {
+        id: crate::base_library::id(&entry.name),
+        library: entry.library.clone(),
+        name: entry.name.clone(),
+        description: entry.description.clone(),
+        source: base.name.clone(),
+        footprint: entry.footprint.clone(),
+        skipped: entry.skipped.clone(),
+    }
 }
 
 /// A symbol library of a source, for browsing.
@@ -519,6 +543,8 @@ pub struct SourceLibrary {
 pub fn library_source_libraries(
     state: State<'_, AppState>,
 ) -> Result<Vec<SourceLibrary>, CommandError> {
+    // The base library is shown as the TronicCAD library, by designator,
+    // not among the sources.
     let mut libraries = Vec::new();
     for source in sources(&state)?.into_iter().filter(|source| source.enabled) {
         let Some(index) = index_of(&state, &source.id) else {
@@ -575,77 +601,6 @@ pub fn library_source_symbol(
     kicad_symbol(&state, &id)
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SourceFootprint {
-    id: String,
-    library: String,
-    name: String,
-    /// One pad for each pin number of the symbol, no more and no less.
-    fits: bool,
-    mount: Option<tronic_kicad::Mount>,
-}
-
-/// The footprints of the sources that fit a symbol by KiCad's filters, for
-/// choosing one in the schematic.
-#[tauri::command(async)]
-pub fn library_source_footprints(
-    state: State<'_, AppState>,
-    symbol: String,
-) -> Result<Vec<SourceFootprint>, CommandError> {
-    let Some((library, name)) = split_id(&symbol) else {
-        return Ok(Vec::new());
-    };
-    let indexes = enabled_indexes(&state)?;
-    let all: Vec<&Index> = indexes.iter().map(Arc::as_ref).collect();
-    let Some(entry) = all.iter().find_map(|index| index.symbol(library, name)) else {
-        return Ok(Vec::new());
-    };
-    Ok(footprint_candidates(&all, entry)
-        .into_iter()
-        .map(|footprint| SourceFootprint {
-            id: footprint.id(),
-            library: footprint.library.clone(),
-            name: footprint.name.clone(),
-            fits: footprint.pads == entry.pins,
-            mount: footprint.mount(),
-        })
-        .collect())
-}
-
-/// A footprint of a library source found by its name.
-#[derive(Serialize)]
-pub struct FootprintHit {
-    id: String,
-    library: String,
-    name: String,
-    /// Numbered pads, each number once.
-    pads: usize,
-    mount: Option<tronic_kicad::Mount>,
-}
-
-/// Searches the footprints of all enabled sources by library and name.
-#[tauri::command(async)]
-pub fn library_footprint_search(
-    state: State<'_, AppState>,
-    query: String,
-) -> Result<Vec<FootprintHit>, CommandError> {
-    let mut hits = Vec::new();
-    for index in enabled_indexes(&state)? {
-        for footprint in index.search_footprints(&query, SEARCH_LIMIT) {
-            hits.push(FootprintHit {
-                id: footprint.id(),
-                library: footprint.library.clone(),
-                name: footprint.name.clone(),
-                pads: footprint.pads.len(),
-                mount: footprint.mount(),
-            });
-        }
-    }
-    hits.truncate(SEARCH_LIMIT);
-    Ok(hits)
-}
-
 pub(crate) fn enabled_indexes(state: &AppState) -> Result<Vec<Arc<Index>>, CommandError> {
     Ok(sources(state)?
         .into_iter()
@@ -661,6 +616,9 @@ fn split_id(id: &str) -> Option<(&str, &str)> {
 
 /// A symbol of a source, converted, by its TronicCAD id.
 pub fn kicad_symbol(state: &AppState, id: &str) -> Result<Option<SymbolDef>, CommandError> {
+    if id.starts_with(crate::base_library::PREFIX) {
+        return crate::base_library::symbol(state, id);
+    }
     let Some((library, name)) = split_id(id) else {
         return Ok(None);
     };
@@ -717,17 +675,16 @@ pub fn kicad_model(
     }
     let bytes = std::fs::read(&file).ok()?;
     let extension = file.extension()?.to_str()?.to_ascii_lowercase();
-    let mut positions = match extension.as_str() {
+    let (mut positions, colors) = match extension.as_str() {
         "step" | "stp" => {
-            tronic_3d::parse_step_within(&bytes, KICAD_MODEL_LIMIT)
-                .ok()?
-                .positions
+            let mesh = tronic_3d::parse_step_within(&bytes, KICAD_MODEL_LIMIT).ok()?;
+            (mesh.positions, mesh.colors)
         }
         // KiCad's VRML models count in tenths of an inch.
         "wrl" => {
             let mut mesh = tronic_3d::parse_model("wrl", &bytes).ok()?;
             mesh.positions.iter_mut().for_each(|value| *value *= 2.54);
-            mesh.positions
+            (mesh.positions, Vec::new())
         }
         _ => return None,
     };
@@ -737,6 +694,7 @@ pub fn kicad_model(
         positions,
         scale: 1.0,
         z_offset: 0.0,
+        colors,
     })
 }
 
@@ -781,11 +739,15 @@ pub fn finder_with(
             Some((source, index))
         })
         .collect();
+    let base = crate::base_library::index(state);
     Ok(move |id: &str| {
         if let Some(found) =
             find_footprint(id).or_else(|| own.iter().find(|footprint| footprint.id == id).cloned())
         {
             return Some(found);
+        }
+        if id.starts_with(crate::base_library::PREFIX) {
+            return crate::base_library::footprint(base.as_deref()?, id, models);
         }
         let (library, name) = split_id(id)?;
         kicad.iter().find_map(|(source, index)| {
@@ -793,30 +755,6 @@ pub fn finder_with(
             load_kicad(&file, library, source, models)
         })
     })
-}
-
-/// What the properties show of a footprint: pads, print and courtyard.
-#[derive(Serialize)]
-pub struct FootprintPreview {
-    name: String,
-    pads: Vec<tronic_pcb::PadDef>,
-    silk: Vec<[tronic_schematic::Point; 2]>,
-    courtyard: [tronic_schematic::Point; 2],
-}
-
-/// A footprint for its preview: built in, own, or from a source.
-#[tauri::command(async)]
-pub fn library_footprint_preview(
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<Option<FootprintPreview>, CommandError> {
-    let find = finder_with(&state, false)?;
-    Ok(find(&id).map(|footprint| FootprintPreview {
-        name: footprint.name,
-        pads: footprint.pads,
-        silk: footprint.silk,
-        courtyard: footprint.courtyard,
-    }))
 }
 
 /// The licences of the enabled sources, for the licence page.
@@ -830,13 +768,18 @@ pub struct SourceLicense {
 
 #[tauri::command(async)]
 pub fn sources_licenses(state: State<'_, AppState>) -> Result<Vec<SourceLicense>, CommandError> {
-    Ok(sources(&state)?
+    let base = crate::base_library::index(&state).map(|base| SourceLicense {
+        name: base.name.clone(),
+        path: base.root.clone(),
+        license: base.license.clone(),
+    });
+    Ok(base
         .into_iter()
-        .map(|source| SourceLicense {
+        .chain(sources(&state)?.into_iter().map(|source| SourceLicense {
             name: source.name,
             path: source.path,
             license: source.license,
-        })
+        }))
         .collect())
 }
 

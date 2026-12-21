@@ -230,6 +230,68 @@ try {
     assert((await page.getByLabel("Projektname").inputValue()) === "Netzteil V3", "project replaced");
   });
 
+  await step("asks before saving a project of an older version in the new format", async () => {
+    const older = join(folder, "Älter.tronic");
+    const current = readFileSync(secondPath, "utf8");
+    const format = Number(current.match(/"format_version": (\d+)/)?.[1]);
+    assert(format > 1, `format version found: ${format}`);
+    // The checksum covers only the project body, so the header can name an older format.
+    writeFileSync(older, current.replace(`"format_version": ${format}`, `"format_version": ${format - 1}`));
+    const original = readFileSync(older, "utf8");
+    await answerDialogsWith(page, older);
+    const dialog = page.getByRole("dialog", { name: "Projekt einer älteren Version" });
+    await page.getByRole("button", { name: "Öffnen", exact: true }).click();
+    await dialog.waitFor();
+    await dialog.getByText(`Dateiformat ${format - 1} → ${format}`).waitFor();
+    await shot(page, "06b-older-version");
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    assert(readFileSync(older, "utf8") === original, "Cancel leaves the file unchanged");
+    assert(!existsSync(`${older}.bak`), "Cancel writes nothing");
+    assert((await page.getByLabel("Projektname").inputValue()) === "Netzteil V3", "the open project stays");
+    await page.getByRole("button", { name: "Öffnen", exact: true }).click();
+    await dialog.getByRole("button", { name: "OK, speichern" }).click();
+    await statusIs(page, "Projekt einer älteren Version im neuen Format gespeichert");
+    assert(file(older).format_version === format, "saved in the current format");
+    assert((await page.getByText(older, { exact: false }).count()) > 0, "the older project is open now");
+  });
+
+  await step("Projekte leads to the start page, Projektdaten back to the open project", async () => {
+    const rail = page.locator("nav.rail");
+    await rail.getByRole("button", { name: "Projekte", exact: true }).click();
+    await page.getByRole("heading", { name: "Willkommen bei TronicCAD" }).waitFor();
+    assert((await page.getByLabel("Projektname").count()) === 0, "the start page, not the project data");
+    await assertNoOverflow(page, "start page with an open project");
+    await shot(page, "06c-start-with-project");
+    await rail.getByRole("button", { name: "Projektdaten", exact: true }).click();
+    assert((await page.getByLabel("Projektname").inputValue()) === "Netzteil V3", "the open project's data");
+  });
+
+  await step("Fehler melden sits before the handbook and shows the whole draft before anything opens", async () => {
+    const button = page.getByTestId("report-button");
+    const neighbours = await button.evaluate((node) => [node.previousElementSibling?.dataset.testid, node.nextElementSibling?.getAttribute("aria-label")]);
+    assert(neighbours[0] === "version-badge" && neighbours[1] === "Handbuch", `next to ${neighbours.join(" / ")}`);
+    await button.click();
+    const dialog = page.getByRole("dialog", { name: "Fehler melden" });
+    const open = dialog.getByRole("button", { name: "Auf GitHub öffnen" });
+    assert(await open.isDisabled(), "nothing to report yet");
+    await dialog.getByLabel("Beschreibung").fill("Prüflauf");
+    await dialog.getByText("Vorschau des Entwurfs").click();
+    const preview = dialog.getByTestId("report-preview");
+    await preview.filter({ hasText: /TronicCAD \d+\.\d+\.\d+/ }).waitFor();
+    assert((await preview.textContent()).includes("Sprache: de-DE"), "the system details");
+    for (const code of ["en-US", "fr-FR", "zh-CN", "de-DE"]) {
+      await selectLanguage(page, code);
+      await assertNoOverflow(page, `report form ${code}`);
+    }
+    await shot(page, "06d-report");
+    // Too long for GitHub: the button locks before any browser is asked.
+    await dialog.getByLabel("Beschreibung").fill("ä".repeat(1400));
+    await dialog.getByRole("alert").filter({ hasText: "Zu lang für einen Entwurf auf GitHub" }).waitFor();
+    assert(await open.isDisabled(), "locked while too long");
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await dialog.waitFor({ state: "detached" });
+  });
+
   await step("lists recent projects and reopens one", async () => {
     await page.getByRole("button", { name: "Schließen", exact: true }).click();
     await statusIs(page, "Kein Projekt geöffnet");

@@ -4,7 +4,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use tronic_schematic::{ElementId, Point};
 
-use crate::geom::{in_polygons, Grid, Shape};
+use crate::geom::{in_polygons, polygon_pieces, Grid, Shape};
 use crate::model::*;
 use crate::zones::{fill_zones, ZoneFill};
 
@@ -49,16 +49,17 @@ impl CopperItem {
     }
 }
 
-pub fn pad_shape(pad: &ResolvedPad) -> Shape {
+/// The area of a pad in convex pieces; the first one holds its middle.
+pub fn pad_shapes(pad: &ResolvedPad) -> Vec<Shape> {
     // What matters about a bare hole is the hole itself.
-    if let (false, Some(drill)) = (pad.plated, pad.drill) {
-        return Shape::circle(pad.at, drill);
+    if let (false, Some(hole)) = (pad.plated, pad.hole()) {
+        return vec![hole];
     }
-    match pad.shape {
-        PadShape::Rect => Shape::rect(pad.at, pad.size),
-        PadShape::Round => Shape::circle(pad.at, pad.size.x),
-        PadShape::Oblong => Shape::oblong(pad.at, pad.size),
+    let mut shapes = vec![pad.area()];
+    for polygon in pad.extra_on_board() {
+        shapes.extend(polygon_pieces(&polygon));
     }
+    shapes
 }
 
 /// Text or a graphic in copper, as the board is made: text as strokes, a
@@ -181,16 +182,19 @@ pub fn copper_items(board: &Board, pads: &[ResolvedPad]) -> Vec<CopperItem> {
         if !pad.plated {
             continue; // A bare mounting hole carries no copper.
         }
-        items.push(CopperItem {
-            kind: ItemKind::Pad {
-                instance: pad.instance,
-                pad: pad_index,
-            },
-            net: pad.net.clone(),
-            layer: pad.layer,
-            shape: pad_shape(pad),
-            at: pad.at,
-        });
+        // A composed pad is several items of the same kind.
+        for shape in pad_shapes(pad) {
+            items.push(CopperItem {
+                kind: ItemKind::Pad {
+                    instance: pad.instance,
+                    pad: pad_index,
+                },
+                net: pad.net.clone(),
+                layer: pad.layer,
+                shape,
+                at: pad.at,
+            });
+        }
     }
     for track in board.tracks.iter() {
         items.push(CopperItem {
@@ -276,6 +280,12 @@ pub fn analyze(board: &Board) -> CopperAnalysis {
         grid.insert(index, item.shape.bounds());
     }
     for (index, item) in items.iter().enumerate() {
+        if index > 0
+            && matches!(item.kind, ItemKind::Pad { .. })
+            && items[index - 1].kind == item.kind
+        {
+            groups.union(index - 1, index);
+        }
         if item.net.is_none() {
             continue;
         }

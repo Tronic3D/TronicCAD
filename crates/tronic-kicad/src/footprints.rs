@@ -5,7 +5,7 @@
 //! The same reader takes the copies of footprints stored in a board file,
 //! which KiCad keeps unrotated but already flipped for the bottom side.
 
-use tronic_pcb::{BodyKind, BodyPart, FootprintDef, PadDef, PadShape};
+use tronic_pcb::{FootprintDef, Opening, OpeningLayer, PadDef, PadForm, PadShape, Slot};
 use tronic_schematic::{Point, Provenance, Rotation};
 
 use crate::sexpr::Sexpr;
@@ -43,11 +43,6 @@ fn inverse(rotation: Rotation) -> Rotation {
 fn is_right_angle(degrees: f64) -> bool {
     let quarters = degrees / 90.0;
     (quarters - quarters.round()).abs() < 1e-6
-}
-
-/// Whether an angle turns a shape by a quarter or three quarters.
-fn turned(degrees: f64) -> bool {
-    ((degrees / 90.0).round() as i64).rem_euclid(2) == 1
 }
 
 /// Where the stored coordinates of a footprint go.
@@ -140,194 +135,6 @@ impl Frame {
     }
 }
 
-const BLACK: [u8; 3] = [32, 32, 36];
-const METAL: [u8; 3] = [190, 190, 196];
-const TAN: [u8; 3] = [186, 150, 96];
-const WHITE: [u8; 3] = [226, 226, 216];
-const GREY: [u8; 3] = [96, 96, 104];
-const RED: [u8; 3] = [200, 40, 36];
-const BLUE: [u8; 3] = [36, 56, 120];
-const ORANGE: [u8; 3] = [214, 140, 44];
-const UM: i64 = 1_000;
-/// How far a lead reaches below the mounting surface: a 1.6 mm board and the
-/// usual 1.4 mm of cut lead, as for TronicCAD's own parts.
-const LEAD_BELOW: i64 = 3_000 * UM;
-
-/// The height a KiCad name states, as in "C_Rect_L7.0mm_W2.5mm_P5.00mm_H7mm".
-fn named_height(name: &str) -> Option<i64> {
-    name.split('_').find_map(|part| {
-        let number = part.strip_prefix('H')?.strip_suffix("mm")?;
-        let value: f64 = number.parse().ok()?;
-        (value > 0.0).then(|| (value * 1_000_000.0).round() as i64)
-    })
-}
-
-/// The size code of a chip part, as "0805" in "R_0805_2012Metric".
-fn chip_size(name: &str) -> Option<&str> {
-    name.split('_')
-        .nth(1)
-        .filter(|code| code.len() == 4 && code.chars().all(|c| c.is_ascii_digit()))
-}
-
-fn cuboid(area: [Point; 2], z: i64, height: i64, color: [u8; 3]) -> BodyPart {
-    BodyPart {
-        shape: None,
-        kind: BodyKind::Box,
-        center: Point::new((area[0].x + area[1].x) / 2, (area[0].y + area[1].y) / 2),
-        size: Point::new(
-            (area[1].x - area[0].x).max(100_000),
-            (area[1].y - area[0].y).max(100_000),
-        ),
-        z,
-        height,
-        color,
-    }
-}
-
-fn square(at: Point, side: i64) -> [Point; 2] {
-    [
-        Point::new(at.x - side / 2, at.y - side / 2),
-        Point::new(at.x + side / 2, at.y + side / 2),
-    ]
-}
-
-/// The body of a chip part, if it is one: a body between metal end caps along
-/// the longer side.
-fn chip_body(library: &str, name: &str, fab: [Point; 2]) -> Option<Vec<BodyPart>> {
-    let color = match library {
-        "Resistor_SMD" | "Diode_SMD" => BLACK,
-        "Capacitor_SMD" => TAN,
-        "Inductor_SMD" => GREY,
-        "LED_SMD" | "Fuse" => WHITE,
-        _ => return None,
-    };
-    let height = match chip_size(name)? {
-        "0201" => 230,
-        "0402" => 350,
-        "0603" => 500,
-        "0805" => 600,
-        "1206" | "1210" | "2010" | "2512" => 700,
-        "1812" | "2220" => 900,
-        _ => return None,
-    };
-    let height = named_height(name).unwrap_or(height * UM);
-    let [min, max] = fab;
-    let along_x = max.x - min.x >= max.y - min.y;
-    let (start, end) = if along_x {
-        (min.x, max.x)
-    } else {
-        (min.y, max.y)
-    };
-    let cap = ((end - start) / 5).max(100 * UM);
-    let piece = |from: i64, to: i64| {
-        if along_x {
-            [Point::new(from, min.y), Point::new(to, max.y)]
-        } else {
-            [Point::new(min.x, from), Point::new(max.x, to)]
-        }
-    };
-    Some(vec![
-        cuboid(piece(start + cap, end - cap), 0, height, color),
-        cuboid(piece(start, start + cap), 0, height, METAL),
-        cuboid(piece(end - cap, end), 0, height, METAL),
-    ])
-}
-
-/// Bottom, height in µm, colour and whether the body is round, after the
-/// library and the name of the footprint.
-fn body_kind(library: &str, name: &str) -> (i64, i64, [u8; 3], bool) {
-    let starts = |prefixes: &[&str]| prefixes.iter().any(|prefix| name.starts_with(prefix));
-    match library {
-        "Package_DIP" => (500, 3_300, BLACK, false),
-        "Package_SO" if starts(&["TSSOP", "MSOP", "SSOP", "HTSSOP", "VSSOP", "HVSSOP"]) => {
-            (100, 1_100, BLACK, false)
-        }
-        "Package_SO" => (150, 1_500, BLACK, false),
-        "Package_QFP" => (100, 1_400, BLACK, false),
-        "Package_DFN_QFN" => (0, 900, BLACK, false),
-        "Package_BGA" | "Package_CSP" => (300, 1_200, BLACK, false),
-        "Package_TO_SOT_SMD" if starts(&["SOT-223"]) => (0, 1_800, BLACK, false),
-        "Package_TO_SOT_SMD" if starts(&["TO-252"]) => (0, 2_300, BLACK, false),
-        "Package_TO_SOT_SMD" if starts(&["TO-263"]) => (0, 4_500, BLACK, false),
-        "Package_TO_SOT_SMD" => (0, 1_100, BLACK, false),
-        "Package_TO_SOT_THT" if starts(&["TO-92"]) => (1_000, 4_500, BLACK, true),
-        "Package_TO_SOT_THT" => (0, 9_000, BLACK, false),
-        "LED_THT" if name.contains("D3.0mm") => (1_000, 5_300, RED, true),
-        "LED_THT" => (1_000, 8_600, RED, true),
-        "Capacitor_THT" if starts(&["CP_Radial", "C_Radial"]) => (500, 11_000, BLUE, true),
-        "Capacitor_THT" if starts(&["C_Disc"]) => (1_500, 5_000, ORANGE, false),
-        "Capacitor_THT" => (0, 5_000, TAN, false),
-        "Resistor_THT" => (0, 2_500, TAN, false),
-        "Diode_THT" => (0, 2_700, BLACK, false),
-        "Crystal" => (0, 3_500, METAL, false),
-        other if other.starts_with("Connector_PinHeader") => (0, 2_540, BLACK, false),
-        other if other.starts_with("Connector_PinSocket") => (0, 8_500, BLACK, false),
-        other if other.starts_with("Connector") => (0, 5_000, BLACK, false),
-        _ => (0, 1_000, GREY, false),
-    }
-}
-
-/// A body after the kind of part: typical shapes and heights, not the exact
-/// outline of any manufacturer's part. KiCad's own 3D models are STEP files,
-/// which TronicCAD cannot read yet.
-pub(crate) fn kicad_body(
-    library: &str,
-    name: &str,
-    fab: [Point; 2],
-    pads: &[PadDef],
-) -> Vec<BodyPart> {
-    if let Some(parts) = chip_body(library, name, fab) {
-        return parts;
-    }
-    let (z, height, color, round) = body_kind(library, name);
-    let z = z * UM;
-    let height = named_height(name).map_or(height * UM, |top| (top - z).max(100 * UM));
-    let mut body = cuboid(fab, z, height, color);
-    if round {
-        body.kind = BodyKind::Cylinder;
-    }
-    let mut parts = vec![body];
-
-    // Leads through every plated hole; a pin header's square pins stand out
-    // of the plastic.
-    let header = library.starts_with("Connector_PinHeader");
-    for pad in pads.iter().filter(|pad| pad.plated && pad.drill.is_some()) {
-        let (side, top) = if header {
-            (640 * UM, 8_500 * UM)
-        } else {
-            let drill = pad.drill.unwrap_or(800 * UM);
-            ((drill * 7 / 10).min(800 * UM), z + 300 * UM)
-        };
-        parts.push(cuboid(
-            square(pad.at, side),
-            -LEAD_BELOW,
-            LEAD_BELOW + top,
-            METAL,
-        ));
-    }
-    // Surface leads beside the body, as of gull-wing packages.
-    if matches!(library, "Package_SO" | "Package_QFP" | "Package_TO_SOT_SMD") {
-        let [min, max] = fab;
-        for pad in pads.iter().filter(|pad| pad.drill.is_none()) {
-            let inside =
-                pad.at.x > min.x && pad.at.x < max.x && pad.at.y > min.y && pad.at.y < max.y;
-            if !inside {
-                let (hx, hy) = (pad.size.x * 4 / 10, pad.size.y * 4 / 10);
-                parts.push(cuboid(
-                    [
-                        Point::new(pad.at.x - hx, pad.at.y - hy),
-                        Point::new(pad.at.x + hx, pad.at.y + hy),
-                    ],
-                    0,
-                    150 * UM,
-                    METAL,
-                ));
-            }
-        }
-    }
-    parts
-}
-
 /// A footprint and what differs from the original.
 #[derive(Debug, Clone)]
 pub struct ImportedFootprint {
@@ -342,7 +149,7 @@ pub(crate) struct Shapes {
     pub pads: Vec<PadDef>,
     pub silk: Vec<[Point; 2]>,
     pub courtyard: [Point; 2],
-    pub body: Vec<BodyPart>,
+    pub openings: Vec<Opening>,
 }
 
 fn pad(
@@ -356,7 +163,6 @@ fn pad(
         "connect" => "smd",
         other => other,
     };
-    let form = item.arg(2).ok_or("pad without shape")?;
     let copper = layers(item);
     // Surface pads on the other side, or without copper, are left out.
     // A surface pad on the other side of the part, as on a card edge.
@@ -370,25 +176,85 @@ fn pad(
     if copper.iter().all(|layer| !layer.ends_with(".Cu")) && kind != "np_thru_hole" {
         return Ok(None);
     }
+    let paste = kind != "smd" || copper.iter().any(|layer| layer.ends_with(".Paste"));
+    let mut pad = shape_of(item, frame, kind, changes)?;
+    if kind != "np_thru_hole" {
+        pad.number = number;
+    }
+    pad.back = back;
+    pad.paste = paste;
+    Ok(Some(pad))
+}
+
+/// Openings in solder mask and paste: pads without copper, one for each layer
+/// they are on.
+fn openings(
+    item: &Sexpr,
+    frame: &Frame,
+    changes: &mut Vec<String>,
+) -> Result<Vec<Opening>, &'static str> {
+    let on = layers(item);
+    let surface = matches!(item.arg(1), Some("smd" | "connect"));
+    if !surface || on.iter().any(|layer| layer.ends_with(".Cu")) {
+        return Ok(Vec::new());
+    }
+    let mut out = Vec::new();
+    for (layer, name) in [(OpeningLayer::Paste, "Paste"), (OpeningLayer::Mask, "Mask")] {
+        for (side, bottom) in [("F", false), ("B", true)] {
+            let both = format!("*.{name}");
+            if !on.contains(&format!("{side}.{name}").as_str()) && !on.contains(&both.as_str()) {
+                continue;
+            }
+            let area = shape_of(item, frame, "smd", changes)?;
+            out.push(Opening {
+                layer,
+                at: area.at,
+                size: area.size,
+                shape: area.shape,
+                form: area.form,
+                extra: area.extra,
+                back: bottom != frame.bottom,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Place, form and hole of a pad, without number and on the part's own side.
+fn shape_of(
+    item: &Sexpr,
+    frame: &Frame,
+    kind: &str,
+    changes: &mut Vec<String>,
+) -> Result<PadDef, &'static str> {
+    let form = item.arg(2).ok_or("pad without shape")?;
     let at = item.child("at").ok_or("pad without position")?;
-    let mut size = item
+    let size = item
         .child("size")
         .and_then(point)
         .ok_or("pad without size")?;
-    // The pad's angle on the board; turned by a right angle, its sides swap.
-    // Other angles are approached.
-    let angle = at.number(2).unwrap_or(0.0);
-    if !is_right_angle(angle) {
-        changes.push("padAngle".to_owned());
-    }
-    let local_turned = turned(angle) != matches!(frame.rotation, Rotation::R90 | Rotation::R270);
-    if local_turned {
-        size = Point::new(size.y, size.x);
-    }
+    let mut extras = PadForm::default();
     let shape = match form {
         "rect" => PadShape::Rect,
         "roundrect" => {
-            changes.push("roundrect".to_owned());
+            let ratio = item
+                .child("roundrect_rratio")
+                .and_then(|ratio| ratio.number(0))
+                .unwrap_or(0.25)
+                .clamp(0.0, 0.5);
+            extras.corner = (size.x.min(size.y) as f64 * ratio).round() as i64;
+            // Corners cut off at an angle are not drawn.
+            if item.child("chamfer").is_some() {
+                changes.push("customPad".to_owned());
+            }
+            PadShape::Rect
+        }
+        "trapezoid" => {
+            // The change of width and height, the one the other way round.
+            let delta = item.child("rect_delta").and_then(point);
+            let delta = delta.unwrap_or(Point::new(0, 0));
+            extras.taper_x = 2 * delta.y;
+            extras.taper_y = -2 * delta.x;
             PadShape::Rect
         }
         "circle" => PadShape::Round,
@@ -404,16 +270,17 @@ fn pad(
             PadShape::Rect
         }
     };
+    let mut slot = None;
     let drill = match item.child("drill") {
         Some(drill) => {
-            // "(drill oval 1 2)": the smaller width is the hole.
+            // "(drill oval 1 2)": a slot, the smaller width is the drill.
             let values: Vec<f64> = drill
                 .args()
                 .iter()
                 .filter_map(|value| value.atom()?.parse().ok())
                 .collect();
-            if drill.arg(0) == Some("oval") {
-                changes.push("slot".to_owned());
+            if let (Some("oval"), [w, h, ..]) = (drill.arg(0), values.as_slice()) {
+                slot = (w != h).then(|| Point::new(nm(*w), nm(*h)));
             }
             values.iter().copied().reduce(f64::min).map(nm)
         }
@@ -425,24 +292,61 @@ fn pad(
     if size.x <= 0 || size.y <= 0 {
         return Err("pad without size");
     }
-    let stored = Point::new(
+    // The pad's angle on the board, counter-clockwise, as one in TronicCAD's
+    // footprint: clockwise, and the other way on the bottom.
+    let own = match frame.rotation {
+        Rotation::R0 => 0.0,
+        Rotation::R90 => 90.0,
+        Rotation::R180 => 180.0,
+        Rotation::R270 => 270.0,
+    };
+    let mut clockwise = -at.number(2).unwrap_or(0.0) - own;
+    if frame.bottom {
+        clockwise = -clockwise;
+        extras.taper_y = -extras.taper_y;
+    }
+    extras.angle = (clockwise * 1000.0).round() as i64;
+    let slot = slot.filter(|_| kind != "smd").map(|size| Slot {
+        size,
+        angle: extras.angle % 360_000,
+    });
+    let (size, mut extras) = extras.upright(size);
+    if shape == PadShape::Round {
+        extras = PadForm::default();
+    }
+    if !extras.fits(size) {
+        return Err("pad with an impossible form");
+    }
+    let mut stored = Point::new(
         nm(at.number(0).unwrap_or(0.0)),
         nm(at.number(1).unwrap_or(0.0)),
     );
-    Ok(Some(PadDef {
-        number: if kind == "np_thru_hole" {
-            String::new()
-        } else {
-            number
-        },
+    // The copper of a surface pad may lie beside its position, turned with it.
+    let offset = item
+        .child("drill")
+        .and_then(|drill| drill.child("offset"))
+        .and_then(point);
+    if let (true, Some(offset)) = (kind == "smd", offset) {
+        let turned = Frame {
+            at: stored,
+            angle: at.number(2).unwrap_or(0.0) - frame.angle,
+            ..Frame::LIBRARY
+        };
+        stored = turned.board(offset);
+    }
+    Ok(PadDef {
+        number: String::new(),
         at: frame.local(stored),
         size,
         shape,
         drill: if kind == "smd" { None } else { drill },
         plated: kind != "np_thru_hole",
-        back,
-        paste: kind != "smd" || copper.iter().any(|layer| layer.ends_with(".Paste")),
-    }))
+        back: false,
+        paste: true,
+        form: extras,
+        extra: Vec::new(),
+        slot,
+    })
 }
 
 /// The strokes of a drawing as straight pieces, in stored coordinates.
@@ -546,12 +450,12 @@ fn bounds(points: &[Point]) -> Option<[Point; 2]> {
 pub(crate) fn convert(
     root: &Sexpr,
     frame: &Frame,
-    library: &str,
-    name: &str,
     changes: &mut Vec<String>,
 ) -> Result<Shapes, &'static str> {
     let mut pads = Vec::new();
+    let mut open = Vec::new();
     for item in root.children("pad") {
+        open.extend(openings(item, frame, changes)?);
         if let Some(converted) = pad(item, frame, changes)? {
             pads.push(converted);
         }
@@ -559,11 +463,9 @@ pub(crate) fn convert(
     if pads.is_empty() {
         return Err("no pads");
     }
-    let (silk_layer, courtyard_layer, fab_layer) =
-        (frame.side("SilkS"), frame.side("CrtYd"), frame.side("Fab"));
+    let (silk_layer, courtyard_layer) = (frame.side("SilkS"), frame.side("CrtYd"));
     let mut silk = Vec::new();
     let mut courtyard: Vec<Point> = Vec::new();
-    let mut fab: Vec<Point> = Vec::new();
     for item in root.args() {
         let pieces: Vec<[Point; 2]> = strokes(item)
             .into_iter()
@@ -573,8 +475,6 @@ pub(crate) fn convert(
             silk.extend(pieces);
         } else if on_layer(item, &courtyard_layer) {
             courtyard.extend(pieces.iter().flatten());
-        } else if on_layer(item, &fab_layer) {
-            fab.extend(pieces.iter().flatten());
         }
     }
     let pad_corners: Vec<Point> = pads
@@ -601,8 +501,6 @@ pub(crate) fn convert(
             Point::new(area[1].x.max(b.x), area[1].y.max(b.y)),
         ];
     }
-    // A body for the 3D view, from the fabrication outline and the kind of part.
-    let body = kicad_body(library, name, bounds(&fab).unwrap_or(area), &pads);
     if root.child("model").is_some() {
         changes.push("model".to_owned());
     }
@@ -612,7 +510,7 @@ pub(crate) fn convert(
         pads,
         silk,
         courtyard: area,
-        body,
+        openings: open,
     })
 }
 
@@ -628,9 +526,10 @@ pub fn import_footprint(
     }
     let name = root.arg(0).ok_or("no name")?;
     let mut changes = Vec::new();
-    let shapes = convert(root, &Frame::LIBRARY, library, name, &mut changes)?;
+    let shapes = convert(root, &Frame::LIBRARY, &mut changes)?;
     Ok(ImportedFootprint {
         footprint: FootprintDef {
+            openings: shapes.openings,
             id: format!("kicad:{library}:{name}"),
             name: format!("{library}:{name}"),
             pads: shapes.pads,
@@ -643,7 +542,7 @@ pub fn import_footprint(
                 reviewed: false,
                 changes: changes.clone(),
             },
-            body: shapes.body,
+            body: Vec::new(),
             model: None,
             graphics: Vec::new(),
         },
@@ -653,74 +552,10 @@ pub fn import_footprint(
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
     use crate::sexpr::parse;
-
-    fn imported(library: &str, text: &str) -> FootprintDef {
-        import_footprint(&parse(text).unwrap(), library, "KiCad", "CC-BY-SA-4.0")
-            .unwrap()
-            .footprint
-    }
-
-    #[test]
-    fn kicad_footprints_get_a_body_after_their_kind() {
-        // A chip resistor: a dark body between metal end caps, 0.6 mm high.
-        let chip = imported(
-            "Resistor_SMD",
-            r#"(footprint "R_0805_2012Metric"
-              (fp_rect (start -1 -0.625) (end 1 0.625) (layer "F.Fab"))
-              (pad "1" smd roundrect (at -0.9125 0) (size 1.025 1.4) (layers "F.Cu"))
-              (pad "2" smd roundrect (at 0.9125 0) (size 1.025 1.4) (layers "F.Cu")))"#,
-        );
-        assert_eq!(chip.body.len(), 3, "{:?}", chip.body);
-        assert!(chip.body.iter().all(|part| part.height == 600_000));
-        assert_eq!(
-            chip.body.iter().filter(|part| part.color == METAL).count(),
-            2
-        );
-        let middle = &chip.body[0];
-        assert_eq!(middle.size, Point::new(1_200_000, 1_250_000));
-
-        // A DIP: a black body above the board and a lead through every hole.
-        let pads: String = (1..=4)
-            .map(|n| {
-                format!(
-                    r#"(pad "{n}" thru_hole circle (at {} {}) (size 1.6 1.6) (drill 0.8) (layers "*.Cu"))"#,
-                    if n <= 2 { 0.0 } else { 7.62 },
-                    if n <= 2 { (n - 1) as f64 * 2.54 } else { (4 - n) as f64 * 2.54 }
-                )
-            })
-            .collect();
-        let dip = imported(
-            "Package_DIP",
-            &format!(
-                r#"(footprint "DIP-4_W7.62mm" (fp_rect (start 0.635 -1.27) (end 6.985 3.81) (layer "F.Fab")) {pads})"#
-            ),
-        );
-        let body = dip.body.iter().find(|part| part.color == BLACK).unwrap();
-        assert_eq!((body.z, body.height), (500_000, 3_300_000));
-        let leads: Vec<_> = dip.body.iter().filter(|part| part.color == METAL).collect();
-        assert_eq!(leads.len(), 4);
-        assert!(leads.iter().all(|lead| lead.z < 0), "through the board");
-
-        // A height in the name wins.
-        let tall = imported(
-            "Capacitor_THT",
-            r#"(footprint "C_Rect_L7.0mm_W2.5mm_P5.00mm_H7mm"
-              (fp_rect (start -1 -1.25) (end 6 1.25) (layer "F.Fab"))
-              (pad "1" thru_hole circle (at 0 0) (size 1.6 1.6) (drill 0.8) (layers "*.Cu"))
-              (pad "2" thru_hole circle (at 5 0) (size 1.6 1.6) (drill 0.8) (layers "*.Cu")))"#,
-        );
-        let top = tall
-            .body
-            .iter()
-            .map(|part| part.z + part.height)
-            .max()
-            .unwrap();
-        assert_eq!(top, 7_000_000);
-    }
 
     #[test]
     fn a_pad_turned_by_a_right_angle_swaps_its_sides() {
@@ -731,8 +566,75 @@ mod tests {
         assert_eq!(turned.at, Point::new(1_000_000, 2_000_000));
         assert!(changes.is_empty());
         let odd = parse(r#"(pad "1" smd rect (at 0 0 45) (size 1 2) (layers "F.Cu"))"#).unwrap();
-        pad(&odd, &Frame::LIBRARY, &mut changes).unwrap();
-        assert_eq!(changes, ["padAngle"]);
+        let odd = pad(&odd, &Frame::LIBRARY, &mut changes).unwrap().unwrap();
+        assert_eq!(odd.form.angle, -45_000);
+        assert!(changes.is_empty());
+    }
+
+    /// The corners of a pad as the original program places them on the board.
+    fn original(frame: &Frame, at: Point, angle: f64, corners: [(f64, f64); 4]) -> [Point; 4] {
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let centre = frame.board(at);
+        corners.map(|(x, y)| {
+            Point::new(
+                centre.x + nm(x * cos + y * sin),
+                centre.y + nm(-x * sin + y * cos),
+            )
+        })
+    }
+
+    #[test]
+    fn trapezoids_lie_as_in_the_original_on_both_sides_and_at_every_angle() {
+        for bottom in [false, true] {
+            for part in [0.0, 90.0, 180.0, 270.0] {
+                for own in [0.0, 30.0, 90.0, 200.0] {
+                    let frame = Frame::placed(Point::new(5_000_000, 3_000_000), part, bottom);
+                    let angle = part + own;
+                    let side = if bottom { "B.Cu" } else { "F.Cu" };
+                    let text = format!(
+                        r#"(pad "1" smd trapezoid (at 1 2 {angle}) (size 3 2) (rect_delta 0 1) (layers "{side}"))"#
+                    );
+                    let mut changes = Vec::new();
+                    let def = pad(&parse(&text).unwrap(), &frame, &mut changes)
+                        .unwrap()
+                        .unwrap();
+                    // Half a millimetre more at the bottom, less at the top.
+                    let expected = original(
+                        &frame,
+                        Point::new(1_000_000, 2_000_000),
+                        angle,
+                        [(-1.0, -1.0), (1.0, -1.0), (2.0, 1.0), (-2.0, 1.0)],
+                    );
+                    let tronic_pcb::geom::Shape::Hull { corners, .. } = def.area() else {
+                        panic!("a trapezoid");
+                    };
+                    for corner in corners {
+                        let local = Point::new(corner.0.round() as i64, corner.1.round() as i64);
+                        let there = tronic_schematic::geometry::place(
+                            local,
+                            frame.at,
+                            frame.rotation,
+                            bottom,
+                        );
+                        assert!(
+                            expected
+                                .iter()
+                                .any(|p| (p.x - there.x).abs() < 5 && (p.y - there.y).abs() < 5),
+                            "{bottom} {part} {own}: {there:?} not in {expected:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rounded_corners_keep_their_radius() {
+        let mut changes = Vec::new();
+        let item = parse(r#"(pad "1" smd roundrect (at 0 0) (size 1 2) (layers "F.Cu") (roundrect_rratio 0.25))"#).unwrap();
+        let rounded = pad(&item, &Frame::LIBRARY, &mut changes).unwrap().unwrap();
+        assert_eq!(rounded.form.corner, 250_000);
+        assert!(changes.is_empty());
     }
 
     #[test]
@@ -748,10 +650,18 @@ mod tests {
             r#"(pad "2" thru_hole oval (at 0 0) (size 2 3) (drill oval 1 2) (layers "*.Cu"))"#,
         )
         .unwrap();
-        assert_eq!(
-            pad(&slot, &library, &mut changes).unwrap().unwrap().drill,
-            Some(1_000_000)
-        );
+        let slot = pad(&slot, &library, &mut changes).unwrap().unwrap();
+        assert_eq!(slot.drill, Some(1_000_000));
+        assert_eq!(slot.slot.unwrap().size, Point::new(1_000_000, 2_000_000));
+        let divided = parse(
+            r#"(pad "" smd roundrect (at 1 0) (size 1 2) (layers "F.Paste") (roundrect_rratio 0.25))"#,
+        )
+        .unwrap();
+        assert!(pad(&divided, &library, &mut changes).unwrap().is_none());
+        let open = openings(&divided, &library, &mut changes).unwrap();
+        assert_eq!(open.len(), 1);
+        assert_eq!((open[0].layer, open[0].back), (OpeningLayer::Paste, false));
+        assert_eq!(open[0].form.corner, 250_000);
         let bottom = parse(r#"(pad "3" smd rect (at 0 0) (size 1 1) (layers "B.Cu"))"#).unwrap();
         let bottom = pad(&bottom, &library, &mut changes).unwrap().unwrap();
         assert!(bottom.back && !bottom.paste);
@@ -768,7 +678,7 @@ mod tests {
                 .unwrap()
                 .paste
         );
-        assert_eq!(changes, ["slot"]);
+        assert!(changes.is_empty());
     }
 
     /// A part placed by KiCad lands with its pads where KiCad has them, on
@@ -806,5 +716,19 @@ mod tests {
         assert!(points.len() > 10);
         assert!(points.iter().all(|p| p.y <= 0));
         assert_eq!(points.last(), Some(&Point::new(1_000_000, 0)));
+    }
+
+    #[test]
+    fn a_surface_pad_lies_where_its_offset_puts_it() {
+        let item = crate::sexpr::parse(
+            r#"(pad "1" smd rect (at 1 2 90) (size 2 1) (drill (offset 0.5 0)) (layers "F.Cu"))"#,
+        )
+        .unwrap();
+        let read = pad(&item, &Frame::LIBRARY, &mut Vec::new())
+            .unwrap()
+            .unwrap();
+        // Half a millimetre to the right, turned counter-clockwise: up.
+        assert_eq!(read.at, Point::new(1_000_000, 1_500_000));
+        assert_eq!(read.drill, None);
     }
 }

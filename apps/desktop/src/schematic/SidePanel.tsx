@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { backend, FootprintEntry, FootprintPreview as FootprintShape, SourceFootprint } from "../api/backend";
+import { backend } from "../api/backend";
 import { errorMessage } from "../components/format";
-import { FootprintPreview } from "../components/Preview";
-import { FootprintChooser, pinCount } from "./FootprintChooser";
+import { DatasheetOffer } from "./DatasheetOffer";
 import { partName } from "./LibraryPanel";
 import { formatLength } from "../components/grid";
-import { Component, EditCommand, Label, NetHighlight, SchematicView, SymbolDef, Violation } from "./types";
+import { Component, EditCommand, Label, NetHighlight, PartUnits, SchematicView, SymbolDef, UnitSlot, Violation } from "./types";
+import { freeSlots, sameSlot, slotsFor, unitReference } from "./units";
 
 /** Lengths come as `…_nm` and read as millimetres in the language's format. */
 export function ercParams(params: Record<string, string>, language: string): Record<string, string> {
@@ -20,27 +20,68 @@ export function ercParams(params: Record<string, string>, language: string): Rec
 
 type Tab = "properties" | "erc" | "netlist";
 
-/** A picture of the chosen footprint under its choice. */
-function FootprintPicture(props: { id: string }) {
+/** Which unit of which part this is, its second form, and what of the part is still missing. */
+function UnitProperties(props: {
+  component: Component;
+  symbol: SymbolDef;
+  sheet: number;
+  parts: PartUnits[];
+  onCommand: (command: EditCommand) => void;
+  onPlaceUnit?: (symbol: string, slot: UnitSlot) => void;
+}) {
   const { t } = useTranslation();
-  const [shape, setShape] = useState<FootprintShape | null>(null);
-  useEffect(() => {
-    let current = true;
-    setShape(null);
-    backend.sources
-      .footprintPreview(props.id)
-      .then((found) => {
-        if (current) setShape(found);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [props.id]);
-  if (!shape) return null;
+  const { component, symbol, sheet, parts } = props;
+  const unit = symbol.units?.find((entry) => entry.name === component.unit);
+  if (!component.unit || !unit) return null;
+  const slots = slotsFor(parts, symbol, component.unit);
+  const here = slots.findIndex((slot) => sameSlot(slot, { reference: component.reference, unit: component.unit ?? "" }));
+  const missing = freeSlots(parts, symbol).filter((slot) => slot.reference === component.reference);
   return (
-    <div className="footprint-preview">
-      <FootprintPreview footprint={shape} label={t("schematic.properties.footprintPreview", { name: shape.name })} width={220} height={120} />
+    <div className="unit-properties" data-testid="unit-properties">
+      <label className="field">
+        <span>{t("schematic.units.unit")}</span>
+        <select
+          value={here}
+          onChange={(event) => {
+            const index = Number(event.target.value);
+            const slot = slots[index];
+            props.onCommand({
+              type: "set_unit",
+              sheet,
+              id: component.id,
+              slot: slot ? { reference: slot.reference, unit: slot.unit } : { reference: "", unit: component.unit ?? "" },
+            });
+          }}
+        >
+          {slots.map((slot, index) => (
+            <option key={index} value={index}>
+              {slot.taken && index !== here ? t("schematic.units.swapWith", { reference: unitReference(slot.reference, slot.unit) }) : unitReference(slot.reference, slot.unit)}
+            </option>
+          ))}
+          <option value={slots.length}>{t("schematic.units.newPart", { unit: component.unit })}</option>
+        </select>
+      </label>
+      {unit.alternate && (
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={component.alternate ?? false}
+            onChange={(event) => props.onCommand({ type: "set_alternate", sheet, id: component.id, alternate: event.target.checked })}
+          />
+          <span>{t("schematic.units.alternate")}</span>
+        </label>
+      )}
+      {missing.length > 0 && props.onPlaceUnit && (
+        <div className="unit-missing">
+          <span className="muted">{t("schematic.units.missing")}</span>
+          {missing.map((slot) => (
+            <button key={slot.unit} type="button" title={t("schematic.units.place", { reference: unitReference(slot.reference, slot.unit) })} onClick={() => props.onPlaceUnit?.(symbol.id, slot)}>
+              {unitReference(slot.reference, slot.unit)}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="muted hint">{t("schematic.units.shared", { reference: component.reference })}</p>
     </div>
   );
 }
@@ -50,45 +91,17 @@ export function ComponentProperties(props: {
   component: Component;
   symbol: SymbolDef | undefined;
   sheet: number;
+  /** The parts drawn in units; without them the unit is only named. */
+  parts?: PartUnits[];
   onCommand: (command: EditCommand) => void;
-  /** The board editor has its own footprint swap. */
-  hideFootprintChooser?: boolean;
+  onPlaceUnit?: (symbol: string, slot: UnitSlot) => void;
 }) {
   const { t } = useTranslation();
   const { component, symbol, sheet } = props;
   const [reference, setReference] = useState(component.reference);
   const [value, setValue] = useState(component.value);
-  const [footprints, setFootprints] = useState<FootprintEntry[]>([]);
-  const [fitting, setFitting] = useState<SourceFootprint[]>([]);
-  const [previewed, setPreviewed] = useState<string | null>(null);
   const [datasheet, setDatasheet] = useState(component.datasheet ?? "");
   const [datasheetProblem, setDatasheetProblem] = useState<string | null>(null);
-  useEffect(() => {
-    backend.schematic
-      .footprints()
-      .then(setFootprints)
-      .catch(() => setFootprints([]));
-  }, []);
-  // A part from a library source: the footprints its library names as fitting.
-  const symbolId = symbol?.id;
-  useEffect(() => {
-    if (!symbolId?.startsWith("kicad:")) {
-      setFitting([]);
-      return;
-    }
-    let current = true;
-    backend.sources
-      .footprints(symbolId)
-      .then((found) => {
-        if (current) setFitting(found);
-      })
-      .catch(() => {
-        if (current) setFitting([]);
-      });
-    return () => {
-      current = false;
-    };
-  }, [symbolId]);
   useEffect(() => {
     setReference(component.reference);
     setValue(component.value);
@@ -156,6 +169,9 @@ export function ComponentProperties(props: {
           }}
         />
       </label>
+      {props.parts && symbol && component.unit && (
+        <UnitProperties component={component} symbol={symbol} sheet={sheet} parts={props.parts} onCommand={props.onCommand} onPlaceUnit={props.onPlaceUnit} />
+      )}
       {(component.reference_at || component.value_at) && (
         <button
           type="button"
@@ -166,19 +182,6 @@ export function ComponentProperties(props: {
         >
           {t("schematic.properties.resetTexts")}
         </button>
-      )}
-      {symbol && symbol.kind !== "supply_port" && !props.hideFootprintChooser && (
-        <FootprintChooser
-          current={component.footprint ?? symbol.part.footprint ?? null}
-          pins={pinCount(symbol.pins)}
-          builtin={footprints}
-          fitting={fitting}
-          onPreview={setPreviewed}
-          onChoose={(footprint) => props.onCommand({ type: "set_footprint", sheet, id: component.id, footprint })}
-        />
-      )}
-      {symbol && symbol.kind !== "supply_port" && !props.hideFootprintChooser && (previewed ?? component.footprint ?? symbol.part.footprint) && (
-        <FootprintPicture id={(previewed ?? component.footprint ?? symbol.part.footprint) as string} />
       )}
       {symbol && symbol.kind !== "supply_port" && (
         <div className="field">
@@ -201,6 +204,15 @@ export function ComponentProperties(props: {
               {t("schematic.properties.datasheetOpen")}
             </button>
           </div>
+          {(!effectiveDatasheet || effectiveDatasheet.includes("://")) && (
+            <DatasheetOffer
+              names={[component.value, symbol.name, symbol.default_value, symbol.part.part_number ?? ""]}
+              onChoose={(path) => {
+                setDatasheet(path);
+                commitDatasheet(path);
+              }}
+            />
+          )}
           {datasheetProblem && (
             <p className="field-error" role="alert">
               {datasheetProblem}
@@ -240,6 +252,12 @@ export function ComponentProperties(props: {
           <dd>{symbol.provenance.source}</dd>
           <dt>{t("schematic.properties.license")}</dt>
           <dd>{symbol.provenance.license}</dd>
+          {symbol.provenance.author && (
+            <>
+              <dt>{t("schematic.properties.author")}</dt>
+              <dd data-testid="part-author">{symbol.provenance.author}</dd>
+            </>
+          )}
         </dl>
       )}
       {symbol?.provenance.changes && symbol.provenance.changes.length > 0 && (
@@ -290,6 +308,7 @@ function Properties(props: {
   selection: ReadonlySet<number>;
   highlight: NetHighlight | null;
   onCommand: (command: EditCommand) => void;
+  onPlaceUnit?: (symbol: string, slot: UnitSlot) => void;
 }) {
   const { t } = useTranslation();
   const { view, selection } = props;
@@ -306,7 +325,9 @@ function Properties(props: {
           component={component}
           symbol={view.symbols[component.symbol]}
           sheet={view.sheet.id}
+          parts={view.parts}
           onCommand={props.onCommand}
+          onPlaceUnit={props.onPlaceUnit}
         />
       )}
       {label && <LabelProperties key={label.id} label={label} sheet={view.sheet.id} onCommand={props.onCommand} />}
@@ -339,13 +360,15 @@ function ErcResults(props: {
     );
   }
   const errors = violations.filter((violation) => violation.severity === "error").length;
-  const warnings = violations.length - errors;
+  const notes = violations.filter((violation) => violation.severity === "note").length;
+  const warnings = violations.length - errors - notes;
   return (
     <>
       <p className="erc-summary" role="status" aria-label={t("schematic.erc.summaryLabel")}>
         {violations.length === 0
           ? t("schematic.erc.clean")
           : t("schematic.erc.summary", { errors, warnings })}
+        {notes > 0 && `, ${t("schematic.erc.notes", { notes })}`}
       </p>
       {props.stale && <p className="review-note">{t("schematic.erc.stale")}</p>}
       <ul className="erc-list">
@@ -409,6 +432,7 @@ export function SidePanel(props: {
   onRunErc: () => void;
   onViolation: (violation: Violation) => void;
   onCommand: (command: EditCommand) => void;
+  onPlaceUnit?: (symbol: string, slot: UnitSlot) => void;
   onError: (error: unknown) => void;
 }) {
   const { t } = useTranslation();
@@ -431,7 +455,7 @@ export function SidePanel(props: {
       </div>
       <div className="side-content">
         {props.tab === "properties" && (
-          <Properties view={props.view} selection={props.selection} highlight={props.highlight} onCommand={props.onCommand} />
+          <Properties view={props.view} selection={props.selection} highlight={props.highlight} onCommand={props.onCommand} onPlaceUnit={props.onPlaceUnit} />
         )}
         {props.tab === "erc" && (
           <ErcResults

@@ -14,6 +14,7 @@ fn p(x: i64, y: i64) -> Point {
 /// Two surface pads, numbered 1 and 2, 2 mm apart.
 fn two_pad() -> FootprintDef {
     let pad = |number: &str, x: i64| PadDef {
+        slot: None,
         number: number.to_owned(),
         at: p(x, 0),
         size: p(1, 1),
@@ -22,8 +23,11 @@ fn two_pad() -> FootprintDef {
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     };
     FootprintDef {
+        openings: Vec::new(),
         id: "t:chip".to_owned(),
         name: "Chip".to_owned(),
         pads: vec![pad("1", -1), pad("2", 1)],
@@ -50,7 +54,9 @@ fn netlist(entries: &[(&str, &str, Option<&str>)], nets: &[(&str, &[(&str, &str)
     Netlist {
         components: entries
             .iter()
-            .map(|(reference, value, footprint)| NetlistComponent {
+            .zip(1..)
+            .map(|((reference, value, footprint), id)| NetlistComponent {
+                id,
                 reference: (*reference).to_owned(),
                 value: (*value).to_owned(),
                 symbol: "s".to_owned(),
@@ -131,6 +137,7 @@ fn hole() -> FootprintDef {
     let mut definition = two_pad();
     definition.id = "t:hole".to_owned();
     definition.pads = vec![PadDef {
+        slot: None,
         number: String::new(),
         at: p(0, 0),
         size: p(3, 3),
@@ -139,6 +146,8 @@ fn hole() -> FootprintDef {
         plated: false,
         back: false,
         paste: false,
+        form: Default::default(),
+        extra: Vec::new(),
     }];
     definition
 }
@@ -152,6 +161,7 @@ fn with_hole() -> PcbEditor {
     let id = board.next_id;
     board.next_id += 1;
     Arc::make_mut(&mut board.footprints).push(FootprintInstance {
+        source: None,
         reference_at: None,
         id,
         reference: "H1".to_owned(),
@@ -299,6 +309,111 @@ mod locking_and_holes {
 
 mod sync {
     use super::*;
+
+    #[test]
+    fn an_old_grey_model_gets_its_colours_from_the_library() {
+        let netlist = netlist(&[("R1", "1k", Some("t:chip"))], &[]);
+        let model = |colors: Vec<ModelColor>| {
+            Some(Arc::new(ImportedModel {
+                name: "chip.step".into(),
+                positions: vec![0.0; 18],
+                scale: 1.0,
+                z_offset: 0.0,
+                colors,
+            }))
+        };
+        let mut board = Board::default();
+        let mut old = two_pad();
+        old.model = model(Vec::new());
+        board.footprint_defs.insert("t:chip".into(), Arc::new(old));
+        let colored = vec![
+            ModelColor {
+                first: 0,
+                color: [38, 37, 37],
+            },
+            ModelColor {
+                first: 1,
+                color: [210, 209, 199],
+            },
+        ];
+        let library = |id: &str| {
+            library(id).map(|mut found| {
+                found.model = model(colored.clone());
+                found
+            })
+        };
+        let report = sync_board(&mut board, &netlist, &library);
+        assert_eq!(report.refreshed, vec!["t:chip".to_owned()]);
+        let now = board.footprint_defs["t:chip"].model.clone().unwrap();
+        assert_eq!(now.colors, colored);
+        assert!(sync_board(&mut board, &netlist, &library)
+            .refreshed
+            .is_empty());
+
+        // Another model in the library: the one on the board stays.
+        let mut other = Board::default();
+        let mut old = two_pad();
+        old.model = model(Vec::new());
+        other.footprint_defs.insert("t:chip".into(), Arc::new(old));
+        let renamed = |id: &str| {
+            library(id).map(|mut found| {
+                if let Some(model) = &mut found.model {
+                    Arc::make_mut(model).name = "andere.step".into();
+                }
+                found
+            })
+        };
+        assert!(sync_board(&mut other, &netlist, &renamed)
+            .refreshed
+            .is_empty());
+    }
+
+    #[test]
+    fn an_old_copy_without_body_gets_it_from_the_library_if_the_pads_match() {
+        let netlist = netlist(&[("R1", "1k", Some("t:chip"))], &[]);
+        let mut board = Board::default();
+        // An older project: the copy on the board has no 3D body.
+        board
+            .footprint_defs
+            .insert("t:chip".into(), Arc::new(two_pad()));
+        let with_body = |id: &str| {
+            library(id).map(|mut found| {
+                found.body = vec![BodyPart {
+                    kind: BodyKind::Box,
+                    center: p(0, 0),
+                    size: p(2, 1),
+                    z: 0,
+                    height: 500_000,
+                    color: [40, 40, 40],
+                    shape: None,
+                }];
+                found
+            })
+        };
+        let report = sync_board(&mut board, &netlist, &with_body);
+        assert_eq!(report.refreshed, vec!["t:chip".to_owned()]);
+        assert_eq!(board.footprint_defs["t:chip"].body.len(), 1);
+        // Once refreshed, nothing more to do.
+        assert!(sync_board(&mut board, &netlist, &with_body)
+            .refreshed
+            .is_empty());
+
+        // Other pads in the library: the copy on the board stays as it is.
+        let mut other = Board::default();
+        other
+            .footprint_defs
+            .insert("t:chip".into(), Arc::new(two_pad()));
+        let moved = |id: &str| {
+            with_body(id).map(|mut found| {
+                found.pads[1].at = p(2, 0);
+                found
+            })
+        };
+        assert!(sync_board(&mut other, &netlist, &moved)
+            .refreshed
+            .is_empty());
+        assert!(other.footprint_defs["t:chip"].body.is_empty());
+    }
 
     #[test]
     fn adds_parts_with_nets_on_their_pads() {
@@ -657,6 +772,29 @@ mod connectivity {
         assert_eq!(wires[0].b, p(9, 0));
     }
 
+    /// The base library stores surface pads with `plated: false`. Without a
+    /// drill that flag means nothing: the pad is copper and gets airwires.
+    #[test]
+    fn surface_pads_marked_unplated_are_still_copper() {
+        let bare = |id: &str| {
+            (id == "t:chip").then(|| {
+                let mut definition = two_pad();
+                for pad in &mut definition.pads {
+                    pad.plated = false;
+                }
+                definition
+            })
+        };
+        let mut e = PcbEditor::default();
+        e.sync(&basic_netlist(), &bare);
+        place(&mut e, "R1", p(0, 0));
+        place(&mut e, "R2", p(10, 0));
+        assert!(e.board().resolved_pads().iter().all(|pad| pad.plated));
+        let wires = analyze(e.board()).airwires;
+        assert_eq!(wires.len(), 1);
+        assert_eq!(wires[0].net, "B");
+    }
+
     #[test]
     fn a_track_closes_the_connection() {
         let mut e = routed();
@@ -816,6 +954,33 @@ mod zones {
         let fill = &fill_zones(e.board())[0];
         assert!(inside(fill, p(5, 10)));
         assert!(!inside(fill, p(30, 0)), "island removed");
+    }
+
+    #[test]
+    fn deleting_tracks_fills_their_place_again_and_undo_takes_it_back() {
+        // Reported 14.12.2026: after tracks are deleted the zone must flow back.
+        let mut e = board();
+        let wall = track(&mut e, "X", 0, &[p(20, -30), p(20, 30)]);
+        let crossing = track(&mut e, "X", 0, &[p(0, 10), p(10, 10)]);
+        assert!(
+            !inside(&fill_zones(e.board())[0], p(5, 10)),
+            "kept clear of the track"
+        );
+        assert!(
+            !inside(&fill_zones(e.board())[0], p(30, 0)),
+            "island cut off"
+        );
+
+        let mut ids = wall;
+        ids.extend(crossing);
+        e.apply(PcbCommand::Delete { ids }).unwrap();
+        let view = tronic_pcb::view::board_view(e.board());
+        let fill = &view.fills[0];
+        assert!(inside(fill, p(5, 10)), "the track's place is filled");
+        assert!(inside(fill, p(30, 0)), "the island is back");
+
+        e.undo().unwrap();
+        assert!(!inside(&fill_zones(e.board())[0], p(5, 10)));
     }
 
     #[test]
@@ -1427,5 +1592,355 @@ fn only_a_text_on_the_board_can_be_edited() {
             }),
             Err(PcbError::UnknownText)
         );
+    }
+}
+
+/// Surface pads of the TronicCAD library are stored as not plated, a flag
+/// that only means something for a hole. They are copper all the same: they
+/// get airwires, the router connects them and they go into the Gerber data.
+#[test]
+fn surface_pads_stored_as_not_plated_are_copper() {
+    let unplated = |id: &str| {
+        (id == "t:chip").then(|| {
+            let mut footprint = two_pad();
+            for pad in &mut footprint.pads {
+                pad.plated = false;
+            }
+            footprint
+        })
+    };
+    let mut e = PcbEditor::default();
+    e.sync(&basic_netlist(), &unplated);
+    place(&mut e, "R1", p(0, 0));
+    place(&mut e, "R2", p(10, 0));
+    assert!(e.board().resolved_pads().iter().all(|pad| pad.plated));
+    let view = board_view(e.board());
+    assert_eq!(view.airwires.iter().filter(|w| w.net == "B").count(), 1);
+}
+
+/// A mounting hole: one pad, numbered 1.
+fn one_pad_hole() -> FootprintDef {
+    let mut footprint = two_pad();
+    footprint.pads.truncate(1);
+    footprint.pads[0].at = p(0, 0);
+    footprint.pads[0].size = p(6, 6);
+    footprint.pads[0].drill = Some(3 * MM);
+    footprint
+}
+
+/// The library's mounting hole symbol calls its only pin MP, the footprints
+/// call their only pad 1. There is nothing to mix up: the pad gets the net.
+#[test]
+fn the_only_pin_of_a_part_goes_to_the_only_pad_whatever_their_numbers() {
+    let holes = |id: &str| (id == "t:hole").then(one_pad_hole);
+    let list = netlist(&[("H1", "M3", Some("t:hole"))], &[("GND", &[("H1", "MP")])]);
+    let mut board = Board::default();
+    let report = sync_board(&mut board, &list, &holes);
+    assert_eq!(report.missing_pads, []);
+    assert_eq!(board.footprints[0].pad_nets["1"], "GND");
+    assert!(compare_with_netlist(&board, &list).is_empty());
+    assert!(sync_board(&mut board, &list, &holes).updated.is_empty());
+
+    // With two pins or two pads it would be a guess: still reported.
+    let two_pins = netlist(
+        &[("H1", "M3", Some("t:hole"))],
+        &[("GND", &[("H1", "MP")]), ("A", &[("H1", "X")])],
+    );
+    let report = sync_board(&mut Board::default(), &two_pins, &holes);
+    assert_eq!(report.missing_pads.len(), 2);
+    let two_pads = netlist(&[("R1", "1k", Some("t:chip"))], &[("A", &[("R1", "MP")])]);
+    let report = sync_board(&mut Board::default(), &two_pads, &library);
+    assert_eq!(report.missing_pads, [("R1".to_owned(), "MP".to_owned())]);
+}
+
+/// Earlier versions stored a body guessed from the name with footprints of
+/// the library and of imports. Without a 3D model nothing stands in for it.
+#[test]
+fn a_body_guessed_by_earlier_versions_is_not_shown() {
+    let guessed = vec![BodyPart {
+        kind: BodyKind::Box,
+        center: p(0, 0),
+        size: p(2, 1),
+        z: 0,
+        height: MM,
+        color: [96, 96, 104],
+        shape: None,
+    }];
+    for (id, shown) in [
+        ("lib:MountingHole_3.2mm_M3", 0),
+        ("kicad:MountingHole:MountingHole_3.2mm_M3", 0),
+        ("easyeda:HOLE", 0),
+        ("own:mein-teil", 1),
+    ] {
+        let mut board = Board::default();
+        let mut footprint = two_pad();
+        footprint.id = id.to_owned();
+        footprint.body = guessed.clone();
+        let find = |wanted: &str| (wanted == id).then(|| footprint.clone());
+        sync_board(&mut board, &netlist(&[("H1", "", Some(id))], &[]), &find);
+        assert_eq!(board_view(&board).footprints[0].bodies.len(), shown, "{id}");
+    }
+}
+
+#[test]
+fn a_pad_with_a_form_is_placed_like_its_corners() {
+    use tronic_pcb::geom::Shape;
+    use tronic_schematic::Rotation;
+    let form = PadForm {
+        corner: 100_000,
+        taper_x: 600_000,
+        taper_y: 200_000,
+        angle: 25_000,
+    };
+    let mut definition = two_pad();
+    definition.pads.truncate(1);
+    definition.pads[0].size = p(3, 2);
+    definition.pads[0].form = form;
+    let Shape::Hull { corners, r } = definition.pads[0].area() else {
+        panic!("a hull");
+    };
+    for bottom in [false, true] {
+        for rotation in [Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270] {
+            let mut board = Board::default();
+            board
+                .footprint_defs
+                .insert("t:chip".to_owned(), Arc::new(definition.clone()));
+            let at = p(20, 10);
+            let instance = FootprintInstance {
+                source: None,
+                at,
+                rotation,
+                bottom,
+                id: 1,
+                reference: "R1".to_owned(),
+                value: String::new(),
+                footprint: "t:chip".to_owned(),
+                pad_nets: BTreeMap::new(),
+                locked: false,
+                reference_at: None,
+            };
+            board.footprints = Arc::new(vec![instance]);
+            let pads = board.resolved_pads();
+            let Shape::Hull {
+                corners: placed,
+                r: placed_r,
+            } = pads[0].area()
+            else {
+                panic!("a hull");
+            };
+            assert_eq!(r, placed_r);
+            for corner in corners {
+                // Placed in steps of a nanometre, so compare with some room.
+                let local = Point::new(corner.0.round() as i64, corner.1.round() as i64);
+                let there = place_on_board(local, at, rotation, bottom);
+                assert!(
+                    placed.iter().any(|q| (q.0 - there.x as f64).abs() < 3.0
+                        && (q.1 - there.y as f64).abs() < 3.0),
+                    "{rotation:?} {bottom}: {there:?} not in {placed:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_form_is_stored_only_where_there_is_one() {
+    let mut pad = two_pad().pads.remove(0);
+    let plain = serde_json::to_value(&pad).unwrap();
+    for key in ["corner", "taper_x", "taper_y", "angle", "form"] {
+        assert!(plain.get(key).is_none(), "{key}");
+    }
+    assert_eq!(serde_json::from_value::<PadDef>(plain).unwrap(), pad);
+    pad.form.corner = 250_000;
+    pad.form.angle = -30_500;
+    let stored = serde_json::to_value(&pad).unwrap();
+    assert_eq!(
+        (&stored["shape"], &stored["corner"]),
+        (&"rect".into(), &250_000.into())
+    );
+    assert_eq!(serde_json::from_value::<PadDef>(stored).unwrap(), pad);
+}
+
+/// A board with one part "t:chip" of these pads at (20, 10), all on net A.
+fn one_part(pads: Vec<PadDef>) -> Board {
+    let mut definition = two_pad();
+    let pad_nets = pads
+        .iter()
+        .map(|pad| (pad.number.clone(), "A".to_owned()))
+        .collect();
+    definition.pads = pads;
+    let mut board = Board::default();
+    board
+        .footprint_defs
+        .insert("t:chip".to_owned(), Arc::new(definition));
+    board.footprints = Arc::new(vec![FootprintInstance {
+        source: None,
+        id: 1,
+        reference: "U1".to_owned(),
+        value: String::new(),
+        footprint: "t:chip".to_owned(),
+        at: p(20, 10),
+        rotation: tronic_schematic::Rotation::R90,
+        bottom: false,
+        pad_nets,
+        locked: false,
+        reference_at: None,
+    }]);
+    board
+}
+
+#[test]
+fn pads_of_one_number_are_one_pin_but_need_copper_between_them() {
+    let mut pads = two_pad().pads;
+    pads[1].number = "1".to_owned();
+    assert_eq!(analyze(&one_part(pads.clone())).airwires.len(), 1);
+    // Further copper of the first pad reaches the second one.
+    pads[0].extra = vec![vec![
+        Point::new(0, -100_000),
+        Point::new(2 * MM, -100_000),
+        Point::new(2 * MM, 100_000),
+        Point::new(0, 100_000),
+    ]];
+    assert_eq!(analyze(&one_part(pads.clone())).airwires.len(), 0);
+
+    let board = one_part(pads);
+    let resolved = board.resolved_pads();
+    // Turned by a quarter with the part: to the right becomes down.
+    assert_eq!(resolved[0].extra[0][1], Point::new(100_000, 2 * MM));
+    let (_, top, _, bottom) = resolved[0].bounds();
+    assert!(bottom - top > 2.4 * MM as f64);
+}
+
+#[test]
+fn a_thermal_pad_with_holes_stays_a_surface_part() {
+    let mut definition = two_pad();
+    let mut hole = definition.pads[0].clone();
+    hole.drill = Some(200_000);
+    hole.size = Point::new(400_000, 400_000);
+    definition.pads.push(hole.clone());
+    assert!(!definition.is_through_hole());
+    assert_eq!(definition.main_pads().len(), 2);
+    assert!(definition.main_pads()[0].drill.is_none());
+    hole.number = "3".to_owned();
+    definition.pads.push(hole);
+    assert!(definition.is_through_hole());
+}
+
+#[test]
+fn an_unusable_extra_area_is_named() {
+    let mut pad = two_pad().pads.remove(0);
+    assert_eq!(pad.problem(), None);
+    pad.extra = vec![vec![p(0, 0), p(2, 2), p(2, 0), p(0, 2)]];
+    assert!(pad.problem().is_some());
+    pad.extra = vec![vec![p(0, 0), p(2, 0)]];
+    assert!(pad.problem().is_some());
+}
+
+#[test]
+fn a_part_renamed_in_the_schematic_keeps_its_place() {
+    let mut list = basic_netlist();
+    list.components[0].id = 10;
+    list.components[1].id = 11;
+    let mut e = PcbEditor::default();
+    e.sync(&list, &library);
+    place(&mut e, "R1", p(5, 5));
+    place(&mut e, "R2", p(9, 9));
+    let at = |e: &PcbEditor, reference: &str| {
+        e.board()
+            .footprints
+            .iter()
+            .find(|f| f.reference == reference)
+            .map(|f| f.at)
+    };
+
+    // Renamed: same part, same place, nothing removed or added.
+    let rename = |list: &mut Netlist, from: &str, to: &str| {
+        for component in &mut list.components {
+            if component.reference == from {
+                component.reference = to.to_owned();
+            }
+        }
+        for net in &mut list.nets {
+            for node in &mut net.nodes {
+                if node.reference == from {
+                    node.reference = to.to_owned();
+                }
+            }
+        }
+    };
+    rename(&mut list, "R1", "R7");
+    let (report, _) = e.sync(&list, &library);
+    assert_eq!(at(&e, "R7"), Some(p(5, 5)));
+    assert_eq!(report.updated, ["R7"]);
+    assert!(report.added.is_empty() && report.removed.is_empty());
+
+    // Swapped names follow the parts, too.
+    rename(&mut list, "R7", "X");
+    rename(&mut list, "R2", "R7");
+    rename(&mut list, "X", "R2");
+    e.sync(&list, &library);
+    assert_eq!(at(&e, "R2"), Some(p(5, 5)));
+    assert_eq!(at(&e, "R7"), Some(p(9, 9)));
+
+    // A part drawn anew under the old name takes the place of the old one.
+    list.components[0].id = 99;
+    let (report, _) = e.sync(&list, &library);
+    assert_eq!(at(&e, "R2"), Some(p(5, 5)));
+    assert!(report.added.is_empty() && report.removed.is_empty());
+
+    // A board from before this knows no ids: it goes by reference.
+    let mut old = e.board().clone();
+    for instance in Arc::make_mut(&mut old.footprints) {
+        instance.source = None;
+    }
+    let report = sync_board(&mut old, &list, &library);
+    assert!(report.added.is_empty() && report.removed.is_empty());
+    assert!(old.footprints.iter().all(|f| f.source.is_some()));
+}
+
+/// A slot lies on the board as its ends do, on both sides and at every turn.
+#[test]
+fn a_slot_is_placed_like_its_ends() {
+    use tronic_schematic::Rotation;
+    const ROTATIONS: [Rotation; 4] = [Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270];
+    let slot = Slot {
+        size: Point::new(1_000_000, 3_000_000),
+        angle: 20_000,
+    };
+    let mut definition = hole();
+    definition.pads[0].drill = Some(1_000_000);
+    definition.pads[0].slot = Some(slot);
+    let (a, b) = slot.ends(p(0, 0), 1_000_000);
+    // Upright and a bit clockwise: the lower end lies to the left.
+    assert!(b.y > 900_000 && b.x < -300_000, "{a:?} {b:?}");
+    for bottom in [false, true] {
+        for rotation in ROTATIONS {
+            let instance = FootprintInstance {
+                source: None,
+                id: 1,
+                reference: "H1".into(),
+                value: String::new(),
+                footprint: "t:hole".into(),
+                at: p(7, 3),
+                rotation,
+                bottom,
+                pad_nets: Default::default(),
+                locked: false,
+                reference_at: None,
+            };
+            let place = |q| place_on_board(q, instance.at, rotation, bottom);
+            let (a, b) = (place(a), place(b));
+            let mut board = Board::default();
+            board
+                .footprint_defs
+                .insert("t:hole".into(), Arc::new(definition.clone()));
+            board.footprints = Arc::new(vec![instance]);
+            let (c, d) = board.resolved_pads()[0].hole_ends().unwrap();
+            let near = |p: Point, q: Point| (p.x - q.x).abs() <= 2 && (p.y - q.y).abs() <= 2;
+            assert!(
+                (near(a, c) && near(b, d)) || (near(a, d) && near(b, c)),
+                "{rotation:?} {bottom}: {a:?} {b:?} / {c:?} {d:?}"
+            );
+        }
     }
 }

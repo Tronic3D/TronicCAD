@@ -1,0 +1,79 @@
+name: Update live
+
+# Checks the update search of Linux and macOS against the release that is really
+# published: the signed manifest on GitHub, read with the real keys. Started by
+# hand only, after a release (macOS counts tenfold):
+#   gh workflow run update-live.yml -f latest=0.3.0
+# Linux additionally drives the program, started as an older version, and waits
+# for the button at the top right to name the new release. macOS offers no way
+# to drive the interface, so there only the program core is checked.
+on:
+  workflow_dispatch:
+    inputs:
+      latest:
+        description: "Newest published version, e.g. 0.3.0"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+  TRONICCAD_LIVE_UPDATE_LATEST: ${{ inputs.latest }}
+  # Public halves only, as built into every release (docs/RELEASE.md).
+  TRONICCAD_LIVE_UPDATE_KEYS: 309de6ef727a17d6b3547a59ef848714e18349a942a2b0f13c1fe994a101c0b3,cda1314f16c48270fde5f7231107b30a6e274cf95aba2dc75dbb919470c3d08d
+
+jobs:
+  linux:
+    name: Update live (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: System libraries, WebDriver and display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev libxdo-dev libdbus-1-dev xvfb fonts-noto-cjk
+          sudo apt-get install -y webkitgtk-webdriver || sudo apt-get install -y webkit2gtk-driver
+      - run: cargo install tauri-driver --locked
+      - run: npm ci
+      - run: npx tauri build --debug --no-bundle
+      - name: The program core reads and judges the published manifest
+        run: cargo test -p troniccad-desktop published_manifest -- --ignored --nocapture
+      - name: The program, started as 0.1.0, announces the release
+        env:
+          TRONICCAD_TEST_APP_VERSION: "0.1.0"
+          TRONICCAD_TEST_UPDATE_URL: https://github.com/Tronic3D/TronicCAD/releases/latest/download
+          TRONICCAD_TEST_UPDATE_KEYS: ${{ env.TRONICCAD_LIVE_UPDATE_KEYS }}
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" node e2e/linux.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: update-live-linux
+          path: e2e-artifacts/
+
+  macos:
+    name: Update live (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npm ci
+      - run: npm run build
+      - name: The program core reads and judges the published manifest
+        run: cargo test -p troniccad-desktop published_manifest -- --ignored --nocapture

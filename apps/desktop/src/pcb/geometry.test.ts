@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   boardToScreen,
   copperAt,
+  ELEMENT_KINDS,
   elementsInBox,
+  kindOf,
+  zoneEdgeAt,
   footprintShown,
   hiddenIds,
   fitBoard,
@@ -57,6 +60,7 @@ const board: BoardView = {
       reference: "R1",
       value: "",
       footprint: "",
+      footprint_id: "",
       at: p(0, 0),
       rotation: 0,
       bottom: false,
@@ -110,8 +114,17 @@ describe("hit testing", () => {
     expect(hitElement(board, p(1, 1), 0, all)).toBe(1);
     expect(hitElement(board, p(15, 0), 0, all)).toBe(2);
     expect(hitElement(board, p(30, 0), 0, all)).toBe(3);
-    expect(hitElement(board, p(45, 5), 0, all)).toBe(4);
     expect(hitElement(board, p(100, 100), 0, all)).toBeNull();
+  });
+
+  it("takes a copper zone only at its edge, so a click inside starts a box", () => {
+    expect(hitElement(board, p(45, 5), 0, all)).toBeNull();
+    expect(zoneEdgeAt(board, p(45, 5), 0.2 * MM, all)).toBeNull();
+    expect(zoneEdgeAt(board, p(40.1, 5), 0.2 * MM, all)).toBe(4);
+    expect(zoneEdgeAt(board, p(45, 10.1), 0.2 * MM, all)).toBe(4);
+    // The closing edge from the last corner back to the first counts too.
+    expect(zoneEdgeAt(board, p(40, 7), 0, all)).toBe(4);
+    expect(zoneEdgeAt(board, p(40.1, 5), 0.2 * MM, new Set([1]))).toBeNull();
   });
 
   it("ignores copper on hidden layers", () => {
@@ -152,6 +165,15 @@ describe("hit testing", () => {
   it("selects only what lies completely in the box", () => {
     expect(elementsInBox(board, p(-5, -5), p(25, 5)).sort()).toEqual([1, 2]);
     expect(elementsInBox(board, p(12, -5), p(25, 5))).toEqual([]);
+  });
+
+  it("leaves copper zones out of the box until they are ticked, and takes only the ticked kinds", () => {
+    const everything = [p(-5, -5), p(60, 15)] as const;
+    expect(elementsInBox(board, ...everything).sort()).toEqual([1, 2, 3]);
+    expect(elementsInBox(board, ...everything, undefined, new Set(ELEMENT_KINDS)).sort()).toEqual([1, 2, 3, 4]);
+    expect(elementsInBox(board, ...everything, undefined, new Set(["zones", "vias"]))).toEqual([3, 4]);
+    expect(elementsInBox(board, ...everything, undefined, new Set())).toEqual([]);
+    expect([1, 2, 3, 4, 99].map((id) => kindOf(board, id))).toEqual(["footprints", "tracks", "vias", "zones", null]);
   });
 
   it("tests polygons", () => {

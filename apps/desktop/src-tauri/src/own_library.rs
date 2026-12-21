@@ -111,12 +111,55 @@ pub(crate) fn writable(state: &AppState) -> Result<Vec<Writable>, CommandError> 
 }
 
 /// A model read once and kept while its file stays the same.
-type ModelKey = (PathBuf, Option<SystemTime>, u64, u32, u32);
+type ModelKey = (
+    PathBuf,
+    Option<SystemTime>,
+    u64,
+    u32,
+    u32,
+    [u32; 3],
+    [u32; 3],
+);
+/// Models kept in memory at most; with the base library a session can look
+/// at many, and the oldest are read again when needed.
+const MAX_CACHED_MODELS: usize = 256;
 
 fn model_cache() -> &'static Mutex<HashMap<ModelKey, Option<Arc<ImportedModel>>>> {
     static CACHE: OnceLock<Mutex<HashMap<ModelKey, Option<Arc<ImportedModel>>>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
+
+/// Turns the triangles by the model's rotation, then moves them by its offset,
+/// the way KiCad places a model: about X, Y and Z by the negated angles. The
+/// offset is in millimetres and the positions are scaled when drawn, so it is
+/// divided by the scale here; the scale is the same on all axes, so the turn
+/// may come before it.
+pub(crate) fn shift(positions: &mut [f32], reference: &library_folder::ModelRef) {
+    if reference.scale <= 0.0 || (reference.offset == [0.0; 3] && reference.rotate == [0.0; 3]) {
+        return;
+    }
+    let [ax, ay, az] = reference
+        .rotate
+        .map(|degrees| f64::from(-degrees).to_radians());
+    let (sx, cx) = ax.sin_cos();
+    let (sy, cy) = ay.sin_cos();
+    let (sz, cz) = az.sin_cos();
+    let step = reference
+        .offset
+        .map(|value| f64::from(value / reference.scale));
+    for corner in positions.as_chunks_mut::<3>().0 {
+        let mut v = corner.map(f64::from);
+        v = [v[0], cx * v[1] - sx * v[2], sx * v[1] + cx * v[2]];
+        v = [cy * v[0] + sy * v[2], v[1], -sy * v[0] + cy * v[2]];
+        v = [cz * v[0] - sz * v[1], sz * v[0] + cz * v[1], v[2]];
+        for (value, (turned, by)) in corner.iter_mut().zip(v.into_iter().zip(step)) {
+            *value = (turned + by) as f32;
+        }
+    }
+}
+
+/// A STEP file that takes longer to read is left out, as for library sources.
+const STEP_LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 pub(crate) fn read_model(path: &Path) -> Result<tronic_3d::Mesh, CommandError> {
     let read_error = |source: std::io::Error| {
@@ -124,43 +167,103 @@ pub(crate) fn read_model(path: &Path) -> Result<tronic_3d::Mesh, CommandError> {
             .with("path", path.display())
             .with("detail", source)
     };
-    if std::fs::metadata(path).map_err(read_error)?.len() > MAX_MODEL_BYTES {
+    let packed = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(PACKED));
+    let bytes = if packed {
+        // The setup carries the base library's models packed; they are
+        // unpacked here, no larger than an unpacked file may be.
+        use std::io::Read;
+        let file = std::fs::File::open(path).map_err(read_error)?;
+        let mut bytes = Vec::new();
+        flate2::read::GzDecoder::new(file)
+            .take(MAX_MODEL_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(read_error)?;
+        bytes
+    } else {
+        if std::fs::metadata(path).map_err(read_error)?.len() > MAX_MODEL_BYTES {
+            return Err(tronic_3d::ImportError::TooLarge.into());
+        }
+        std::fs::read(path).map_err(read_error)?
+    };
+    if bytes.len() as u64 > MAX_MODEL_BYTES {
         return Err(tronic_3d::ImportError::TooLarge.into());
     }
-    let bytes = std::fs::read(path).map_err(read_error)?;
-    let extension = path
+    let named = if packed {
+        path.with_extension("")
+    } else {
+        path.to_path_buf()
+    };
+    let extension = named
         .extension()
         .and_then(|extension| extension.to_str())
         .unwrap_or("");
+    if extension.eq_ignore_ascii_case("step") || extension.eq_ignore_ascii_case("stp") {
+        return Ok(tronic_3d::parse_step_within(&bytes, STEP_LIMIT)?);
+    }
     Ok(tronic_3d::parse_model(extension, &bytes)?)
+}
+
+/// Extension of a packed model file, `<model>.step.gz` beside or instead of
+/// `<model>.step`.
+const PACKED: &str = library_folder::PACKED_EXTENSION;
+
+/// The model file as named, or else its packed form.
+pub(crate) fn model_file(path: PathBuf) -> Option<(PathBuf, std::fs::Metadata)> {
+    if let Ok(meta) = std::fs::metadata(&path) {
+        return Some((path, meta));
+    }
+    let mut packed = path.into_os_string();
+    packed.push(".");
+    packed.push(PACKED);
+    let packed = PathBuf::from(packed);
+    let meta = std::fs::metadata(&packed).ok()?;
+    Some((packed, meta))
 }
 
 pub(crate) fn model(
     folder: &Path,
     reference: &library_folder::ModelRef,
 ) -> Option<Arc<ImportedModel>> {
-    let path = Contents::model_path(folder, reference);
-    let meta = std::fs::metadata(&path).ok()?;
+    model_at(Contents::model_path(folder, reference), reference)
+}
+
+/// The model in a file, turned, moved and scaled as `reference` says;
+/// `reference.file` only names it. Kept in a small cache.
+pub(crate) fn model_at(
+    path: PathBuf,
+    reference: &library_folder::ModelRef,
+) -> Option<Arc<ImportedModel>> {
+    let (path, meta) = model_file(path)?;
     let key = (
         path.clone(),
         meta.modified().ok(),
         meta.len(),
         reference.scale.to_bits(),
         reference.z_offset.to_bits(),
+        reference.offset.map(f32::to_bits),
+        reference.rotate.map(f32::to_bits),
     );
     if let Some(found) = locked(model_cache()).ok()?.get(&key) {
         return found.clone();
     }
     let read = read_model(&path).ok().map(|mesh| {
+        let mut positions = mesh.positions;
+        shift(&mut positions, reference);
         Arc::new(ImportedModel {
             name: reference.file.clone(),
-            positions: mesh.positions,
+            positions,
             scale: reference.scale,
             z_offset: reference.z_offset,
+            colors: mesh.colors,
         })
     });
     if let Ok(mut cache) = locked(model_cache()) {
         cache.retain(|known, _| known.0 != path);
+        if cache.len() >= MAX_CACHED_MODELS {
+            cache.clear();
+        }
         cache.insert(key, read.clone());
     }
     read
@@ -195,13 +298,22 @@ fn legacy(state: &AppState) -> Result<Library, CommandError> {
 }
 
 fn merge(into: &mut Library, from: Library) {
+    // A set of the ids already there: large libraries would otherwise take
+    // a comparison with every known part for each new one.
+    let mut symbols: std::collections::HashSet<String> =
+        into.symbols.iter().map(|known| known.id.clone()).collect();
     for symbol in from.symbols {
-        if !into.symbols.iter().any(|known| known.id == symbol.id) {
+        if symbols.insert(symbol.id.clone()) {
             into.symbols.push(symbol);
         }
     }
+    let mut footprints: std::collections::HashSet<String> = into
+        .footprints
+        .iter()
+        .map(|known| known.id.clone())
+        .collect();
     for footprint in from.footprints {
-        if !into.footprints.iter().any(|known| known.id == footprint.id) {
+        if footprints.insert(footprint.id.clone()) {
             into.footprints.push(footprint);
         }
     }
@@ -697,8 +809,8 @@ pub(crate) fn own_library_save_in(
         Some(drawn) => drawn.pins.iter().map(|pin| pin.number.trim()).collect(),
         None => part.pins.iter().map(|pin| pin.number.as_str()).collect(),
     };
-    for number in numbers {
-        if !footprint.pads.iter().any(|pad| pad.number == number) {
+    for &number in &numbers {
+        if footprint.pad_of_pin(number, numbers.len()).is_none() {
             return Err(CommandError::new("designer.pinWithoutPad").with("number", number));
         }
     }
@@ -765,6 +877,8 @@ pub(crate) fn own_library_save_in(
             path: &spec.path,
             scale: spec.scale,
             z_offset: spec.z_offset,
+            offset: [0.0; 3],
+            rotate: [0.0; 3],
         },
         None => ModelSource::None,
     };
@@ -936,6 +1050,144 @@ pub fn own_library_delete(
     own_library_delete_in(&state, id, library)
 }
 
+/// The library a part goes to: the one named, else the one used last. The own
+/// library is made when it is needed; another folder must be a library already.
+fn target_library(state: &AppState, library: Option<String>) -> Result<Writable, CommandError> {
+    let key = match library {
+        Some(key) => key,
+        None => writable_libraries(state)?.last,
+    };
+    let target = writable(state)?
+        .into_iter()
+        .find(|library| library.key == key)
+        .ok_or_else(|| CommandError::new("designer.unknownLibrary"))?;
+    if !target.present {
+        if !target.own {
+            return Err(
+                CommandError::new("library.notALibraryFolder").with("path", target.path.display())
+            );
+        }
+        library_folder::create(&target.path, "")?;
+    }
+    Ok(target)
+}
+
+/// What importing a library file brought.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportedParts {
+    imported: usize,
+    /// Names already in one of the user's libraries: nothing is replaced.
+    existing: Vec<String>,
+    /// Names of parts that could not be taken over.
+    invalid: Vec<String>,
+    parts: Vec<OwnPartEntry>,
+}
+
+/// Takes the parts of a `.troniclib` file into one of the user's libraries
+/// (decided 14.12.2026: importing belongs to the part editor). Each part is named
+/// `own:<name>` like a part made in the editor; a footprint the file brings is
+/// saved under the same name, one it only names (built in, or from a source)
+/// stays a reference. Parts already there are left alone.
+pub(crate) fn own_library_import_in(
+    state: &AppState,
+    path: PathBuf,
+    library: Option<String>,
+) -> Result<ImportedParts, CommandError> {
+    let file = tronic_library::decode_full(&store::read_file(&path)?)?;
+    let target = target_library(state, library)?;
+    let mut taken: Vec<String> = Vec::new();
+    for entry in writable(state)? {
+        if let Ok(contents) = library_folder::read(&entry.path) {
+            taken.extend(contents.symbols.into_iter().map(|symbol| symbol.id));
+        }
+    }
+    let (mut imported, mut existing, mut invalid) = (0, Vec::new(), Vec::new());
+    for mut symbol in file.symbols {
+        let name = symbol.name.trim().to_owned();
+        let Ok(id) = part_id(&name) else {
+            invalid.push(name);
+            continue;
+        };
+        if taken.contains(&id) {
+            existing.push(name);
+            continue;
+        }
+        let brought = symbol
+            .part
+            .footprint
+            .as_ref()
+            .and_then(|footprint| file.footprints.iter().find(|known| &known.id == footprint));
+        symbol.id = id.clone();
+        let saved = match brought {
+            Some(footprint) => {
+                let mut footprint = footprint.clone();
+                footprint.id = id.clone();
+                symbol.part.footprint = Some(id.clone());
+                let model = match &footprint.model {
+                    Some(mesh) => ModelSource::Mesh {
+                        positions: &mesh.positions,
+                        scale: mesh.scale,
+                        z_offset: mesh.z_offset,
+                    },
+                    None => ModelSource::None,
+                };
+                library_folder::save_part(&target.path, &symbol, &footprint, model)
+            }
+            None => library_folder::save_symbol(&target.path, &symbol),
+        };
+        match saved {
+            Ok(()) => {
+                imported += 1;
+                taken.push(id);
+            }
+            Err(library_folder::FolderError::InvalidPart { .. }) => invalid.push(name),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    locked(&state.data)?.set_setting(LAST_KEY, &target.key)?;
+    Ok(ImportedParts {
+        imported,
+        existing,
+        invalid,
+        parts: entries(state)?,
+    })
+}
+
+/// Writes all parts of one of the user's libraries, with their footprints and
+/// 3D models, into a `.troniclib` file for another computer. How many.
+pub(crate) fn own_library_export_in(
+    state: &AppState,
+    path: PathBuf,
+    library: Option<String>,
+) -> Result<usize, CommandError> {
+    let target = target_library(state, library)?;
+    let contents = read_folder(&target.path).unwrap_or_default();
+    if contents.symbols.is_empty() {
+        return Err(CommandError::new("designer.nothingToExport"));
+    }
+    store::write_atomic(&path, &tronic_library::encode_full(&contents)?)?;
+    Ok(contents.symbols.len())
+}
+
+#[tauri::command(async)]
+pub fn own_library_import(
+    state: State<'_, AppState>,
+    path: PathBuf,
+    library: Option<String>,
+) -> Result<ImportedParts, CommandError> {
+    own_library_import_in(&state, path, library)
+}
+
+#[tauri::command(async)]
+pub fn own_library_export(
+    state: State<'_, AppState>,
+    path: PathBuf,
+    library: Option<String>,
+) -> Result<usize, CommandError> {
+    own_library_export_in(&state, path, library)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -1083,6 +1335,87 @@ mod tests {
                 .unwrap_err()
             ),
             "designer.unknownLibrary"
+        );
+    }
+
+    #[test]
+    fn exported_parts_come_in_on_another_computer_with_their_footprints_once() {
+        let from = setup();
+        own_library_save_in(&from.state, part("Sensor"), None, None).unwrap();
+        own_library_save_in(&from.state, part("Regler"), None, None).unwrap();
+        let file = from._dir.path().join("eigene.troniclib");
+        assert_eq!(
+            own_library_export_in(&from.state, file.clone(), None).unwrap(),
+            2
+        );
+
+        let to = setup();
+        let report = own_library_import_in(&to.state, file.clone(), None).unwrap();
+        assert_eq!(report.imported, 2);
+        assert!(report.existing.is_empty() && report.invalid.is_empty());
+        let library = load(&to.state).unwrap();
+        let sensor = library
+            .symbols
+            .iter()
+            .find(|s| s.id == "own:Sensor")
+            .unwrap();
+        assert_eq!(sensor.part.footprint.as_deref(), Some("own:Sensor"));
+        assert!(library.footprints.iter().any(|f| f.id == "own:Sensor"));
+        assert!(to.home.join("symbols/Sensor.tronicsym").is_file());
+
+        // Nothing is replaced: the same file a second time brings nothing new.
+        let again = own_library_import_in(&to.state, file, None).unwrap();
+        assert_eq!(again.imported, 0);
+        assert_eq!(again.existing.len(), 2);
+    }
+
+    #[test]
+    fn a_file_of_project_symbols_keeps_the_footprints_it_only_names() {
+        let s = setup();
+        let mut symbol = rectangular_part(&CustomPartSpec {
+            id: "project:Teil".to_owned(),
+            name: "Teil".to_owned(),
+            category: "custom".to_owned(),
+            reference_prefix: "U".to_owned(),
+            value: "Teil".to_owned(),
+            pins: serde_json::from_value(serde_json::json!([
+                { "number": "1", "name": "A", "kind": "passive", "side": "left" }
+            ]))
+            .unwrap(),
+            provenance: None,
+        });
+        symbol.part.footprint = Some("chip:0805".to_owned());
+        let file = s._dir.path().join("alt.troniclib");
+        std::fs::write(
+            &file,
+            tronic_library::encode_full(&tronic_library::Library {
+                symbols: vec![symbol],
+                footprints: Vec::new(),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        let report = own_library_import_in(&s.state, file, None).unwrap();
+        assert_eq!(report.imported, 1);
+        let library = load(&s.state).unwrap();
+        let taken = library.symbols.iter().find(|s| s.id == "own:Teil").unwrap();
+        assert_eq!(taken.part.footprint.as_deref(), Some("chip:0805"));
+        assert!(library.footprints.is_empty());
+    }
+
+    #[test]
+    fn nothing_to_export_and_no_library_file_are_said_as_such() {
+        let s = setup();
+        let file = s._dir.path().join("leer.troniclib");
+        assert_eq!(
+            code(own_library_export_in(&s.state, file.clone(), None).unwrap_err()),
+            "designer.nothingToExport"
+        );
+        assert!(!file.exists());
+        std::fs::write(&file, b"{\"format\":\"etwas anderes\"}").unwrap();
+        assert_eq!(
+            code(own_library_import_in(&s.state, file, None).unwrap_err()),
+            "library.notALibrary"
         );
     }
 
@@ -1245,6 +1578,7 @@ mod tests {
             positions: positions.clone(),
             scale: 2.0,
             z_offset: 0.25,
+            colors: Vec::new(),
         }));
         let mut symbol = rectangular_part(&CustomPartSpec {
             id: "own:Alt".to_owned(),

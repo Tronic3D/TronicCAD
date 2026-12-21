@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openSettings, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
+import { openSettings, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, laterMigration } from "./lib.mjs";
 
 const database = process.env.TRONICCAD_TEST_DATABASE_URL;
 mkdirSync(artifacts, { recursive: true });
@@ -183,6 +183,7 @@ try {
     await answerDialogsWith(pb, pathB);
     await pb.getByRole("region", { name: "Projekte" }).getByRole("button", { name: "Holen" }).click();
     await statusIs(pb, "Projekt geöffnet");
+    await laterMigration(pb);
     assert((await netlist(pb)).includes("1k"), "B has the project");
     assert(existsSync(pathB), "as a file");
   });

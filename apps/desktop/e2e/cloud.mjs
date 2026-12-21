@@ -7,7 +7,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openSettings, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
+import { openSettings, answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, laterMigration, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
 
 const GRID = 1_270_000;
 const KEYRING_SERVICE = `TronicCAD-e2e-cloud-${process.pid}`;
@@ -160,6 +160,7 @@ try {
     await answerDialogsWith(pb, pathB);
     await pb.getByRole("button", { name: "Öffnen", exact: true }).click();
     await statusIs(pb, "Projekt geöffnet");
+    assert(await laterMigration(pb), "the built-in resistor brings up the hint");
     await openCloud(pb);
     await addFolder(pb, "NAS", storage);
     await connectTarget(pb, "NAS");

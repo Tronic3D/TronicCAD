@@ -7,6 +7,12 @@
     "betaBuild": "{{label}} · {{version}}"
   },
   "toolbar": {
+    "savedState": {
+      "saved": "所有更改均已保存",
+      "unsaved": "有未保存的更改",
+      "savedShort": "已保存",
+      "unsavedShort": "未保存"
+    },
     "new": "新建",
     "open": "打开",
     "save": "保存",
@@ -29,7 +35,8 @@
     "help": "帮助",
     "extensions": "扩展",
     "needsProject": "请先新建或打开项目",
-    "assign": "分配封装"
+    "assign": "分配封装",
+    "details": "项目数据"
   },
   "welcome": {
     "title": "欢迎使用 TronicCAD",
@@ -57,12 +64,26 @@
     "openedAt": "上次打开：{{date}}",
     "startFrom": "示例或模板",
     "examples": {
-      "ne555_blinker": {
-        "title": "示例：NE555 闪烁灯",
-        "hint": "现成的原理图：NE555 让 LED 闪烁。适合试用电路板、3D 和仿真。",
-        "name": "NE555 闪烁灯",
-        "description": "NE555 无稳态多谐振荡器，LED 以约 1.5 Hz 闪烁。",
-        "note": "项目从 NE555 闪烁灯的完整原理图开始。在电路板中使用“从原理图更新”把元件带过来。"
+      "ne555_wechselblinker": {
+        "title": "示例：NE555 交替闪烁灯",
+        "hint": "可直接生产的完整项目：两个 LED 交替闪烁。包含原理图、已布线的电路板、3D 和生产数据。",
+        "name": "NE555 交替闪烁灯",
+        "description": "NE555 无稳态多谐振荡器，红色和绿色 LED 以约 1.4 Hz 交替闪烁。",
+        "note": "项目完整：原理图、已布局并布线且带 GND 铺铜的电路板，ERC 和 DRC 无错误。所有元件均来自 TronicCAD 元件库。"
+      },
+      "atmega328_isp": {
+        "title": "示例：带 ISP 的 ATmega328",
+        "hint": "可直接生产的完整项目：ATmega328P，带晶振、复位、去耦、ISP 接口，所有端口引出到排母。",
+        "name": "ATmega328 基本电路",
+        "description": "ATmega328P 基本电路，带 16 MHz 晶振、复位按钮、ISP 接口和端口排针。",
+        "note": "项目完整：原理图、已布局并布线且带 GND 铺铜的电路板，ERC 和 DRC 无错误。通过 6 针 ISP 接口 J1 编程。"
+      },
+      "uno_kompatibel": {
+        "title": "示例：Uno 兼容板",
+        "hint": "按开放参考设计完整装配：ATmega328P、作为 USB 转换器的 ATmega16U2、稳压器以及 Uno 间距的排针。",
+        "name": "Uno 兼容板",
+        "description": "Uno 尺寸的单片机板，ATmega328P 加 ATmega16U2 作为 USB 转串口。",
+        "note": "依据开放参考设计 Arduino UNO Rev3（CC BY-SA 4.0，Arduino SA）制作；本示例同样采用 CC BY-SA 4.0 许可。USB-B 插座暂无 3D 模型。"
       },
       "arduino_uno_shield": {
         "title": "模板：Arduino Uno 扩展板",
@@ -164,7 +185,7 @@
     "recovered": "已恢复，尚未保存",
     "autosaved": "已自动保存：{{time}}",
     "autosaveFailed": "自动保存失败：{{detail}}",
-    "upgraded": "旧版本的项目：已更新并保存，旧文件以 .bak 保存在旁边"
+    "upgraded": "旧版本的项目已按新格式保存"
   },
   "fileFilter": {
     "project": "TronicCAD 项目",
@@ -201,7 +222,8 @@
       "invalidContent": "“{{path}}”包含不一致的数据：{{detail}}",
       "invalidFileName": "“{{name}}”不能用作文件或文件夹名称。请换一个项目名称。",
       "invalidArchive": "“{{path}}”不是有效的 TronicCAD 项目归档，或已损坏：{{detail}}",
-      "unknownExample": "此示例不存在。"
+      "unknownExample": "此示例不存在。",
+      "upgradeNeeded": "该项目来自旧版本，打开前必须按当前格式保存（格式 {{from}} → {{to}}）。"
     },
     "appdata": {
       "failed": "无法读取或保存设置：{{detail}}"
@@ -226,7 +248,10 @@
       "invalidLink": "数据手册须为网址（http 或 https）或完整的文件路径。",
       "datasheetMissing": "文件“{{path}}”不存在。",
       "datasheetOpen": "无法打开数据手册：{{detail}}",
-      "textTooFar": "位号和值必须位于元件 100 mm 范围内。"
+      "textTooFar": "位号和值必须位于元件 100 mm 范围内。",
+      "pinMap": "旧符号的引脚并非都能在新符号中找到对应引脚。",
+      "unknownUnit": "符号没有该单元，或没有此元件。",
+      "unitsDiffer": "这些单元不能互换：它们的结构不同。"
     },
     "library": {
       "notALibrary": "此文件不是 TronicCAD 元件库。",
@@ -239,7 +264,9 @@
       "kicadFolder": "“{{path}}”包含 KiCad 库。TronicCAD 只读取它们。请将该文件夹添加为来源，或为自己的元件选择其他文件夹。",
       "locked": "库“{{path}}”正在被其他程序或其他人写入。请稍后再试。",
       "setupNeeded": "“{{path}}”中已有其他文件。请确认 TronicCAD 应在此处设置其库。",
-      "unusableFile": "“{{path}}”不是文件，或大于 {{megabytes}} MB。"
+      "unusableFile": "“{{path}}”不是文件，或大于 {{megabytes}} MB。",
+      "notReady": "TronicCAD 库仍在读取中，请稍后再试。",
+      "datasheetGone": "所选元件或 PDF 已不存在。请重新打开列表。"
     },
     "pcb": {
       "unsupportedLayerCount": "不支持 {{count}} 层铜。",
@@ -362,12 +389,10 @@
       "nothingAvailable": "没有可用的更新。",
       "notDownloaded": "更新尚未下载。",
       "saveFirst": "请先保存项目。",
-      "backupFailed": "备份失败，因此未安装任何内容：{{detail}}",
       "notWritable": "无法替换程序：{{detail}}",
       "takeBackFailed": "新版本未能启动，且无法恢复之前的状态：{{detail}}。旧版本以 .previous 形式位于程序旁边。",
       "startFailed": "版本 {{version}} 未能启动。已恢复之前的状态。",
-      "installUnsupported": "此系统尚不支持直接安装。",
-      "noPrevious": "此计算机上没有以前的版本。"
+      "installUnsupported": "此系统尚不支持直接安装。"
     },
     "extensions": {
       "noDataDirectory": "没有数据目录无法使用扩展。",
@@ -392,7 +417,6 @@
       "noPads": "封装至少需要一个焊盘。",
       "tooManyPads": "封装的焊盘过多。",
       "badDimension": "某个尺寸或距离为零、为负或过大。",
-      "duplicatePad": "焊盘 {{number}} 出现了两次。",
       "drillTooLarge": "焊盘 {{number}} 的钻孔不小于焊盘。",
       "overlap": "焊盘 {{a}} 与 {{b}} 重叠。",
       "oddPins": "此模板需要合适的引脚数，双列时须为偶数。",
@@ -416,7 +440,10 @@
       "graphicTooFar": "图形元素 {{index}} 距原点超过 100 mm。",
       "tooManyGraphics": "封装的图形元素过多（最多 2000 个）。",
       "footprintExists": "此库中已有封装“{{name}}”。",
-      "modelPath": "3D 模型路径必须完整，包含驱动器或共享。"
+      "modelPath": "3D 模型路径必须完整，包含驱动器或共享。",
+      "nothingToExport": "此库中还没有可导出的元件。",
+      "badUnit": "单元名称“{{unit}}”为空、过长、重复或包含空格。",
+      "alternatePins": "单元 {{unit}}：第二种画法的引脚编号必须与普通画法相同。"
     },
     "sources": {
       "notAFolder": "“{{path}}”不是已有的文件夹。",
@@ -541,6 +568,29 @@
       "newerFormat": "该片段由更新版本的 TronicCAD 保存（格式 {{version}}）。",
       "noFolder": "没有片段文件夹。请在“设置 → 原理图”中选择一个文件夹。",
       "folderMissing": "文件夹“{{path}}”不存在。"
+    },
+    "report": {
+      "empty": "请输入标题或描述。",
+      "badTitle": "标题最多 {{max}} 个字符，且不得包含控制字符。",
+      "tooLong": "内容太长，无法作为 GitHub 草稿。请缩短描述或不附加错误消息。"
+    },
+    "adopt": {
+      "notOwn": "“{{id}}”不是自有元件；项目只能改用自有库中的副本。"
+    },
+    "libraryDownload": {
+      "unreadable": "库信息无法读取。不会下载任何内容。",
+      "badSignature": "库的签名不正确，已拒绝。",
+      "replayed": "服务器提供的库信息比已见过的更旧，已拒绝。",
+      "badAddress": "库的下载地址不安全，已拒绝。",
+      "wrongContent": "下载内容与签名内容不符。继续使用原有的库。",
+      "unreachable": "无法连接库服务器：{{detail}}",
+      "io": "下载库时发生文件错误：{{detail}}。继续使用原有的库。",
+      "stopped": "已停止。继续使用原有的库；已完整下载的内容下次会沿用。",
+      "working": "库正在下载中。",
+      "nothingAvailable": "没有可用的库新版本。",
+      "needsApp": "此库需要 TronicCAD {{version}} 或更高版本。",
+      "noDataDirectory": "没有数据目录，无法下载库。",
+      "notConfigured": "此程序未内置库服务器。"
     }
   },
   "schematic": {
@@ -549,8 +599,6 @@
     "library": "元件库",
     "searchParts": "搜索元件",
     "noParts": "没有匹配的元件。",
-    "importLibrary": "导入元件库",
-    "exportLibrary": "导出自定义元件",
     "tool": {
       "select": "选择 (S)",
       "wire": "导线 (W)",
@@ -605,8 +653,8 @@
       "datasheet": "数据手册",
       "source": "来源",
       "license": "许可证",
+      "author": "作者",
       "notAssigned": "未分配",
-      "fittingFootprints": "库中标明适用的封装",
       "notReviewed": "引脚定义尚未对照数据手册核对。请在生产前自行核对。",
       "net": "网络",
       "datasheetPlaceholder": "网址或文件路径",
@@ -614,7 +662,6 @@
       "datasheetOpen": "打开数据手册",
       "datasheetFilter": "数据手册 (PDF)",
       "changes": "与原件的差异",
-      "footprintPreview": "封装 {{name}}",
       "resetTexts": "恢复位号和值的位置"
     },
     "erc": {
@@ -625,18 +672,27 @@
       "stale": "原理图在此次检查后已更改。",
       "severity": {
         "error": "错误",
-        "warning": "警告"
-      }
+        "warning": "警告",
+        "note": "提示"
+      },
+      "notes": "提示：{{notes}}"
     },
     "customPart": {
-      "title": "自定义元件",
       "name": "名称",
-      "prefix": "位号前缀",
-      "pins": "引脚",
-      "pinsHint": "每行一个引脚：编号 名称 类型 侧。类型：input、output、bidirectional、tri_state、passive、power_in、power_out、open_collector、open_emitter、not_connected。侧：left 或 right。",
-      "badLine": "引脚列表第 {{line}} 行无效。"
+      "prefix": "位号前缀"
     },
-    "emptyHint": "原理图还是空的。在左侧选择一个元件，然后点击图纸放置。按 W 在引脚之间绘制导线。"
+    "emptyHint": "原理图还是空的。在左侧选择一个元件，然后点击图纸放置。按 W 在引脚之间绘制导线。",
+    "units": {
+      "placing": "放置 {{name}}：",
+      "placingHint": "随后放置下一个单元，按 Esc 结束。",
+      "newPart": "新元件，单元 {{unit}}",
+      "unit": "单元",
+      "swapWith": "与 {{reference}} 交换",
+      "alternate": "第二种画法（德摩根）",
+      "missing": "尚未放置：",
+      "place": "放置 {{reference}}",
+      "shared": "位号、值、封装、数据手册和料号适用于 {{reference}} 的所有单元。"
+    }
   },
   "library": {
     "categories": {
@@ -825,7 +881,9 @@
     },
     "groups": {
       "sources": "来自元件库来源",
-      "own": "自有元件库"
+      "own": "自有元件库",
+      "base": "TronicCAD 库",
+      "technical": "仿真"
     },
     "mount": {
       "smd": "贴片",
@@ -926,7 +984,10 @@
     "multiple_power_outputs": "网络 {{net}} 上有多个电源输出：{{pins}}。",
     "output_conflict": "网络 {{net}} 上的输出相互冲突。",
     "duplicate_reference": "位号 {{reference}} 重复使用。",
-    "reference_not_annotated": "位号 {{reference}} 未编号。"
+    "reference_not_annotated": "位号 {{reference}} 未编号。",
+    "unit_supply_missing": "电源单元尚未放置：{{units}}。",
+    "units_unplaced": "尚未放置：{{units}}。",
+    "unit_unknown": "{{reference}}：符号没有单元 {{unit}}，已绘制整个符号。"
   },
   "recovery": {
     "title": "发现未保存的工作",
@@ -1028,7 +1089,8 @@
       "unknownFootprint": "{{reference}}：未知封装 {{footprint}}。",
       "missingPad": "{{reference}}：引脚 {{pin}} 没有焊盘。",
       "noOutline": "电路板还没有外形。TronicCAD 可以在元件周围留 3 mm 边距绘制外形。",
-      "outlineAround": "围绕元件绘制外形"
+      "outlineAround": "围绕元件绘制外形",
+      "refreshed": "{{count}} 个来自旧版项目的封装已从库中获得 3D 本体；焊盘和丝印未变。"
     },
     "zone": {
       "title": "新建铺铜",
@@ -1171,6 +1233,14 @@
       "widthRange": "宽度必须在 {{min}} 到 {{max}} 毫米之间。",
       "hint": "图形中的面和线以填充方式导入，颜色不导入。SVG 中的文字必须先转换为路径。点击“放置”后图形跟随鼠标，单击放下，Esc 取消。",
       "place": "放置"
+    },
+    "selectKinds": {
+      "legend": "框选包含",
+      "footprints": "元件（{{count}}）",
+      "tracks": "走线（{{count}}）",
+      "vias": "过孔（{{count}}）",
+      "zones": "铺铜（{{count}}）",
+      "drawings": "图形（{{count}}）"
     }
   },
   "drc": {
@@ -1279,7 +1349,7 @@
       "collision": "{{a}} 与 {{b}} 碰撞。",
       "too_close": "{{a}} 与 {{b}} 相距 {{actual}} mm；要求 {{required}} mm。",
       "too_high": "{{reference}} 高 {{actual}} mm；限制为 {{limit}} mm。",
-      "no_model": "{{reference}} 没有 3D 模型，改用 1 mm 的方块。"
+      "no_model": "{{reference}} 没有 3D 模型，不检查其高度和间距。"
     },
     "checkNote": "元件按长方体比较。导入的模型按其包围盒计算，因此可能报告实际不存在的碰撞。",
     "part": "元件",
@@ -1303,7 +1373,7 @@
     "maxBottom": "底面高度限制，mm",
     "noLimit": "无限制",
     "apply": "应用",
-    "bodiesNote": "本体按封装显示典型形状，并非某一制造商元件的精确外形。直插电阻显示其阻值对应的色环。",
+    "bodiesNote": "没有 3D 模型的元件只显示封装。内置元件具有典型形状的本体；直插电阻显示其阻值对应的色环。",
     "provisionalOutline": "电路板还没有外形。显示的是围绕元件的临时板。",
     "footprintNote": "模型适用于使用此封装的所有元件。",
     "step": {
@@ -1313,7 +1383,7 @@
       "modelBoxes": "带导入模型的元件（数量：{{models}}）以包围盒形式写入。"
     },
     "kicadModels": {
-      "load": "从 KiCad 加载 3D 模型",
+      "load": "加载库中的 3D 模型",
       "result": "已加载：{{loaded}} 个模型。仍无模型：{{missing}}。"
     },
     "colorCode": {
@@ -1687,13 +1757,12 @@
     "channel": "渠道",
     "channelHint": "Beta 和 Developer 测试较少。切换渠道绝不会回退到旧版本。",
     "automatic": "每天自动查找更新",
-    "privacy": "查找仅获取一个公开文件，不发送任何有关您或您项目的信息。只有在您点击后才会安装。",
+    "privacy": "查找仅获取有关程序和 TronicCAD 库的公开文件，不发送任何有关您或您项目的信息。只有在您点击后才会安装和下载。",
     "check": "立即查找",
     "checked": "查找完成。",
     "lastCheck": "上次查找：{{date}}",
     "available": "版本 {{version}} 可用",
-    "failedBefore": "此版本曾在此处启动失败，已恢复到之前的状态。",
-    "backupHint": "在此较大更新之前，将备份设置和所有已知的项目文件。",
+    "failedBefore": "此版本曾在此处启动失败，可以再试一次。",
     "installUnsupported": "此系统尚不支持直接安装。",
     "byHand": "在此系统上 TronicCAD 不会自动安装更新。请从发布页面下载新版本并覆盖安装旧版本；设置和项目会保留。",
     "badge": "v{{version}}",
@@ -1706,13 +1775,6 @@
     "downloaded": "已下载并检查：内容和签名一致。",
     "install": "安装并重新启动",
     "upToDate": "您正在使用最新版本。",
-    "backTitle": "上一个版本",
-    "backHint": "版本 {{version}} 仍在此计算机上。使用较新版本保存的项目可能无法在其中打开。",
-    "back": "返回版本 {{version}}",
-    "backups": "更新前的备份",
-    "backupEntry": "{{date}}：从 {{from}} 到 {{to}}，项目文件：{{projects}}",
-    "backupSkipped": "{{count}} 个因大小未备份。",
-    "openBackup": "打开文件夹",
     "statusSecurity": "安全更新 {{version}} 可用",
     "statusFeature": "更新 {{version}} 可用",
     "channels": {
@@ -1724,6 +1786,27 @@
       "security": "安全更新，请尽快安装。",
       "feature": "功能更新"
     }
+  },
+  "libraryDownload": {
+    "version": "版本 {{version}}",
+    "available": "有新版本 {{version}} 可用",
+    "offered": "{{name}}，版本 {{version}}，可下载",
+    "size": "最多下载 {{fetch}} MB，占用磁盘约 {{size}} MB。",
+    "projects": "您的项目保持不变：项目包含元件的自有副本。",
+    "needsApp": "此版本需要 TronicCAD {{version}} 或更高版本。",
+    "install": "下载并使用",
+    "check": "查找新版本",
+    "checking": "正在查找……",
+    "cancel": "停止",
+    "progress": "库下载进度",
+    "comparing": "正在检查已有文件……",
+    "loaded": "已下载：{{done}} / {{total}} MB",
+    "reading": "正在读取新版本……",
+    "done": "库现在为版本 {{version}}。",
+    "upToDate": "库已是最新。",
+    "automatic": "查找与程序更新一起进行，只有在您点击后才会下载。",
+    "notConfigured": "此程序未内置库服务器，不会查找新版本。",
+    "statusline": "有新的 TronicCAD 库可用"
   },
   "help": {
     "title": "手册",
@@ -1854,7 +1937,11 @@
     "snippetSave": "将所选元件保存为片段 …",
     "snippetInsert": "插入片段 …",
     "snippets": "管理片段 …",
-    "footprintEditor": "封装编辑器"
+    "footprintEditor": "封装编辑器",
+    "migration": "切换到库 …",
+    "libraryCheck": "检查库 …",
+    "libraryUpdate": "更新库元件 …",
+    "datasheets": "关联数据手册……"
   },
   "settings": {
     "title": "设置",
@@ -1985,12 +2072,19 @@
       "height": "高度",
       "shape": "形状",
       "drill": "钻孔",
+      "angle": "角度 (°)",
+      "corner": "圆角半径",
+      "slot": "槽孔长度",
+      "taperX": "底边加宽",
+      "taperY": "右边加高",
       "add": "添加焊盘",
       "remove": "删除焊盘 {{number}}"
     },
     "shapes": {
       "rect": "矩形",
       "round": "圆形",
+      "rounded": "圆角矩形",
+      "trapezoid": "梯形",
       "oblong": "长圆形"
     },
     "body": {
@@ -2012,7 +2106,14 @@
       "title": "3D 模型（可选）",
       "none": "未选择模型",
       "scale": "比例",
-      "zOffset": "高度偏移 (mm)"
+      "zOffset": "高度偏移 (mm)",
+      "offset": "移动 (mm)：X、Y、Z",
+      "rotate": "旋转 (°)：绕 X、Y、Z",
+      "offsetAxis": "移动 {{axis}} (mm)",
+      "rotateAxis": "绕 {{axis}} 旋转 (°)",
+      "turnZ": "绕 Z 旋转 90°",
+      "previewHint": "拖动可旋转视图，右键或按住 Shift 可平移，滚轮缩放，双击显示全部。",
+      "failed": "无法读取模型，因此不显示。"
     },
     "datasheet": {
       "start": "根据数据手册建议（AI）…",
@@ -2121,7 +2222,9 @@
         "noPins": "符号至少需要一个引脚。",
         "duplicate": "引脚 {{number}} 重复。",
         "offGrid": "引脚 {{number}} 不在网格上。",
-        "noNumber": "有引脚没有编号。"
+        "noNumber": "有引脚没有编号。",
+        "unitName": "名称为空、重复或包含空格。",
+        "alternatePins": "第二种画法的引脚编号必须与普通画法相同。"
       },
       "kinds": {
         "input": "输入",
@@ -2252,7 +2355,15 @@
       "new": "新建符号",
       "search": "搜索 …",
       "facts": "{{pins}} 个引脚",
-      "remove": "删除“{{name}}”"
+      "remove": "删除“{{name}}”",
+      "import": "导入 …",
+      "export": "导出 …",
+      "importHint": "将 TronicCAD 库文件中的元件导入所选库",
+      "exportHint": "将所选库的全部元件连同封装和 3D 模型写入一个文件",
+      "imported": "导入“{{library}}”的元件：{{count}}。",
+      "importExisting": "已存在，未替换：{{names}}。",
+      "importInvalid": "因不完整未导入：{{names}}。",
+      "exported": "已导出的元件：{{count}}，文件“{{path}}”。"
     },
     "import": {
       "title": "从数据手册"
@@ -2273,7 +2384,7 @@
       "hint": "保存时与符号一起写入目标库；如已选择 3D 模型则一并保存。名称和模型路径可事先修改。",
       "name": "封装名称",
       "model": "3D 模型（文件）",
-      "noModel": "无模型：3D 视图显示本体",
+      "noModel": "未选择模型",
       "chooseModel": "选择模型 …",
       "discard": "放弃封装"
     },
@@ -2305,6 +2416,21 @@
       "groups": "按名称的引脚",
       "numbers": "编号",
       "mixed": "不同"
+    },
+    "units": {
+      "tabs": "符号的单元",
+      "split": "拆分为单元",
+      "splitHint": "适用于含多个门或放大器的元件：当前图形成为单元 A，并添加单元 B。在原理图中逐个放置单元。",
+      "add": "添加单元",
+      "copy": "复制单元",
+      "copyHint": "相同图形，使用后续空闲引脚编号",
+      "remove": "删除单元 {{unit}}",
+      "name": "名称",
+      "showAlternate": "显示第二种画法（德摩根）",
+      "addAlternate": "创建第二种画法",
+      "addAlternateHint": "同一单元的德摩根画法，引脚相同；可在原理图中切换",
+      "removeAlternate": "删除第二种画法",
+      "problem": "单元 {{unit}}：{{problem}}"
     }
   },
   "sources": {
@@ -2366,7 +2492,7 @@
       "powerSymbol": "电源符号作为电源端口采用：{{count}}",
       "powerFlag": "省略了 PWR_FLAG 标记（仅用于 KiCad 的电气检查）：{{count}}",
       "hiddenPowerPin": "隐藏的电源引脚通过全局标签连接到其网络：{{count}}",
-      "unitsParked": "多单元元件集中放在图纸右侧，并通过标签连接：{{count}}",
+      "unitsParked": "各单元不匹配的元件，整体放在图纸右侧，并通过标签连接：{{count}}",
       "wireSplit": "在标签或引脚处切分了导线：{{count}}",
       "slantedWire": "斜线已改为直角走线，且不接触其他点：{{count}}",
       "busEntry": "省略了总线入口（连接通过标签实现）：{{count}}",
@@ -2412,7 +2538,6 @@
       "padUnreadable": "{{count}} 个焊盘无法读取，已省略",
       "padPolygon": "{{count}} 个自由形状焊盘按其外接矩形导入",
       "padWithoutDrill": "{{count}} 个通孔焊盘没有钻孔",
-      "padSlot": "{{count}} 个槽孔按圆孔导入",
       "schematicSymbolVariant": "{{count}} 个符号以变体形式多次出现，已分别导入",
       "schematicImage": "省略了符号中的 {{count}} 张图片",
       "schematicUnknownShape": "省略了 {{count}} 个未知的原理图元素",
@@ -2421,7 +2546,7 @@
       "schematicPartAngle": "{{count}} 个元件为斜角放置：引脚位置正确，符号按最接近的直角放置",
       "schematicNoPins": "省略了 {{count}} 个没有引脚的部分，例如图框或标志",
       "schematicPinRepeated": "{{count}} 个重复的引脚编号已重命名（加 #2 等）",
-      "schematicSubPart": "多单元元件的 {{count}} 个单元（例如 U1.1）作为独立元件导入",
+      "schematicSubPart": "单元（如 U1.1）重复出现的元件，其单元作为独立元件导入：{{count}}",
       "schematicFlagUnreadable": "{{count}} 个网络符号无法读取，已省略",
       "schematicNetPort": "{{count}} 个网络端口作为全局标签导入",
       "schematicWireUnreadable": "{{count}} 条导线无法读取，已省略",
@@ -2448,20 +2573,6 @@
       "datasheet": "数据手册",
       "model": "3D 模型"
     }
-  },
-  "footprintChooser": {
-    "change": "更改封装，当前为 {{name}}",
-    "search": "搜索封装",
-    "placeholder": "搜索，例如 0805 或 SOIC-8",
-    "filters": "筛选",
-    "all": "全部",
-    "onlyFitting": "仅匹配的（{{count}} 个引脚）",
-    "builtin": "TronicCAD",
-    "sources": "库来源",
-    "padsDiffer": "焊盘不一致",
-    "searchHint": "输入两个字符起，也会搜索库来源中的封装。",
-    "pads": "焊盘：{{count}}",
-    "count": "结果：{{count}}"
   },
   "readiness": {
     "title": "下单前检查清单",
@@ -2692,6 +2803,12 @@
       "kept": "现有文件保持不变。如果子文件夹中有其他软件的库，最好仅以只读方式添加该文件夹。",
       "readOnly": "只读",
       "confirm": "设置"
+    },
+    "base": {
+      "title": "TronicCAD 库",
+      "readOnly": "只读。放置时元件会复制到项目中。",
+      "indexing": "正在读取 TronicCAD 库……",
+      "missing": "此安装不包含 TronicCAD 库。"
     }
   },
   "frame": {
@@ -2985,6 +3102,8 @@
     "radius": "半径 (mm)",
     "textHeight": "文字高度 (mm)",
     "padTable": "焊盘表（{{count}}）",
+    "hasBody": "创建简单的 3D 本体",
+    "noBody": "没有本体和 3D 模型时，元件只显示封装。",
     "shapedBody": "只要不修改尺寸，带引脚的 3D 本体将保留。",
     "ownColor": "自定义颜色",
     "save": "保存封装",
@@ -2999,7 +3118,6 @@
     "problem": {
       "noPads": "封装至少需要一个焊盘。",
       "noNumber": "至少一个焊盘需要编号。",
-      "duplicate": "焊盘 {{number}} 重复。",
       "badSize": "焊盘 {{number}} 需要宽度和高度。",
       "drillTooLarge": "焊盘 {{number}} 的钻孔不小于焊盘。"
     }
@@ -3009,6 +3127,13 @@
     "summary": "{{parts}} 个元件，{{without}} 个无封装，{{changes}} 项更改",
     "auto": "自动分配",
     "remove": "移除分配",
+    "removeTicked": "移除分配（{{count}}）",
+    "assignTicked": "分配给 {{count}} 个元件",
+    "partsKeys": "多选：Ctrl/Shift+单击或空格键、Shift+方向键、Ctrl+A。Del 移除封装，Enter 转到右侧。",
+    "listKeys": "方向键选择，Enter 分配，左方向键返回元件列表。",
+    "mixedPins": "所选元件的引脚数不同（{{pins}}）。列表以 {{reference}} 为准。",
+    "tickAll": "选择全部元件",
+    "tick": "选择 {{reference}}",
     "discard": "放弃",
     "apply": "应用（{{count}}）",
     "applied": "已将 {{count}} 项分配写入原理图。撤销可一步撤回。",
@@ -3029,7 +3154,13 @@
       "symbol": "符号过滤器",
       "pins": "焊盘数 = {{count}}",
       "library": "仅所选库",
-      "text": "搜索 …"
+      "category": "类别 {{designator}} – {{name}}",
+      "categoryAfterSymbol": "该符号自带封装过滤器，将代替类别生效。",
+      "text": "搜索 …",
+      "mount": "安装方式",
+      "mountAll": "贴片和插件",
+      "mountSmd": "仅贴片",
+      "mountTht": "仅插件"
     },
     "symbolFilters": "符号过滤器：{{filters}}",
     "doubleClick": "双击分配",
@@ -3053,6 +3184,221 @@
       "title": "放弃分配？",
       "text": "封装分配中有尚未写入原理图的更改。",
       "discard": "放弃"
+    },
+    "project": {
+      "text": "“{{name}}”仅存在于此项目中。",
+      "similar": "库中的相似封装",
+      "all": "重新显示所有匹配项",
+      "adopt": "加入自有库",
+      "found": "{{count}} 个相似封装：焊盘数相同、间距相同、尺寸相近。"
+    },
+    "adopted": "“{{name}}”现已加入自有库；{{count}} 个元件已改用它。“应用”会保存分配。"
+  },
+  "upgrade": {
+    "title": "旧版本的项目",
+    "body": "“{{name}}”是用旧版本的 TronicCAD 保存的。打开时会检查它、补全缺失的信息并按新格式保存。文件将被覆盖；旧版本的 TronicCAD 之后可能无法再打开它。",
+    "format": "文件格式 {{from}} → {{to}}",
+    "save": "确定，保存"
+  },
+  "report": {
+    "button": "报告问题",
+    "hint": "将问题、建议或疑问准备为 GitHub 上的草稿",
+    "title": "报告问题",
+    "kind": "类型",
+    "kinds": {
+      "bug": "错误",
+      "feature": "改进建议",
+      "question": "疑问"
+    },
+    "subject": "标题",
+    "description": "描述",
+    "placeholder": {
+      "bug": "您做了什么？发生了什么？您期望的结果是什么？",
+      "feature": "您希望能做什么？用途是什么？",
+      "question": "您想了解什么？"
+    },
+    "attach": "附加",
+    "system": "系统信息（版本、系统、语言）",
+    "errors": "本次会话的最近错误消息（{{count}}）",
+    "noErrors": "本次会话没有错误消息",
+    "preview": "草稿预览",
+    "privacy": "草稿将公开。TronicCAD 本身不发送任何内容：“在 GitHub 上打开”会在浏览器中显示草稿。您在那里登录，可以拖入屏幕截图或项目文件，然后提交。TronicCAD 不会附加项目文件。",
+    "tooLong": "内容太长，无法作为 GitHub 草稿。请缩短描述或不附加错误消息。",
+    "copy": "复制文本",
+    "copied": "已复制",
+    "open": "在 GitHub 上打开",
+    "opened": "谢谢！草稿已在浏览器中打开。请在那里检查并提交。",
+    "headSystem": "系统信息",
+    "headErrors": "错误消息",
+    "lineSystem": "系统：{{platform}}",
+    "lineLanguage": "语言：{{language}}"
+  },
+  "migration": {
+    "title": "切换到 TronicCAD 库",
+    "intro": "这些元件使用内置符号或项目自有符号。勾选的组将使用库中的符号；位置、位号、值和所有连接保持不变。全部更改可一步撤销。",
+    "loading": "正在生成方案 …",
+    "nothing": "此项目只使用库中的符号，无需切换。",
+    "old": "当前",
+    "new": "库",
+    "status": "状态",
+    "tick": "切换 {{name}}",
+    "oldPreview": "当前符号 {{name}}",
+    "newPreview": "库符号 {{name}}",
+    "parts": "元件（{{count}}）：{{references}}",
+    "noProposal": "无建议",
+    "choose": "选择其他符号 …",
+    "search": "在库中为 {{name}} 搜索符号",
+    "searchPlaceholder": "名称，例如 Q_NMOS",
+    "apply": "切换（{{count}} 个元件）",
+    "doneTitle": "切换完成",
+    "replaced": "{{count}} 个元件现在使用 TronicCAD 库的符号。",
+    "keptIntro": "以下元件保留了原符号：",
+    "footprintCleared": "{{references}} 的引脚已重新编号，库中没有对应的封装：请重新分配封装。",
+    "undoHint": "在原理图中使用 编辑 → 撤销 可一步还原全部更改。",
+    "toAssign": "前往封装分配",
+    "state": {
+      "none": "请选择符号",
+      "pins": "引脚不匹配",
+      "renumbered": "匹配 – 引脚已重新编号，封装随之调整",
+      "fits": "匹配",
+      "guessed": "根据名称推荐 – 请检查后自行勾选。",
+      "split": "可拆分为 {{count}} 个单元 – 如需要请勾选。"
+    },
+    "kept": {
+      "pins": "{{reference}}：引脚与新符号不匹配。",
+      "connections": "{{reference}}：新引脚会碰到其他导线。",
+      "units": "{{reference}}：该单元与新符号的单元不匹配。",
+      "drawing": "{{reference}}：项目中的图形与库中的单元不一致。"
+    },
+    "hintTitle": "此项目中的旧符号",
+    "hintText": "此项目使用 {{count}} 个内置或项目自有元件。现在切换到 TronicCAD 库吗？您会先看到预览；未经您同意不会做任何更改。",
+    "hintShow": "查看预览",
+    "hintLater": "稍后",
+    "hintNever": "此项目不再询问",
+    "splitDone": "已拆分为单元：{{references}}。"
+  },
+  "adopt": {
+    "ownSymbol": "作为自有符号编辑…",
+    "ownFootprint": "作为自有封装编辑…",
+    "editSymbol": "编辑自有符号…",
+    "editFootprint": "编辑自有封装…",
+    "hint": "“{{id}}”的副本：保存后，当前项目中使用该原件的所有元件都改用副本。",
+    "done": "项目现已使用副本（{{references}}）。",
+    "unused": "当前项目没有元件使用原件；项目保持不变。",
+    "kept": "以下元件因引脚或连接不匹配而保留原件：{{references}}。",
+    "board": "电路板通过“从原理图更新”采用该封装。",
+    "applyFirst": "请先应用或放弃分配。"
+  },
+  "libraryCheck": {
+    "title": "检查库",
+    "intro": "仅检查您自己的库。检查不会更改任何内容。",
+    "loading": "正在检查库 …",
+    "noLibrary": "您还没有自己的库。保存第一个自建元件时会自动创建。",
+    "clean": "未发现问题。",
+    "error": "错误",
+    "hint": "提示",
+    "edit": "编辑",
+    "editPart": "编辑 {{name}}",
+    "more": "… 另有 {{count}} 项",
+    "kind": {
+      "unreadable": "文件无法读取或重复",
+      "unknownFootprint": "未知封装",
+      "pinWithoutPad": "引脚没有焊盘",
+      "modelMissing": "缺少模型文件",
+      "noFootprint": "没有封装",
+      "noModel": "没有 3D 模型",
+      "noLicense": "未注明许可证"
+    },
+    "detail": {
+      "unreadable": "（{{detail}}）",
+      "unknownFootprint": "指定了 {{detail}}",
+      "pinWithoutPad": "引脚 {{detail}}",
+      "modelMissing": "文件 {{detail}}",
+      "noFootprint": "{{detail}}",
+      "noModel": "{{detail}}",
+      "noLicense": "{{detail}}"
+    }
+  },
+  "libraryUpdate": {
+    "title": "更新库元件",
+    "intro": "这些元件自加入项目后在库中已有更改。只会采用勾选的内容；位置、位号、值和所有连接保持不变。",
+    "loading": "正在比较项目与库 …",
+    "nothing": "所有已比较的符号和封装（{{count}}）均与库一致。",
+    "old": "项目中",
+    "new": "库中",
+    "change": "更改",
+    "tick": "更新 {{name}}",
+    "oldPreview": "项目中的 {{name}}",
+    "newPreview": "库中的 {{name}}",
+    "symbol": "符号",
+    "footprint": "封装",
+    "apply": "更新（{{count}}）",
+    "changes": {
+      "drawing": "图形",
+      "pins": "引脚",
+      "units": "独立单元",
+      "details": "说明信息",
+      "pads": "焊盘",
+      "print": "丝印与轮廓",
+      "model": "3D 模型"
+    },
+    "fit": {
+      "symbol": {
+        "fits": "适合",
+        "renumbered": "引脚已重新编号 – 之后请从原理图更新电路板",
+        "pins": "无法更新：新符号缺少一个引脚",
+        "units": "无法更新：已放置的单元缺失或引脚不同",
+        "connections": "无法更新：会改变连接"
+      },
+      "footprint": {
+        "fits": "适合",
+        "moved": "焊盘已更改 – 走线保持原位，之后请运行 DRC",
+        "pads": "无法更新：缺少正在使用的焊盘"
+      }
+    },
+    "missing": "库中已找不到（{{count}}）– 项目会保留这些元件",
+    "doneTitle": "更新完成",
+    "doneSymbols": "新符号：{{references}}。",
+    "doneFootprints": "新封装：{{references}}。",
+    "kept": "保持不变：{{names}}。",
+    "afterRenumbered": "引脚已重新编号：请从原理图更新电路板。",
+    "afterMoved": "焊盘已更改：请检查走线并运行 DRC。",
+    "undoHint": "撤销：符号在原理图中一步撤销，封装在电路板上一步撤销。"
+  },
+  "datasheets": {
+    "title": "关联数据手册",
+    "intro": "列出您自己的、没有数据手册的元件，以及您各个库的“datasheets”文件夹中的 PDF。只保存勾选的内容。文件在本机读取，不使用 AI，也不联网。",
+    "loading": "正在读取 PDF 和元件……",
+    "noFiles": "您的库的“datasheets”文件夹中还没有 PDF。请把数据手册放到那里，然后重新打开此列表。",
+    "complete": "您自己的每个元件都有数据手册。",
+    "part": "元件",
+    "tick": "为 {{name}} 关联数据手册",
+    "fileFor": "{{name}} 的文件",
+    "none": "无文件",
+    "suggested": "建议",
+    "others": "其他 PDF",
+    "view": "查看",
+    "viewFor": "{{name}}：查看数据手册",
+    "missing": "文件缺失：{{path}}",
+    "unused": "没有对应元件的 PDF（{{count}}）",
+    "apply": "关联（{{count}}）",
+    "done": "已关联：{{names}}。",
+    "kept": "保持不变：{{names}}。",
+    "offer": "您的库中匹配的 PDF：",
+    "use": "关联 {{name}}",
+    "evidence": {
+      "fileName": {
+        "exact": "型号在文件名中",
+        "variant": "文件名中有相近型号，请核对"
+      },
+      "firstPage": {
+        "exact": "型号在第一页上",
+        "variant": "第一页上有相近型号，请核对"
+      }
+    },
+    "text": {
+      "none": "第一页没有文字，可能是扫描件",
+      "unreadable": "第一页无法读取"
     }
   }
 }

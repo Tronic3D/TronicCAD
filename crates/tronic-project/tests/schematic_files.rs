@@ -24,6 +24,7 @@ fn a_schematic_survives_save_and_reopen_exactly() {
             rotation: Default::default(),
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap();
     session
@@ -70,6 +71,7 @@ fn a_project_needs_no_library_to_be_read() {
             rotation: Default::default(),
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap();
     session.save(SaveMode::IfUnchanged).unwrap();

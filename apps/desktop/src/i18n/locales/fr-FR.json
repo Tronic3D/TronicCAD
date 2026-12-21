@@ -7,6 +7,12 @@
     "betaBuild": "{{label}} · {{version}}"
   },
   "toolbar": {
+    "savedState": {
+      "saved": "Toutes les modifications sont enregistrées",
+      "unsaved": "Des modifications ne sont pas enregistrées",
+      "savedShort": "Enregistré",
+      "unsavedShort": "Non enregistré"
+    },
     "new": "Nouveau",
     "open": "Ouvrir",
     "save": "Enregistrer",
@@ -29,7 +35,8 @@
     "help": "Aide",
     "extensions": "Extensions",
     "needsProject": "Créez ou ouvrez d’abord un projet",
-    "assign": "Affecter les empreintes"
+    "assign": "Affecter les empreintes",
+    "details": "Données du projet"
   },
   "welcome": {
     "title": "Bienvenue dans TronicCAD",
@@ -57,12 +64,26 @@
     "openedAt": "Dernière ouverture : {{date}}",
     "startFrom": "Exemple ou modèle",
     "examples": {
-      "ne555_blinker": {
-        "title": "Exemple : clignotant NE555",
-        "hint": "Schéma terminé : un NE555 fait clignoter une LED. Idéal pour essayer la carte, la 3D et la simulation.",
-        "name": "Clignotant NE555",
-        "description": "Multivibrateur astable avec NE555, la LED clignote à environ 1,5 Hz.",
-        "note": "Le projet commence avec le schéma terminé du clignotant NE555. Sur la carte, reprenez les composants avec « Mettre à jour depuis le schéma »."
+      "ne555_wechselblinker": {
+        "title": "Exemple : clignotant alterné NE555",
+        "hint": "Projet terminé jusqu’à la fabrication : deux LED clignotent à tour de rôle. Schéma, carte routée, 3D et données de fabrication.",
+        "name": "Clignotant alterné NE555",
+        "description": "Multivibrateur astable avec un NE555 ; une LED rouge et une verte clignotent à tour de rôle à environ 1,4 Hz.",
+        "note": "Le projet est complet : schéma, carte placée et routée avec une surface GND, ERC et DRC sans erreur. Tous les composants proviennent de la bibliothèque TronicCAD."
+      },
+      "atmega328_isp": {
+        "title": "Exemple : ATmega328 avec ISP",
+        "hint": "Projet terminé jusqu’à la fabrication : ATmega328P avec quartz, reset, découplage, connecteur ISP et tous les ports sur barrettes.",
+        "name": "Circuit de base ATmega328",
+        "description": "Circuit de base de l’ATmega328P avec quartz 16 MHz, bouton reset, connecteur ISP et barrettes de ports.",
+        "note": "Le projet est complet : schéma, carte placée et routée avec une surface GND, ERC et DRC sans erreur. La programmation se fait par le connecteur ISP à 6 broches J1."
+      },
+      "uno_kompatibel": {
+        "title": "Exemple : carte compatible Uno",
+        "hint": "Entièrement équipée d’après le design de référence ouvert : ATmega328P, ATmega16U2 comme convertisseur USB, régulateurs et connecteurs au pas Uno.",
+        "name": "Compatible Uno",
+        "description": "Carte microcontrôleur au format Uno avec ATmega328P et ATmega16U2 comme convertisseur USB-série.",
+        "note": "Réalisée d’après le design de référence ouvert Arduino UNO Rev3 (CC BY-SA 4.0, Arduino SA) ; cet exemple est lui aussi sous licence CC BY-SA 4.0. La prise USB-B n’a pas encore de modèle 3D."
       },
       "arduino_uno_shield": {
         "title": "Modèle : shield Arduino Uno",
@@ -164,7 +185,7 @@
     "recovered": "Restauré, pas encore enregistré",
     "autosaved": "Enregistré automatiquement : {{time}}",
     "autosaveFailed": "Échec de l'enregistrement automatique : {{detail}}",
-    "upgraded": "Projet d’une version antérieure : mis à jour et enregistré, l’ancien fichier est conservé à côté en .bak"
+    "upgraded": "Projet d’une version antérieure enregistré au nouveau format"
   },
   "fileFilter": {
     "project": "Projet TronicCAD",
@@ -201,7 +222,8 @@
       "invalidContent": "« {{path}} » contient des données incohérentes : {{detail}}",
       "invalidFileName": "« {{name}} » ne peut pas servir de nom de fichier ou de dossier. Veuillez choisir un autre nom de projet.",
       "invalidArchive": "« {{path}} » n’est pas une archive de projet TronicCAD valide ou est endommagée : {{detail}}",
-      "unknownExample": "Cet exemple n’existe pas."
+      "unknownExample": "Cet exemple n’existe pas.",
+      "upgradeNeeded": "Le projet provient d’une version antérieure et doit être enregistré au format actuel avant de s’ouvrir (format {{from}} → {{to}})."
     },
     "appdata": {
       "failed": "Les paramètres n'ont pas pu être lus ou enregistrés : {{detail}}"
@@ -226,7 +248,10 @@
       "invalidLink": "Une fiche technique est une adresse web (http ou https) ou un chemin de fichier complet.",
       "datasheetMissing": "Le fichier « {{path}} » n'existe pas.",
       "datasheetOpen": "La fiche technique n'a pas pu être ouverte : {{detail}}",
-      "textTooFar": "La référence et la valeur doivent rester à moins de 100 mm du composant."
+      "textTooFar": "La référence et la valeur doivent rester à moins de 100 mm du composant.",
+      "pinMap": "Toutes les broches de l’ancien symbole n’ont pas d’équivalent dans le nouveau.",
+      "unknownUnit": "Le symbole n’a pas cette unité, ou ce composant n’existe pas.",
+      "unitsDiffer": "Ces unités ne sont pas interchangeables : leur structure diffère."
     },
     "library": {
       "notALibrary": "Ce fichier n'est pas une bibliothèque TronicCAD.",
@@ -239,7 +264,9 @@
       "kicadFolder": "« {{path}} » contient des bibliothèques KiCad. TronicCAD ne fait que les lire. Ajoutez le dossier comme source ou choisissez-en un autre pour vos composants.",
       "locked": "La bibliothèque « {{path}} » est en cours d’écriture par un autre logiciel ou une autre personne. Veuillez réessayer dans un instant.",
       "setupNeeded": "« {{path}} » contient déjà d’autres fichiers. Confirmez que TronicCAD doit y configurer sa bibliothèque.",
-      "unusableFile": "« {{path}} » n’est pas un fichier ou dépasse {{megabytes}} Mo."
+      "unusableFile": "« {{path}} » n’est pas un fichier ou dépasse {{megabytes}} Mo.",
+      "notReady": "La bibliothèque TronicCAD est encore en cours de lecture. Veuillez réessayer dans un instant.",
+      "datasheetGone": "Le composant ou le PDF choisi n’existe plus. Veuillez rouvrir la liste."
     },
     "pcb": {
       "unsupportedLayerCount": "{{count}} couches de cuivre ne sont pas prises en charge.",
@@ -362,12 +389,10 @@
       "nothingAvailable": "Aucune mise à jour n’est disponible.",
       "notDownloaded": "La mise à jour n’est pas encore téléchargée.",
       "saveFirst": "Veuillez d’abord enregistrer le projet.",
-      "backupFailed": "La sauvegarde a échoué, donc rien n’a été installé : {{detail}}",
       "notWritable": "Le programme ne peut pas être remplacé : {{detail}}",
       "takeBackFailed": "La nouvelle version n’a pas démarré et l’état précédent n’a pas pu être rétabli : {{detail}}. L’ancienne version se trouve à côté du programme sous le nom .previous.",
       "startFailed": "La version {{version}} n’a pas démarré. L’état précédent est rétabli.",
-      "installUnsupported": "L’installation directe n’est pas encore possible sur ce système.",
-      "noPrevious": "Il n’y a pas de version précédente sur cet ordinateur."
+      "installUnsupported": "L’installation directe n’est pas encore possible sur ce système."
     },
     "extensions": {
       "noDataDirectory": "Les extensions sont impossibles sans répertoire de données.",
@@ -392,7 +417,6 @@
       "noPads": "L'empreinte doit avoir au moins une pastille.",
       "tooManyPads": "L'empreinte a trop de pastilles.",
       "badDimension": "Une dimension ou une distance est nulle, négative ou trop grande.",
-      "duplicatePad": "La pastille {{number}} apparaît deux fois.",
       "drillTooLarge": "Le perçage de la pastille {{number}} n'est pas plus petit que la pastille.",
       "overlap": "Les pastilles {{a}} et {{b}} se chevauchent.",
       "oddPins": "Ce modèle demande un nombre de broches adapté, pair pour deux rangées.",
@@ -416,7 +440,10 @@
       "graphicTooFar": "L'élément de dessin {{index}} est à plus de 100 mm de l'origine.",
       "tooManyGraphics": "L'empreinte a trop d'éléments de dessin (2000 au plus).",
       "footprintExists": "L'empreinte « {{name}} » existe déjà dans cette bibliothèque.",
-      "modelPath": "Le chemin du modèle 3D doit être complet, avec lecteur ou partage."
+      "modelPath": "Le chemin du modèle 3D doit être complet, avec lecteur ou partage.",
+      "nothingToExport": "Cette bibliothèque ne contient encore aucun composant à exporter.",
+      "badUnit": "Le nom d’unité « {{unit}} » est vide, trop long, en double ou contient des espaces.",
+      "alternatePins": "Unité {{unit}} : la seconde forme doit avoir les mêmes numéros de broches que la forme normale."
     },
     "sources": {
       "notAFolder": "« {{path}} » n'est pas un dossier existant.",
@@ -541,6 +568,29 @@
       "newerFormat": "Le snippet a été enregistré par une version plus récente de TronicCAD (format {{version}}).",
       "noFolder": "Il n’y a pas de dossier de snippets. Choisissez-en un sous Paramètres → Schéma.",
       "folderMissing": "Le dossier « {{path}} » n’existe pas."
+    },
+    "report": {
+      "empty": "Veuillez saisir un titre ou une description.",
+      "badTitle": "Le titre peut compter au plus {{max}} caractères et ne doit contenir aucun caractère de contrôle.",
+      "tooLong": "Trop long pour un brouillon sur GitHub. Veuillez raccourcir la description ou omettre les messages d’erreur."
+    },
+    "adopt": {
+      "notOwn": "« {{id}} » n’est pas un composant personnel ; le projet ne peut passer qu’à une copie dans ma bibliothèque."
+    },
+    "libraryDownload": {
+      "unreadable": "Les informations sur la bibliothèque sont illisibles. Rien n’est téléchargé.",
+      "badSignature": "La signature de la bibliothèque est incorrecte. Elle est refusée.",
+      "replayed": "Le serveur fournit des informations plus anciennes que celles déjà vues. Elles sont refusées.",
+      "badAddress": "L’adresse de téléchargement de la bibliothèque n’est pas sûre. Elle est refusée.",
+      "wrongContent": "Le téléchargement ne correspond pas à ce qui a été signé. La bibliothèque actuelle reste utilisée.",
+      "unreachable": "Le serveur de la bibliothèque est injoignable : {{detail}}",
+      "io": "Erreur de fichier lors du téléchargement de la bibliothèque : {{detail}}. L’actuelle reste utilisée.",
+      "stopped": "Arrêté. La bibliothèque actuelle reste utilisée ; ce qui est entièrement téléchargé sera repris la prochaine fois.",
+      "working": "La bibliothèque est déjà en cours de téléchargement.",
+      "nothingAvailable": "Aucune nouvelle version de la bibliothèque n’est disponible.",
+      "needsApp": "Cette bibliothèque nécessite TronicCAD {{version}} ou plus récent.",
+      "noDataDirectory": "Sans dossier de données, aucune bibliothèque ne peut être téléchargée.",
+      "notConfigured": "Ce programme n’intègre aucun serveur pour la bibliothèque."
     }
   },
   "schematic": {
@@ -549,8 +599,6 @@
     "library": "Bibliothèque",
     "searchParts": "Rechercher des composants",
     "noParts": "Aucun composant correspondant.",
-    "importLibrary": "Importer une bibliothèque",
-    "exportLibrary": "Exporter mes composants",
     "tool": {
       "select": "Sélectionner (S)",
       "wire": "Fil (W)",
@@ -605,8 +653,8 @@
       "datasheet": "Fiche technique",
       "source": "Origine",
       "license": "Licence",
+      "author": "Auteur",
       "notAssigned": "Non attribué",
-      "fittingFootprints": "Adaptées selon la bibliothèque",
       "notReviewed": "Le brochage n'a pas été vérifié par rapport à une fiche technique. Veuillez le contrôler avant la fabrication.",
       "net": "Net",
       "datasheetPlaceholder": "https://… ou chemin d'un fichier",
@@ -614,7 +662,6 @@
       "datasheetOpen": "Ouvrir la fiche technique",
       "datasheetFilter": "Fiche technique (PDF)",
       "changes": "Différences avec l'original",
-      "footprintPreview": "Empreinte {{name}}",
       "resetTexts": "Replacer référence et valeur"
     },
     "erc": {
@@ -625,18 +672,27 @@
       "stale": "Le schéma a été modifié depuis ce contrôle.",
       "severity": {
         "error": "Erreur",
-        "warning": "Avertissement"
-      }
+        "warning": "Avertissement",
+        "note": "Remarque"
+      },
+      "notes": "Remarques : {{notes}}"
     },
     "customPart": {
-      "title": "Composant personnalisé",
       "name": "Nom",
-      "prefix": "Préfixe de référence",
-      "pins": "Broches",
-      "pinsHint": "Une broche par ligne : numéro nom type côté. Types : input, output, bidirectional, tri_state, passive, power_in, power_out, open_collector, open_emitter, not_connected. Côté : left ou right.",
-      "badLine": "La ligne {{line}} de la liste des broches n'est pas valide."
+      "prefix": "Préfixe de référence"
     },
-    "emptyHint": "Le schéma est encore vide. Choisissez un composant à gauche et cliquez dans le dessin pour le placer. Appuyez sur W pour tracer des fils entre les broches."
+    "emptyHint": "Le schéma est encore vide. Choisissez un composant à gauche et cliquez dans le dessin pour le placer. Appuyez sur W pour tracer des fils entre les broches.",
+    "units": {
+      "placing": "Placer {{name}} :",
+      "placingHint": "L’unité suivante vient ensuite, Échap termine.",
+      "newPart": "Nouveau composant, unité {{unit}}",
+      "unit": "Unité",
+      "swapWith": "Échanger avec {{reference}}",
+      "alternate": "Seconde forme (De Morgan)",
+      "missing": "Pas encore placé :",
+      "place": "Placer {{reference}}",
+      "shared": "Référence, valeur, empreinte, fiche technique et numéro d’article valent pour toutes les unités de {{reference}}."
+    }
   },
   "library": {
     "categories": {
@@ -825,7 +881,9 @@
     },
     "groups": {
       "sources": "Des sources de bibliothèques",
-      "own": "Bibliothèques personnelles"
+      "own": "Bibliothèques personnelles",
+      "base": "Bibliothèque TronicCAD",
+      "technical": "Simulation"
     },
     "mount": {
       "smd": "CMS",
@@ -926,7 +984,10 @@
     "multiple_power_outputs": "Plusieurs sorties d'alimentation sur le net {{net}} : {{pins}}.",
     "output_conflict": "Sorties en conflit sur le net {{net}}.",
     "duplicate_reference": "La référence {{reference}} est utilisée plusieurs fois.",
-    "reference_not_annotated": "La référence {{reference}} n'est pas numérotée."
+    "reference_not_annotated": "La référence {{reference}} n'est pas numérotée.",
+    "unit_supply_missing": "L’unité d’alimentation n’est pas placée : {{units}}.",
+    "units_unplaced": "Pas encore placé : {{units}}.",
+    "unit_unknown": "{{reference}} : le symbole n’a pas d’unité {{unit}}. Le symbole entier est dessiné."
   },
   "recovery": {
     "title": "Travail non enregistré trouvé",
@@ -1028,7 +1089,8 @@
       "unknownFootprint": "{{reference}} : l'empreinte {{footprint}} est inconnue.",
       "missingPad": "{{reference}} : la broche {{pin}} n'a pas de pastille.",
       "noOutline": "La carte n’a pas encore de contour. TronicCAD peut en tracer un avec une marge de 3 mm autour des composants.",
-      "outlineAround": "Contour autour des composants"
+      "outlineAround": "Contour autour des composants",
+      "refreshed": "{{count}} empreintes d’anciennes versions du projet ont reçu leur corps 3D de la bibliothèque ; pastilles et sérigraphie sont inchangées."
     },
     "zone": {
       "title": "Nouvelle zone de cuivre",
@@ -1171,6 +1233,14 @@
       "widthRange": "La largeur doit être comprise entre {{min}} et {{max}} mm.",
       "hint": "Les surfaces et les traits du graphique sont repris remplis, sans les couleurs. Le texte du SVG doit être converti en tracés. Après « Placer », le graphique suit la souris ; un clic le pose, Échap annule.",
       "place": "Placer"
+    },
+    "selectKinds": {
+      "legend": "Le rectangle de sélection prend",
+      "footprints": "Composants ({{count}})",
+      "tracks": "Pistes ({{count}})",
+      "vias": "Vias ({{count}})",
+      "zones": "Zones de cuivre ({{count}})",
+      "drawings": "Dessins ({{count}})"
     }
   },
   "drc": {
@@ -1279,7 +1349,7 @@
       "collision": "{{a}} et {{b}} entrent en collision.",
       "too_close": "{{a}} et {{b}} sont à {{actual}} mm ; {{required}} mm sont requis.",
       "too_high": "{{reference}} mesure {{actual}} mm de haut ; la limite est de {{limit}} mm.",
-      "no_model": "{{reference}} n’a pas de modèle 3D. Un bloc de 1 mm est utilisé à la place."
+      "no_model": "{{reference}} n’a pas de modèle 3D. Sa hauteur et sa distance ne sont pas vérifiées."
     },
     "checkNote": "Les composants sont comparés comme des pavés. Les modèles importés comptent avec leur pavé englobant et peuvent donc signaler une collision qui n’existe pas.",
     "part": "Composant",
@@ -1303,7 +1373,7 @@
     "maxBottom": "Hauteur maximale dessous, mm",
     "noLimit": "Sans limite",
     "apply": "Appliquer",
-    "bodiesNote": "Les corps montrent des formes typiques selon le boîtier, pas le contour exact d’un composant de fabricant. Les résistances traversantes portent les anneaux de couleur de leur valeur.",
+    "bodiesNote": "Les composants sans modèle 3D n’apparaissent que par leur empreinte. Les composants intégrés ont leur propre corps de forme typique ; les résistances traversantes portent les anneaux de couleur de leur valeur.",
     "provisionalOutline": "La carte n’a pas encore de contour. Une plaque provisoire autour des composants est affichée.",
     "footprintNote": "Un modèle s’applique à tous les composants ayant cette empreinte.",
     "step": {
@@ -1313,7 +1383,7 @@
       "modelBoxes": "Les composants avec un modèle importé (nombre : {{models}}) y figurent comme boîtes englobantes."
     },
     "kicadModels": {
-      "load": "Charger les modèles 3D depuis KiCad",
+      "load": "Charger les modèles 3D de la bibliothèque",
       "result": "Chargés : {{loaded}} modèles. Restés sans modèle : {{missing}}."
     },
     "colorCode": {
@@ -1687,13 +1757,12 @@
     "channel": "Canal",
     "channelHint": "Beta et Developer sont moins testés. Un changement ne revient jamais à une version plus ancienne.",
     "automatic": "Rechercher automatiquement les mises à jour chaque jour",
-    "privacy": "La recherche récupère seulement un fichier public et n’envoie rien sur vous ou vos projets. L’installation n’a lieu qu’après votre clic.",
+    "privacy": "La recherche récupère seulement des fichiers publics sur le programme et la bibliothèque TronicCAD et n’envoie rien sur vous ou vos projets. L’installation et le téléchargement n’ont lieu qu’après votre clic.",
     "check": "Rechercher maintenant",
     "checked": "Recherche terminée.",
     "lastCheck": "Dernière recherche : {{date}}",
     "available": "La version {{version}} est disponible",
-    "failedBefore": "Cette version n’a déjà pas pu démarrer ici. L’état précédent a été rétabli.",
-    "backupHint": "Avant cette mise à jour importante, les paramètres et tous les fichiers de projet connus sont sauvegardés.",
+    "failedBefore": "Cette version n’a déjà pas pu démarrer ici. Vous pouvez réessayer.",
     "installUnsupported": "L’installation directe n’est pas encore possible sur ce système.",
     "byHand": "Sur ce système, TronicCAD n’installe pas les mises à jour lui-même. Téléchargez la nouvelle version depuis la page des versions et installez-la par-dessus l’ancienne ; les réglages et les projets sont conservés.",
     "badge": "v{{version}}",
@@ -1706,13 +1775,6 @@
     "downloaded": "Téléchargé et vérifié : le contenu et la signature correspondent.",
     "install": "Installer et redémarrer",
     "upToDate": "Vous utilisez la version actuelle.",
-    "backTitle": "Version précédente",
-    "backHint": "La version {{version}} se trouve encore sur cet ordinateur. Les projets enregistrés avec la version plus récente ne s’y ouvriront peut-être pas.",
-    "back": "Revenir à la version {{version}}",
-    "backups": "Sauvegardes avant les mises à jour",
-    "backupEntry": "{{date}} : de {{from}} à {{to}}, fichiers de projet : {{projects}}",
-    "backupSkipped": "{{count}} non sauvegardés en raison de leur taille.",
-    "openBackup": "Ouvrir le dossier",
     "statusSecurity": "Mise à jour de sécurité {{version}} disponible",
     "statusFeature": "Mise à jour {{version}} disponible",
     "channels": {
@@ -1724,6 +1786,27 @@
       "security": "Mise à jour de sécurité. Veuillez l’installer bientôt.",
       "feature": "Mise à jour fonctionnelle"
     }
+  },
+  "libraryDownload": {
+    "version": "Version {{version}}",
+    "available": "Nouvelle version {{version}} disponible",
+    "offered": "{{name}}, version {{version}}, à télécharger",
+    "size": "Au plus {{fetch}} Mo sont téléchargés ; elle occupe environ {{size}} Mo sur le disque.",
+    "projects": "Vos projets restent inchangés : ils contiennent leurs propres copies des pièces.",
+    "needsApp": "Cette version nécessite TronicCAD {{version}} ou plus récent.",
+    "install": "Télécharger et utiliser",
+    "check": "Rechercher une nouvelle version",
+    "checking": "Recherche en cours …",
+    "cancel": "Arrêter",
+    "progress": "Progression du téléchargement de la bibliothèque",
+    "comparing": "Vérification des fichiers déjà présents …",
+    "loaded": "Téléchargé : {{done}} sur {{total}} Mo",
+    "reading": "Lecture de la nouvelle version …",
+    "done": "La bibliothèque est maintenant à la version {{version}}.",
+    "upToDate": "La bibliothèque est à jour.",
+    "automatic": "La recherche se fait avec celle des mises à jour du programme, le téléchargement seulement après votre clic.",
+    "notConfigured": "Ce programme n’intègre aucun serveur pour la bibliothèque. Il ne recherche pas de nouvelles versions.",
+    "statusline": "Nouvelle bibliothèque TronicCAD disponible"
   },
   "help": {
     "title": "Manuel",
@@ -1854,7 +1937,11 @@
     "snippetSave": "Enregistrer les composants sélectionnés comme snippet …",
     "snippetInsert": "Insérer un snippet …",
     "snippets": "Gérer les snippets …",
-    "footprintEditor": "Éditeur d'empreintes"
+    "footprintEditor": "Éditeur d'empreintes",
+    "migration": "Passer à la bibliothèque …",
+    "libraryCheck": "Vérifier la bibliothèque …",
+    "libraryUpdate": "Mettre à jour les composants …",
+    "datasheets": "Associer les fiches techniques …"
   },
   "settings": {
     "title": "Paramètres",
@@ -1985,12 +2072,19 @@
       "height": "Hauteur",
       "shape": "Forme",
       "drill": "Perçage",
+      "angle": "Angle (°)",
+      "corner": "Rayon des coins",
+      "slot": "Longueur du trou oblong",
+      "taperX": "Plus large en bas",
+      "taperY": "Plus haute à droite",
       "add": "Ajouter une pastille",
       "remove": "Retirer la pastille {{number}}"
     },
     "shapes": {
       "rect": "Rectangle",
       "round": "Ronde",
+      "rounded": "Rectangle arrondi",
+      "trapezoid": "Trapèze",
       "oblong": "Oblongue"
     },
     "body": {
@@ -2012,7 +2106,14 @@
       "title": "Modèle 3D (facultatif)",
       "none": "Aucun modèle choisi",
       "scale": "Échelle",
-      "zOffset": "Décalage en hauteur (mm)"
+      "zOffset": "Décalage en hauteur (mm)",
+      "offset": "Déplacer (mm) : X, Y, Z",
+      "rotate": "Tourner (°) : autour de X, Y, Z",
+      "offsetAxis": "Déplacer {{axis}} (mm)",
+      "rotateAxis": "Tourner autour de {{axis}} (°)",
+      "turnZ": "Tourner de 90° autour de Z",
+      "previewHint": "Faites glisser pour tourner la vue, bouton droit ou Maj pour déplacer, molette pour zoomer, double-clic pour tout voir.",
+      "failed": "Le modèle n’a pas pu être lu et n’est pas affiché."
     },
     "datasheet": {
       "start": "Proposer depuis une fiche technique (IA) …",
@@ -2121,7 +2222,9 @@
         "noPins": "Le symbole a besoin d’au moins une broche.",
         "duplicate": "La broche {{number}} existe deux fois.",
         "offGrid": "La broche {{number}} n’est pas sur la grille.",
-        "noNumber": "Une broche n’a pas de numéro."
+        "noNumber": "Une broche n’a pas de numéro.",
+        "unitName": "Le nom est vide, en double ou contient des espaces.",
+        "alternatePins": "La seconde forme doit avoir les mêmes numéros de broches que la forme normale."
       },
       "kinds": {
         "input": "Entrée",
@@ -2252,7 +2355,15 @@
       "new": "Nouveau symbole",
       "search": "Rechercher …",
       "facts": "{{pins}} broches",
-      "remove": "Supprimer « {{name}} »"
+      "remove": "Supprimer « {{name}} »",
+      "import": "Importer …",
+      "export": "Exporter …",
+      "importHint": "Reprendre les composants d’un fichier de bibliothèque TronicCAD dans la bibliothèque choisie",
+      "exportHint": "Écrire tous les composants de la bibliothèque choisie, avec empreintes et modèles 3D, dans un fichier",
+      "imported": "Composants repris dans « {{library}} » : {{count}}.",
+      "importExisting": "Déjà présents, non remplacés : {{names}}.",
+      "importInvalid": "Non repris car incomplets : {{names}}.",
+      "exported": "Composants exportés : {{count}}, fichier « {{path}} »."
     },
     "import": {
       "title": "Depuis la fiche technique"
@@ -2273,7 +2384,7 @@
       "hint": "Enregistrée dans la bibliothèque cible avec le symbole, avec le modèle 3D s'il est choisi. Le nom et le chemin du modèle peuvent être modifiés avant.",
       "name": "Nom de l'empreinte",
       "model": "Modèle 3D (fichier)",
-      "noModel": "Aucun modèle : la vue 3D montre le corps",
+      "noModel": "Aucun modèle choisi",
       "chooseModel": "Choisir un modèle …",
       "discard": "Abandonner l'empreinte"
     },
@@ -2305,6 +2416,21 @@
       "groups": "Broches par nom",
       "numbers": "Numéros",
       "mixed": "différents"
+    },
+    "units": {
+      "tabs": "Unités du symbole",
+      "split": "Diviser en unités",
+      "splitHint": "Pour les composants à plusieurs portes ou amplificateurs : le dessin devient l’unité A, l’unité B s’ajoute. Dans le schéma, les unités se placent une à une.",
+      "add": "Ajouter une unité",
+      "copy": "Copier l’unité",
+      "copyHint": "Même dessin avec les numéros de broches libres suivants",
+      "remove": "Supprimer l’unité {{unit}}",
+      "name": "Nom",
+      "showAlternate": "Afficher la seconde forme (De Morgan)",
+      "addAlternate": "Créer une seconde forme",
+      "addAlternateHint": "Dessin De Morgan de la même unité avec les mêmes broches ; commutable dans le schéma",
+      "removeAlternate": "Supprimer la seconde forme",
+      "problem": "Unité {{unit}} : {{problem}}"
     }
   },
   "sources": {
@@ -2366,7 +2492,7 @@
       "powerSymbol": "Symboles d'alimentation repris comme ports d'alimentation : {{count}}",
       "powerFlag": "Marques PWR_FLAG omises (seulement pour la vérification électrique de KiCad) : {{count}}",
       "hiddenPowerPin": "Broches d'alimentation invisibles reliées à leur réseau par une étiquette globale : {{count}}",
-      "unitsParked": "Composants à plusieurs unités regroupés à droite de la feuille, reliés par des étiquettes : {{count}}",
+      "unitsParked": "Composants dont les unités ne s’accordent pas, dessinés en entier à droite de la feuille, reliés par des étiquettes : {{count}}",
       "wireSplit": "Fils coupés au niveau d'étiquettes ou de broches : {{count}}",
       "slantedWire": "Fils obliques tracés à angle droit sans toucher d'autres points : {{count}}",
       "busEntry": "Entrées de bus omises (la liaison passe par les étiquettes) : {{count}}",
@@ -2412,7 +2538,6 @@
       "padUnreadable": "{{count}} pastilles illisibles omises",
       "padPolygon": "{{count}} pastilles de forme libre reprises comme le rectangle qui les entoure",
       "padWithoutDrill": "{{count}} pastilles traversantes sans perçage",
-      "padSlot": "{{count}} trous oblongs repris comme perçages ronds",
       "schematicSymbolVariant": "{{count}} symboles apparaissent plusieurs fois sous une forme modifiée et ont été repris séparément",
       "schematicImage": "{{count}} images dans des symboles omises",
       "schematicUnknownShape": "{{count}} éléments de schéma inconnus omis",
@@ -2421,7 +2546,7 @@
       "schematicPartAngle": "{{count}} composants en angle oblique : les broches sont à leur place, le symbole suit l’angle droit le plus proche",
       "schematicNoPins": "{{count}} éléments sans broches omis, comme le cadre de dessin ou des logos",
       "schematicPinRepeated": "{{count}} numéros de broche en double renommés (avec #2, etc.)",
-      "schematicSubPart": "{{count}} unités de composants à plusieurs unités (comme U1.1) reprises comme composants à part",
+      "schematicSubPart": "Composants dont des unités (par exemple U1.1) existent en double ; unités reprises comme composants séparés : {{count}}",
       "schematicFlagUnreadable": "{{count}} symboles de réseau illisibles omis",
       "schematicNetPort": "{{count}} ports de réseau repris comme étiquettes globales",
       "schematicWireUnreadable": "{{count}} fils illisibles omis",
@@ -2448,20 +2573,6 @@
       "datasheet": "Fiche technique",
       "model": "Modèle 3D"
     }
-  },
-  "footprintChooser": {
-    "change": "Changer l’empreinte, actuellement {{name}}",
-    "search": "Rechercher une empreinte",
-    "placeholder": "Rechercher, p. ex. 0805 ou SOIC-8",
-    "filters": "Filtres",
-    "all": "Toutes",
-    "onlyFitting": "Seulement compatibles ({{count}} broches)",
-    "builtin": "TronicCAD",
-    "sources": "Sources de bibliothèque",
-    "padsDiffer": "pastilles différentes",
-    "searchHint": "À partir de deux caractères, les empreintes des sources de bibliothèque sont aussi recherchées.",
-    "pads": "Pastilles : {{count}}",
-    "count": "Résultats : {{count}}"
   },
   "readiness": {
     "title": "Liste de contrôle « prêt à commander »",
@@ -2692,6 +2803,12 @@
       "kept": "Les fichiers existants restent inchangés. S’il contient des bibliothèques d’autres logiciels dans des sous-dossiers, ajoutez-le plutôt en lecture seule.",
       "readOnly": "Lecture seule",
       "confirm": "Configurer"
+    },
+    "base": {
+      "title": "Bibliothèque TronicCAD",
+      "readOnly": "En lecture seule. Les pièces sont copiées dans le projet lors du placement.",
+      "indexing": "Lecture de la bibliothèque TronicCAD …",
+      "missing": "Cette installation ne contient pas de bibliothèque TronicCAD."
     }
   },
   "frame": {
@@ -2985,6 +3102,8 @@
     "radius": "Rayon (mm)",
     "textHeight": "Hauteur du texte (mm)",
     "padTable": "Table des pastilles ({{count}})",
+    "hasBody": "Créer un corps 3D simple",
+    "noBody": "Sans corps ni modèle 3D, le composant n’apparaît que par son empreinte.",
     "shapedBody": "Le corps 3D avec ses broches est conservé tant que vous ne modifiez pas ses cotes.",
     "ownColor": "couleur propre",
     "save": "Enregistrer l'empreinte",
@@ -2999,7 +3118,6 @@
     "problem": {
       "noPads": "L'empreinte a besoin d'au moins une pastille.",
       "noNumber": "Au moins une pastille a besoin d'un numéro.",
-      "duplicate": "La pastille {{number}} existe deux fois.",
       "badSize": "La pastille {{number}} a besoin d'une largeur et d'une hauteur.",
       "drillTooLarge": "Le trou de la pastille {{number}} n'est pas plus petit que la pastille."
     }
@@ -3009,6 +3127,13 @@
     "summary": "{{parts}} composants, {{without}} sans empreinte, {{changes}} modifications",
     "auto": "Affecter automatiquement",
     "remove": "Retirer l'affectation",
+    "removeTicked": "Retirer les affectations ({{count}})",
+    "assignTicked": "Attribuer à {{count}} composants",
+    "partsKeys": "Sélection multiple : Ctrl/Maj+clic ou Espace, Maj+flèches, Ctrl+A. Suppr retire l’empreinte, Entrée passe à droite.",
+    "listKeys": "Les flèches choisissent, Entrée attribue, Flèche gauche revient aux composants.",
+    "mixedPins": "Les composants sélectionnés n’ont pas le même nombre de broches ({{pins}}). La liste suit {{reference}}.",
+    "tickAll": "Sélectionner tous les composants",
+    "tick": "Sélectionner {{reference}}",
     "discard": "Abandonner",
     "apply": "Appliquer ({{count}})",
     "applied": "{{count}} affectations reportées dans le schéma. Annuler les retire en une étape.",
@@ -3029,7 +3154,13 @@
       "symbol": "Filtres du symbole",
       "pins": "Nombre de pastilles = {{count}}",
       "library": "Bibliothèque choisie seulement",
-      "text": "Rechercher …"
+      "category": "Catégorie {{designator}} – {{name}}",
+      "categoryAfterSymbol": "Le symbole indique ses propres filtres d’empreinte ; ils s’appliquent à la place de la catégorie.",
+      "text": "Rechercher …",
+      "mount": "Montage",
+      "mountAll": "CMS et traversants",
+      "mountSmd": "CMS uniquement",
+      "mountTht": "Traversants uniquement"
     },
     "symbolFilters": "Filtres du symbole : {{filters}}",
     "doubleClick": "Double-clic pour affecter",
@@ -3053,6 +3184,221 @@
       "title": "Abandonner les affectations ?",
       "text": "L'affectation des empreintes contient des modifications pas encore reportées dans le schéma.",
       "discard": "Abandonner"
+    },
+    "project": {
+      "text": "« {{name}} » n’existe que dans ce projet.",
+      "similar": "Similaires de la bibliothèque",
+      "all": "Afficher de nouveau toutes celles qui conviennent",
+      "adopt": "Ajouter à ma bibliothèque",
+      "found": "{{count}} empreintes similaires : même nombre de pastilles, même pas, taille proche."
+    },
+    "adopted": "« {{name}} » est maintenant dans ma bibliothèque ; {{count}} composants l’utilisent. « Appliquer » enregistre l’attribution."
+  },
+  "upgrade": {
+    "title": "Projet d’une version antérieure",
+    "body": "« {{name}} » a été enregistré avec une version antérieure de TronicCAD. Pour l’ouvrir, il est vérifié, les informations manquantes sont complétées et il est enregistré au nouveau format. Le fichier est alors écrasé ; les versions antérieures de TronicCAD ne pourront peut-être plus l’ouvrir.",
+    "format": "Format de fichier {{from}} → {{to}}",
+    "save": "OK, enregistrer"
+  },
+  "report": {
+    "button": "Signaler un bug",
+    "hint": "Préparer un bug, un souhait ou une question sous forme de brouillon sur GitHub",
+    "title": "Signaler un bug",
+    "kind": "Type",
+    "kinds": {
+      "bug": "Bug",
+      "feature": "Suggestion",
+      "question": "Question"
+    },
+    "subject": "Titre",
+    "description": "Description",
+    "placeholder": {
+      "bug": "Qu’avez-vous fait ? Que s’est-il passé ? À quoi vous attendiez-vous ?",
+      "feature": "Que souhaiteriez-vous pouvoir faire, et dans quel but ?",
+      "question": "Que souhaitez-vous savoir ?"
+    },
+    "attach": "Joindre",
+    "system": "Informations système (version, système, langue)",
+    "errors": "Derniers messages d’erreur de cette session ({{count}})",
+    "noErrors": "Aucun message d’erreur dans cette session",
+    "preview": "Aperçu du brouillon",
+    "privacy": "Le brouillon devient public. TronicCAD n’envoie rien de lui-même : « Ouvrir sur GitHub » l’affiche dans le navigateur. Vous vous y connectez, pouvez y glisser des captures d’écran ou un fichier de projet, puis le soumettez. TronicCAD ne joint aucun fichier de projet.",
+    "tooLong": "Trop long pour un brouillon sur GitHub. Veuillez raccourcir la description ou omettre les messages d’erreur.",
+    "copy": "Copier le texte",
+    "copied": "Copié",
+    "open": "Ouvrir sur GitHub",
+    "opened": "Merci ! Le brouillon est ouvert dans le navigateur. Veuillez le vérifier et le soumettre.",
+    "headSystem": "Informations système",
+    "headErrors": "Messages d’erreur",
+    "lineSystem": "Système : {{platform}}",
+    "lineLanguage": "Langue : {{language}}"
+  },
+  "migration": {
+    "title": "Passer à la bibliothèque TronicCAD",
+    "intro": "Ces composants utilisent des symboles intégrés ou propres au projet. Les groupes cochés reçoivent le symbole de la bibliothèque ; position, référence, valeur et toutes les connexions sont conservées. L’ensemble s’annule en une seule étape.",
+    "loading": "Préparation du plan …",
+    "nothing": "Ce projet n’utilise que des symboles de bibliothèques. Il n’y a rien à changer.",
+    "old": "Actuel",
+    "new": "Bibliothèque",
+    "status": "État",
+    "tick": "Changer {{name}}",
+    "oldPreview": "Symbole actuel {{name}}",
+    "newPreview": "Symbole {{name}} de la bibliothèque",
+    "parts": "Composants ({{count}}) : {{references}}",
+    "noProposal": "Aucune proposition",
+    "choose": "Choisir un autre symbole …",
+    "search": "Chercher un symbole de la bibliothèque pour {{name}}",
+    "searchPlaceholder": "Nom, p. ex. Q_NMOS",
+    "apply": "Changer ({{count}} composants)",
+    "doneTitle": "Changement terminé",
+    "replaced": "{{count}} composants ont maintenant des symboles de la bibliothèque TronicCAD.",
+    "keptIntro": "Ces composants ont gardé leur symbole :",
+    "footprintCleared": "Les broches de {{references}} sont renumérotées et la bibliothèque n’a pas de boîtier correspondant : veuillez réattribuer leurs empreintes.",
+    "undoHint": "Édition → Annuler dans le schéma annule tout en une étape.",
+    "toAssign": "Vers l’attribution des empreintes",
+    "state": {
+      "none": "Veuillez choisir un symbole",
+      "pins": "Les broches ne correspondent pas",
+      "renumbered": "Convient – broches renumérotées, l’empreinte suit",
+      "fits": "Convient",
+      "guessed": "Proposé d’après le nom – veuillez vérifier et cocher vous-même.",
+      "split": "Peut être divisé en {{count}} unités – cochez si vous le souhaitez."
+    },
+    "kept": {
+      "pins": "{{reference}} : les broches ne correspondent pas au nouveau symbole.",
+      "connections": "{{reference}} : une nouvelle broche toucherait un autre fil.",
+      "units": "{{reference}} : l’unité ne correspond pas à celles du nouveau symbole.",
+      "drawing": "{{reference}} : le dessin du projet diffère des unités de la bibliothèque."
+    },
+    "hintTitle": "Anciens symboles dans ce projet",
+    "hintText": "Ce projet utilise {{count}} composants intégrés ou propres au projet. Passer maintenant à la bibliothèque TronicCAD ? Vous verrez d’abord un aperçu ; rien ne change sans votre accord.",
+    "hintShow": "Voir l’aperçu",
+    "hintLater": "Plus tard",
+    "hintNever": "Ne plus demander pour ce projet",
+    "splitDone": "Divisés en unités : {{references}}."
+  },
+  "adopt": {
+    "ownSymbol": "Modifier le symbole comme le mien …",
+    "ownFootprint": "Modifier l’empreinte comme la mienne …",
+    "editSymbol": "Modifier mon symbole …",
+    "editFootprint": "Modifier mon empreinte …",
+    "hint": "Copie de « {{id}} » : après l’enregistrement, tous les composants du projet ouvert qui utilisent cet original utilisent la copie.",
+    "done": "Le projet utilise maintenant la copie ({{references}}).",
+    "unused": "Aucun composant du projet ouvert n’utilise l’original ; le projet reste inchangé.",
+    "kept": "Ces composants gardent l’original, car les broches ou les connexions ne conviennent pas : {{references}}.",
+    "board": "Le circuit imprimé reprend l’empreinte avec « Mettre à jour depuis le schéma ».",
+    "applyFirst": "Appliquez ou annulez d’abord l’attribution."
+  },
+  "libraryCheck": {
+    "title": "Vérifier la bibliothèque",
+    "intro": "Seules vos propres bibliothèques sont vérifiées. La vérification ne modifie rien.",
+    "loading": "Vérification des bibliothèques …",
+    "noLibrary": "Vous n’avez pas encore de bibliothèque. Elle est créée lorsque vous enregistrez votre premier composant.",
+    "clean": "Aucune remarque.",
+    "error": "Erreur",
+    "hint": "Remarque",
+    "edit": "Modifier",
+    "editPart": "Modifier {{name}}",
+    "more": "… et {{count}} autres",
+    "kind": {
+      "unreadable": "Fichier illisible ou en double",
+      "unknownFootprint": "Empreinte inconnue",
+      "pinWithoutPad": "Broches sans pastille",
+      "modelMissing": "Fichier du modèle manquant",
+      "noFootprint": "Sans empreinte",
+      "noModel": "Sans modèle 3D",
+      "noLicense": "Licence non indiquée"
+    },
+    "detail": {
+      "unreadable": "({{detail}})",
+      "unknownFootprint": "indique {{detail}}",
+      "pinWithoutPad": "broches {{detail}}",
+      "modelMissing": "fichier {{detail}}",
+      "noFootprint": "{{detail}}",
+      "noModel": "{{detail}}",
+      "noLicense": "{{detail}}"
+    }
+  },
+  "libraryUpdate": {
+    "title": "Mettre à jour les composants",
+    "intro": "Ces composants ont changé dans la bibliothèque depuis leur ajout au projet. Seuls les éléments cochés sont repris ; position, référence, valeur et toutes les connexions sont conservées.",
+    "loading": "Comparaison du projet et de la bibliothèque …",
+    "nothing": "Tous les symboles et empreintes comparés ({{count}}) correspondent à la bibliothèque.",
+    "old": "Dans le projet",
+    "new": "Dans la bibliothèque",
+    "change": "Modification",
+    "tick": "Mettre à jour {{name}}",
+    "oldPreview": "{{name}} dans le projet",
+    "newPreview": "{{name}} dans la bibliothèque",
+    "symbol": "Symbole",
+    "footprint": "Empreinte",
+    "apply": "Mettre à jour ({{count}})",
+    "changes": {
+      "drawing": "Dessin",
+      "pins": "Broches",
+      "units": "Unités séparées",
+      "details": "Informations",
+      "pads": "Pastilles",
+      "print": "Sérigraphie et contour",
+      "model": "Modèle 3D"
+    },
+    "fit": {
+      "symbol": {
+        "fits": "Convient",
+        "renumbered": "Broches renumérotées – mettez ensuite le circuit à jour depuis le schéma",
+        "pins": "Impossible : une broche manque dans le nouveau symbole",
+        "units": "Impossible : une unité placée manque ou a d’autres broches",
+        "connections": "Impossible : une connexion changerait"
+      },
+      "footprint": {
+        "fits": "Convient",
+        "moved": "Pastilles modifiées – les pistes restent en place, lancez ensuite le DRC",
+        "pads": "Impossible : une pastille utilisée manque"
+      }
+    },
+    "missing": "Introuvables dans une bibliothèque ({{count}}) – le projet conserve ces composants",
+    "doneTitle": "Mise à jour terminée",
+    "doneSymbols": "Nouveau symbole : {{references}}.",
+    "doneFootprints": "Nouvelle empreinte : {{references}}.",
+    "kept": "Restés inchangés : {{names}}.",
+    "afterRenumbered": "Des broches sont renumérotées : mettez le circuit à jour depuis le schéma.",
+    "afterMoved": "Des pastilles ont changé : vérifiez les pistes et lancez le DRC.",
+    "undoHint": "Pour annuler : les symboles en une étape dans le schéma, les empreintes en une étape sur le circuit."
+  },
+  "datasheets": {
+    "title": "Associer les fiches techniques",
+    "intro": "Vos composants sans fiche technique et les PDF des dossiers « datasheets » de vos bibliothèques. Seul ce qui est coché est enregistré. La lecture se fait sur cet ordinateur, sans IA ni Internet.",
+    "loading": "Lecture des PDF et des composants …",
+    "noFiles": "Les dossiers « datasheets » de vos bibliothèques ne contiennent pas encore de PDF. Déposez-y des fiches techniques et rouvrez cette liste.",
+    "complete": "Tous vos composants ont une fiche technique.",
+    "part": "Composant",
+    "tick": "Associer la fiche technique de {{name}}",
+    "fileFor": "Fichier pour {{name}}",
+    "none": "Aucun fichier",
+    "suggested": "Suggestions",
+    "others": "Autres PDF",
+    "view": "Afficher",
+    "viewFor": "{{name}} : afficher la fiche technique",
+    "missing": "Fichier manquant : {{path}}",
+    "unused": "PDF sans composant ({{count}})",
+    "apply": "Associer ({{count}})",
+    "done": "Associés : {{names}}.",
+    "kept": "Inchangés : {{names}}.",
+    "offer": "PDF correspondants dans vos bibliothèques :",
+    "use": "Associer {{name}}",
+    "evidence": {
+      "fileName": {
+        "exact": "Type présent dans le nom du fichier",
+        "variant": "Type proche dans le nom du fichier – à vérifier"
+      },
+      "firstPage": {
+        "exact": "Type présent sur la première page",
+        "variant": "Type proche sur la première page – à vérifier"
+      }
+    },
+    "text": {
+      "none": "pas de texte sur la première page, sans doute numérisée",
+      "unreadable": "première page illisible"
     }
   }
 }

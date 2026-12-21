@@ -1,4 +1,5 @@
 import type { DrawLayer, DrawShape, Drawing } from "./drawings";
+import type { PadForm, PadSlot } from "./padShape";
 import type { Deviation } from "./deviations";
 // Mirrors the Rust types of crates/tronic-pcb as sent over IPC.
 import { Point, Rotation } from "../schematic/types";
@@ -27,7 +28,10 @@ export interface FootprintView {
   id: number;
   reference: string;
   value: string;
+  /** The footprint's name, for showing. */
   footprint: string;
+  /** Its id (`lib:…`, `own:…`), for opening it in the footprint editor. */
+  footprint_id: string;
   at: Point;
   rotation: Rotation;
   bottom: boolean;
@@ -38,10 +42,11 @@ export interface FootprintView {
   silk: [Point, Point][];
   courtyard: [Point, Point];
   /** Bodies seen from above, lowest first: four corners, or a centre and radius. */
-  bodies: { corners: Point[]; radius: number | null; color: [number, number, number]; top: number }[];
+  /** Seen from above, lowest first; a piece of a 3D model may have holes. */
+  bodies: { corners: Point[]; radius: number | null; holes?: Point[][]; color: [number, number, number]; top: number }[];
 }
 
-export interface PadView {
+export interface PadView extends PadForm {
   instance: number;
   reference: string;
   number: string;
@@ -50,6 +55,7 @@ export interface PadView {
   size: Point;
   shape: "rect" | "round" | "oblong";
   drill: number | null;
+  slot?: PadSlot;
   plated: boolean;
   layer: number | null;
   bottom: boolean;
@@ -92,6 +98,8 @@ export interface BoardView {
   outline: Point[];
   footprints: FootprintView[];
   pads: PadView[];
+  /** Openings in solder mask and paste the parts bring along, with the drawing layer they show on. */
+  openings?: (PadView & { on: DrawLayer })[];
   tracks: TrackView[];
   vias: ViaView[];
   zones: ZoneView[];
@@ -117,6 +125,8 @@ export interface SyncReport {
   no_footprint: string[];
   unknown_footprint: [string, string][];
   missing_pads: [string, string][];
+  /** Footprints of older copies that got their 3D body from the library. */
+  refreshed: string[];
 }
 
 export interface DrcViolation {

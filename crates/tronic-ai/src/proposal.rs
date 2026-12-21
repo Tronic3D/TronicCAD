@@ -4,7 +4,9 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use tronic_schematic::{EditCommand, Editor, ElementId, LabelKind, Point, Schematic, GRID};
+use tronic_schematic::{
+    Component, EditCommand, Editor, ElementId, LabelKind, Point, Schematic, GRID,
+};
 
 use crate::context::{erc_counts, CheckCounts};
 
@@ -243,6 +245,7 @@ fn run_change(
                     rotation: Default::default(),
                     mirror: false,
                     footprint: None,
+                    slot: None,
                 })
                 .map_err(refused)?;
             let id = *applied
@@ -269,21 +272,19 @@ fn run_change(
             pin,
             net,
         } => {
-            let (sheet, id) =
-                find_component(editor.doc(), reference).ok_or_else(|| unknown(reference))?;
             let doc = editor.doc();
-            let component = doc
-                .sheet(sheet)
-                .and_then(|s| s.components.iter().find(|c| c.id == id))
-                .ok_or_else(|| unknown(reference))?;
-            let symbol = doc
-                .symbols
-                .get(&component.symbol)
-                .ok_or_else(|| unknown(reference))?;
-            let index = symbol
-                .pins
+            find_component(doc, reference).ok_or_else(|| unknown(reference))?;
+            // Of a part drawn in units, the one that shows the pin.
+            let (sheet, component, index) = doc
+                .sheets
                 .iter()
-                .position(|candidate| &candidate.number == pin)
+                .flat_map(|sheet| sheet.components.iter().map(move |c| (sheet.id, c)))
+                .filter(|(_, component)| &component.reference == reference)
+                .find_map(|(sheet, component)| {
+                    let pins = doc.pins_of(component);
+                    let index = pins.iter().position(|c| &c.number == pin)?;
+                    Some((sheet, component, index))
+                })
                 .ok_or_else(|| fail("unknown_pin", &format!("{reference}.{pin}")))?;
             let at = *doc
                 .pin_points(component)
@@ -299,14 +300,21 @@ fn run_change(
                 .map_err(refused)?;
         }
         Change::Delete { reference } => {
-            let (sheet, id) =
-                find_component(editor.doc(), reference).ok_or_else(|| unknown(reference))?;
-            editor
-                .apply(EditCommand::Delete {
-                    sheet,
-                    ids: vec![id],
-                })
-                .map_err(refused)?;
+            find_component(editor.doc(), reference).ok_or_else(|| unknown(reference))?;
+            // A part drawn in units goes with all of them.
+            while let Some((sheet, id)) = find_component(editor.doc(), reference) {
+                editor
+                    .apply(EditCommand::Delete {
+                        sheet,
+                        ids: vec![id],
+                    })
+                    .map_err(refused)?;
+                let units = |c: &Component| c.reference == *reference && c.unit.is_some();
+                let mut left = editor.doc().sheets.iter().flat_map(|s| &s.components);
+                if !left.any(units) {
+                    break;
+                }
+            }
         }
     }
     Ok(())

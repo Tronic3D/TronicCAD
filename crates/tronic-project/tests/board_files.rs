@@ -20,6 +20,7 @@ fn place(session: &mut ProjectSession, symbol: &str, x: i64, y: i64) {
             rotation: Default::default(),
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap();
 }

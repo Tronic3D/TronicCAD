@@ -255,6 +255,29 @@ try {
     await click(`//*[@role='dialog']${button("OK")}`);
     assert(existsSync(join(restored, "Linux", "Linux.tronic")), "the restored project");
   });
+
+  // Only with TRONICCAD_LIVE_UPDATE_LATEST: the program, started as an older version
+  // (TRONICCAD_TEST_APP_VERSION) with the real address and keys
+  // (TRONICCAD_TEST_UPDATE_URL, _KEYS), reads the published manifest. Under Linux
+  // there is no file to install; the button at the top right names the new version.
+  const latest = process.env.TRONICCAD_LIVE_UPDATE_LATEST;
+  if (latest) {
+    await step(`the published release ${latest} is announced, not installed`, async () => {
+      // The automatic search runs 30 seconds after the start, as for every user.
+      await waitUntil(
+        "const b = document.querySelector('[data-testid=version-badge]'); return b && b.textContent.trim() === args[0];",
+        "the button names the new version",
+        90000,
+        `Update v${latest}`,
+      );
+      const found = await invoke("update_status");
+      assert(found.last_error === null, `the search reported: ${JSON.stringify(found.last_error)}`);
+      assert(found.can_install === false, "Linux cannot install by itself");
+      assert(found.available === null, `a file was offered: ${JSON.stringify(found.available)}`);
+      assert(found.notice?.version === latest, `notice: ${JSON.stringify(found.notice)}`);
+      await shot("06-update-notice");
+    });
+  }
 } catch (error) {
   if (results.every((result) => result.ok)) console.error(`FAIL  before or between steps\n      ${String(error).slice(0, 1500)}`);
   exitCode = 1;

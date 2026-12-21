@@ -1185,6 +1185,7 @@ mod from_schematic {
                     rotation: Default::default(),
                     mirror: false,
                     footprint: None,
+                    slot: None,
                 })
                 .unwrap()
                 .created[0];
@@ -1279,6 +1280,48 @@ mod from_schematic {
             1e-9,
             "uses the given voltage",
         );
+    }
+
+    /// A built-in symbol as a part of the TronicCAD library converted from
+    /// KiCad's `library`, with the pins given as (number, name) from top to
+    /// bottom.
+    fn converted(
+        id: &str,
+        library: &str,
+        name: &str,
+        pins: [(&str, &str); 2],
+    ) -> tronic_schematic::SymbolDef {
+        let mut symbol = builtin().into_iter().find(|s| s.id == id).unwrap();
+        symbol.id = format!("lib:{name}");
+        symbol.name = name.to_owned();
+        symbol.provenance.source =
+            format!("KiCad-Bibliothek {library}:{name}, Tag 9.0.9, umgewandelt");
+        for (pin, (number, pin_name)) in symbol.pins.iter_mut().zip(pins) {
+            pin.number = number.to_owned();
+            pin.name = pin_name.to_owned();
+        }
+        symbol
+    }
+
+    #[test]
+    fn parts_of_the_tronic_library_simulate_with_their_own_pin_numbers() {
+        let mut b = Bench::new();
+        // KiCad numbers a LED's cathode 1 and its anode 2; the anode is on top.
+        b.0.add_symbols([
+            converted("device:led", "Device", "LED", [("2", "A"), ("1", "K")]),
+            converted("device:resistor", "Device", "R", [("1", ""), ("2", "")]),
+        ]);
+        b.place("supply:5v", 0, -8, "");
+        b.wire((0, -8), (0, -4));
+        b.place("lib:LED", 0, 0, "red");
+        b.place("lib:R", 0, 8, "1k");
+        b.place("supply:gnd", 0, 12, "");
+        let (circuit, report) = b.build();
+        assert!(report.is_complete(), "{report:?}");
+        assert_eq!(report.models.len(), 2);
+        let current = trace(&op(&circuit), "I(R1)")[0].abs();
+        // Forward: about (5 V - 1.8 V) / 1 kOhm; turned round it would be nil.
+        assert!(current > 2e-3 && current < 4e-3, "{current}");
     }
 
     #[test]

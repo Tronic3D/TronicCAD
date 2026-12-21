@@ -47,6 +47,8 @@ Jede Änderung ist ein Befehl im Rust-Backend und atomar: Schlägt sie fehl, ble
 
 **Referenz und Wert verschieben:** Mit dem Auswahlwerkzeug lassen sich Referenz und Wert eines Bauteils einzeln mit der Maus ziehen, damit sie nichts verdecken (Raster ein Viertel des Schaltplanrasters). Befehl `MoveText { sheet, id, field: reference | value, offset }`; `offset` ist der Textanfang vom Ursprung des Bauteils aus, höchstens 100 mm (`schematic.textTooFar`), `null` setzt ihn zurück. Beim Verschieben des Bauteils wandern die Texte mit; beim Drehen oder Spiegeln kehren sie an ihren Standardplatz rechts vom Symbol zurück. In den Eigenschaften setzt **Referenz und Wert zurücksetzen** beide zurück. Gespeichert wird nur, was verschoben wurde (`reference_at`, `value_at`). Versorgungssymbole zeigen nur ihren Namen, er wird nicht verschoben.
 
+**Mehrteilige Symbole:** Bauteile mit mehreren Gattern oder Verstärkern werden Teil für Teil gesetzt (U1A, U1B …) und bleiben ein Bauteil. Datenmodell, Befehle und Prüfregeln stehen in [multi-part-symbols.md](multi-part-symbols.md).
+
 ## ERC
 
 | Code | Stufe | Anforderung aus J5 |

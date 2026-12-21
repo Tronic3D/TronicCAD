@@ -21,8 +21,6 @@ const status = (configured: boolean): UpdateStatus => ({
   available: null,
   notice: null,
   last_error: null,
-  previous_version: null,
-  backups: [],
 });
 
 beforeEach(async () => {

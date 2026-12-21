@@ -70,6 +70,8 @@ Erkennen → dokumentieren in `reports/KNOWN_ISSUES.md` → Ursache untersuchen 
 
 `crates/tronic-update` prüft alle Regeln ohne Netz. `apps/desktop/e2e/update.mjs` startet eine Kopie der echten Anwendung gegen einen lokalen Server, der sich falsch verhält, mit dem echten Signierwerkzeug: geänderte Version, fremder Schlüssel, ältere und gleiche Version mit gültiger Signatur, anderer Kanal und andere Plattform, abgelaufenes und wiederholtes Manifest, unverschlüsselte Adresse, verändertes, gekürztes und verlängertes Paket. Danach tatsächlicher Austausch der Programmdatei mit Neustart, Rückkehr auf Wunsch und automatische Rücknahme bei Programmen, die nicht starten.
 
+`apps/desktop/e2e/library_download.mjs` prüft neue Fassungen der Bibliothek ebenso, mit dem echten Pack- und Signierwerkzeug: fremder Schlüssel, zu neue Fassung für das Programm, verändertes Paket, Anhalten, nur das geänderte Paket, ältere Angaben, Neustart mit Aufräumen und eine Installation ganz ohne Bibliothek.
+
 `scripts/secrets_check.mjs` läuft in der Qualitätsprüfung. `scripts/check_release_binary.mjs` gehört zum Veröffentlichen, weil es eine Release-Fassung braucht.
 
 ## Veröffentlichung

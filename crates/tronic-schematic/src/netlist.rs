@@ -1,6 +1,7 @@
 //! The netlist handed to PCB, simulation and export.
 
 use serde::Serialize;
+use std::collections::HashSet;
 use std::fmt::Write;
 
 use crate::connectivity::Connectivity;
@@ -8,6 +9,8 @@ use crate::model::*;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NetlistComponent {
+    /// The part in the schematic, its first unit for one drawn in units.
+    pub id: ElementId,
     pub reference: String,
     pub value: String,
     pub symbol: String,
@@ -38,12 +41,17 @@ pub struct Netlist {
 impl Netlist {
     pub fn build(doc: &Schematic, connectivity: &Connectivity) -> Self {
         let mut components = Vec::new();
+        // The units of one part count once.
+        let mut seen = HashSet::new();
         for sheet in &doc.sheets {
             for component in &sheet.components {
                 let symbol = doc.symbols.get(&component.symbol);
                 let is_supply = symbol.is_some_and(|symbol| symbol.kind == SymbolKind::SupplyPort);
-                if !is_supply {
+                let first = component.unit.is_none()
+                    || seen.insert((&component.reference, &component.symbol));
+                if !is_supply && first {
                     components.push(NetlistComponent {
+                        id: component.id,
                         reference: component.reference.clone(),
                         value: component.value.clone(),
                         symbol: component.symbol.clone(),
@@ -62,7 +70,7 @@ impl Netlist {
             .nets
             .iter()
             .filter_map(|net| {
-                let nodes: Vec<NetlistNode> = net
+                let mut nodes: Vec<NetlistNode> = net
                     .pins
                     .iter()
                     .filter(|pin| pin.kind != PinKind::SupplyPort)
@@ -72,6 +80,9 @@ impl Netlist {
                         pin_name: pin.name.clone(),
                     })
                     .collect();
+                // Sorted by reference and pin, so a pin shown by several
+                // units stands beside itself.
+                nodes.dedup();
                 (!nodes.is_empty()).then(|| NetlistNet {
                     name: net.name.clone(),
                     nodes,

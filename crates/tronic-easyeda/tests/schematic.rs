@@ -195,3 +195,43 @@ fn an_open_pin_without_a_net_on_the_board_is_no_difference() {
     let project = import_project(&[("s", SCHEMATIC), ("b", &board)]).unwrap();
     assert_eq!(project.notes.0.get("boardNetDiffers"), None);
 }
+
+#[test]
+fn units_become_one_part_again() {
+    // R1 and R2 of the test schematic as the two units of one part.
+    let text = SCHEMATIC
+        .replace("~R1~", "~RN1.1~")
+        .replace("~R2~", "~RN1.2~");
+    let import = import_schematic(&text, "schematic.json").unwrap();
+    let doc = &import.schematic;
+    let mut units: Vec<String> = doc
+        .sheets
+        .iter()
+        .flat_map(|sheet| &sheet.components)
+        .filter(|c| c.reference == "RN1")
+        .map(|c| c.shown_reference())
+        .collect();
+    units.sort();
+    assert_eq!(units, ["RN1.1", "RN1.2"]);
+    let part = component(doc, "RN1");
+    assert_eq!(doc.symbols[&part.symbol].units.len(), 2);
+    assert!(!import.notes.0.contains_key("schematicSubPart"));
+    // Every pin still lies where the original has it.
+    for pin in source_pins(&text).unwrap() {
+        if pin.reference == "RN1" {
+            assert!(doc
+                .sheets
+                .iter()
+                .flat_map(|sheet| &sheet.components)
+                .filter(|c| c.reference == "RN1")
+                .any(|c| placed_pin(doc, c, &pin.number) == Some(pin.at)));
+        }
+    }
+
+    // The same unit twice: they stay apart, and the import says so.
+    let text = SCHEMATIC
+        .replace("~R1~", "~RN1.1~")
+        .replace("~R2~", "~RN1.1~");
+    let import = import_schematic(&text, "schematic.json").unwrap();
+    assert_eq!(import.notes.0.get("schematicSubPart"), Some(&1));
+}

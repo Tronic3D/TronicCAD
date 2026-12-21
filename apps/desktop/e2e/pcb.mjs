@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openProjectPage } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openProjectPage, laterMigration } from "./lib.mjs";
 
 const PORT = 9337;
 const GRID = 1_270_000;
@@ -376,6 +376,44 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  await step("inside a copper zone a drag draws a selection box, and the zone is taken only at its edge", async () => {
+    await page.keyboard.press("s");
+    const before = (await board()).zones[0];
+    const panel = page.locator(".side-panel");
+    await page.getByRole("tab", { name: "Eigenschaften" }).click();
+    // Inside the zone, away from parts, tracks and drawings: the zone stays where it is.
+    await dragTo({ x: -22, y: -16 }, { x: -18, y: -12 });
+    assert(JSON.stringify((await board()).zones[0].outline) === JSON.stringify(before.outline), "the zone moved");
+    // A box around the whole board takes everything but the zone, until it is ticked.
+    await dragTo({ x: -28, y: -23 }, { x: 8, y: 23 });
+    const kinds = panel.getByTestId("selection-kinds");
+    await kinds.getByLabel("Kupferflächen (0)").waitFor();
+    assert(!(await kinds.getByLabel("Kupferflächen (0)").isChecked()), "zones are off");
+    await kinds.getByLabel("Bauteile (2)").waitFor();
+    await kinds.getByLabel("Kupferflächen (0)").check();
+    await kinds.getByLabel("Kupferflächen (1)").waitFor();
+    await shot("02c-box-kinds");
+    await kinds.getByLabel("Kupferflächen (1)").uncheck();
+    await kinds.getByLabel("Kupferflächen (0)").waitFor();
+    // Deleting this selection leaves the zone, which fills the places again.
+    const filled = JSON.stringify((await board()).fills[0]);
+    // The checkbox has the focus; keys go to the editor only once it is left.
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press("Delete");
+    await settled();
+    const after = await board();
+    assert(after.zones.length === 1 && after.tracks.length === 0, JSON.stringify({ zones: after.zones.length, tracks: after.tracks.length }));
+    assert(JSON.stringify(after.fills[0]) !== filled, "the fill follows at once");
+    await page.keyboard.press("Control+z");
+    await settled();
+    assert((await board()).tracks.length > 0, "undo brings the tracks back");
+    // The edge of the zone selects it alone.
+    await click(-24, 0);
+    await kinds.waitFor({ state: "detached" });
+    await panel.getByText("Oben", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+  });
+
   await step("a part pushed off the board is found and marked", async () => {
     const r1 = await part("R1");
     await page.keyboard.press("s");
@@ -656,6 +694,7 @@ try {
     await statusIs(page, "Kein Projekt geöffnet");
     await page.locator(".recent-open", { hasText: "Platine" }).first().click();
     await statusIs(page, "Projekt geöffnet");
+    await laterMigration(page);
     assert(JSON.stringify(await board()) === before, "board changed after reopening");
     await page.getByRole("button", { name: "Leiterplatte" }).click();
     await page.locator(".editor-canvas").waitFor();

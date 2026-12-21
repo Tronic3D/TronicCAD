@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { backend, LibrarySource, OwnLibraryInfo } from "../api/backend";
@@ -11,6 +11,8 @@ vi.mock("../api/backend", async (original) => {
     ...actual,
     backend: {
       pickDirectory: vi.fn(),
+      libraryDownload: { status: vi.fn(), onProgress: vi.fn() },
+      update: { onChanged: vi.fn() },
       sources: {
         list: vi.fn(),
         detect: vi.fn(),
@@ -19,6 +21,7 @@ vi.mock("../api/backend", async (original) => {
         remove: vi.fn(),
         reindex: vi.fn(),
         onChanged: vi.fn(),
+        base: vi.fn(),
       },
       libraries: { own: vi.fn(), setOwnPath: vi.fn(), create: vi.fn(), openFolder: vi.fn(), writable: vi.fn() },
     },
@@ -56,14 +59,60 @@ const tronic: LibrarySource = {
 
 beforeEach(async () => {
   vi.resetAllMocks();
+  api.libraryDownload.status.mockRejectedValue(new Error("not asked here"));
+  api.libraryDownload.onProgress.mockResolvedValue(() => undefined);
+  api.update.onChanged.mockResolvedValue(() => undefined);
   api.sources.list.mockResolvedValue([tronic]);
   api.sources.detect.mockResolvedValue([]);
   api.sources.onChanged.mockResolvedValue(() => undefined);
+  api.sources.base.mockResolvedValue({ status: "missing", name: "", license: "", path: null, symbols: 0, footprints: 0 });
   api.libraries.own.mockResolvedValue(own);
   await i18n.changeLanguage("de-DE");
 });
 
 describe("libraries in the settings", () => {
+  it("show the base library with its parts, licence and that it is read only", async () => {
+    api.sources.base.mockResolvedValue({
+      status: "ready",
+      name: "Basisbibliothek 9.0.9",
+      license: "CC BY-SA 4.0",
+      path: "C:\\Programme\\TronicCAD\\Basisbibliothek",
+      symbols: 21316,
+      footprints: 13898,
+    });
+    render(<SourcesSection />);
+    const base = await screen.findByTestId("base-library");
+    await waitFor(() => expect(base.dataset.status).toBe("ready"));
+    expect(base.textContent).toContain("Basisbibliothek 9.0.9");
+    expect(base.textContent).toContain("21.316");
+    expect(base.textContent).toContain("CC BY-SA 4.0");
+    expect(base.textContent).toContain("Nur lesbar");
+  });
+
+  it("keep the newest answer when an older one arrives last", async () => {
+    const answers: ((list: LibrarySource[]) => void)[] = [];
+    api.sources.list.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    let changed: () => void = () => undefined;
+    api.sources.onChanged.mockImplementation(async (handler) => {
+      changed = handler;
+      return () => undefined;
+    });
+    render(<SourcesSection />);
+    await waitFor(() => expect(api.sources.onChanged).toHaveBeenCalled());
+    // Reading ends while the first question is still on its way.
+    act(() => changed());
+    expect(answers).toHaveLength(2);
+    await act(async () => answers[1]?.([{ ...tronic, kind: "kicad", status: "ready" }]));
+    expect(await screen.findByText("Bereit")).toBeTruthy();
+    await act(async () => answers[0]?.([{ ...tronic, kind: "kicad", status: "indexing" }]));
+    expect(screen.getByText("Bereit")).toBeTruthy();
+  });
+
+  it("say when the installation has no base library", async () => {
+    render(<SourcesSection />);
+    expect(await screen.findByText("Diese Installation enthält keine TronicCAD-Bibliothek.")).toBeTruthy();
+  });
+
   it("speak of libraries in general, with KiCad as an example", async () => {
     render(<SourcesSection />);
     const intro = await screen.findByText(/Bauteilbibliotheken/);

@@ -16,7 +16,8 @@ use std::path::Path;
 pub use board::{import_board, BoardImport};
 pub use footprints::{import_footprint, ImportedFootprint};
 pub use index::{
-    build_index, default_footprint, footprint_candidates, FootprintEntry, Index, Mount, SymbolEntry,
+    build_index, default_footprint, footprint_candidates, plainest_fitting, FootprintEntry, Index,
+    Mount, SymbolEntry,
 };
 pub use schematic::{import_schematic, Notes, SchematicImport};
 pub use symbols::{import_library, ImportedSymbol, SymbolImport, SymbolSource, UnitPlacement};

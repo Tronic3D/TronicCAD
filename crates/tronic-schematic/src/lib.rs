@@ -8,6 +8,9 @@ pub mod geometry;
 pub mod model;
 pub mod netlist;
 mod normalize;
+pub mod replace;
+pub mod units;
+pub mod update;
 
 pub use connectivity::{Connectivity, Net, NetAttachment, PinNode};
 pub use editor::{
@@ -21,3 +24,4 @@ pub use frame::{
 pub use geometry::{Point, Rotation, GRID};
 pub use model::*;
 pub use netlist::Netlist;
+pub use units::{unit_reference, PartUnits, PlacedUnit, UnitSlot};

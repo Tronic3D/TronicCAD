@@ -9,12 +9,7 @@ import { pinoutSymbol } from "./pinouts";
 import { PRESETS } from "./presets";
 import { CandidateDimensions, complete, dimensionsFor, disorderedRows, familyOf, OPTIONAL, parseMm, toMm } from "./dimensions";
 import { projectMeshes } from "./packageView";
-import { bodyFor, Candidate, checkedCount, footprintShape, withoutEntries } from "./review";
-
-const PAD = "#d4b45a";
-const BODY_TOP = "#3a4146";
-const BODY_LEFT = "#24292d";
-const BODY_RIGHT = "#2e3439";
+import { Candidate, checkedCount, footprintShape, withoutEntries } from "./review";
 
 /** The pads of an entry's footprint, made from its package preset. */
 export async function padsOf(candidate: Candidate): Promise<PadDef[] | null> {
@@ -167,54 +162,6 @@ function DimensionsEditor(props: { candidate: Candidate; error: string | null; o
   );
 }
 
-/** A small 3D picture of the part: the body over its pads, seen from above at an angle. */
-function BodyPicture(props: { pads: PadDef[]; candidate: Candidate; label: string }) {
-  const width = 150;
-  const height = 110;
-  const draw = (element: HTMLCanvasElement | null) => {
-    const ctx = element?.getContext("2d");
-    if (!element || !ctx) return;
-    const ratio = window.devicePixelRatio || 1;
-    element.width = width * ratio;
-    element.height = height * ratio;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = "#16181d";
-    ctx.fillRect(0, 0, width, height);
-    const body = bodyFor(props.pads, props.candidate.pinout.arrangement);
-    const xs = props.pads.flatMap((pad) => [Math.abs(pad.at.x) + pad.size.x / 2]);
-    const ys = props.pads.flatMap((pad) => [Math.abs(pad.at.y) + pad.size.y / 2]);
-    const reach = Math.max(...xs, ...ys, body.width / 2, body.length / 2, 1);
-    const scale = (Math.min(width, height) * 0.42) / reach;
-    // Isometric: x to the lower right, y to the lower left, z up.
-    const p = (x: number, y: number, z: number) => [width / 2 + (x - y) * 0.87 * scale, height / 2 + 8 + (x + y) * 0.5 * scale - z * scale];
-    const face = (points: number[][], color: string) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x!, y!) : ctx.lineTo(x!, y!)));
-      ctx.closePath();
-      ctx.fill();
-    };
-    for (const pad of props.pads) {
-      const [x0, x1, y0, y1] = [pad.at.x - pad.size.x / 2, pad.at.x + pad.size.x / 2, pad.at.y - pad.size.y / 2, pad.at.y + pad.size.y / 2];
-      face([p(x0, y0, 0), p(x1, y0, 0), p(x1, y1, 0), p(x0, y1, 0)], PAD);
-    }
-    const [w, l, h] = [body.width / 2, body.length / 2, body.height];
-    face([p(-w, l, 0), p(w, l, 0), p(w, l, h), p(-w, l, h)], BODY_LEFT);
-    face([p(w, -l, 0), p(w, l, 0), p(w, l, h), p(w, -l, h)], BODY_RIGHT);
-    face([p(-w, -l, h), p(w, -l, h), p(w, l, h), p(-w, l, h)], BODY_TOP);
-    // Pin 1 as a dot on top, at its corner.
-    const first = props.pads.find((pad) => pad.number === "1" || pad.number === "A1");
-    if (first) {
-      const [cx, cy] = p(Math.sign(first.at.x || -1) * w * 0.7, Math.sign(first.at.y || -1) * l * 0.7, h);
-      ctx.fillStyle = "#c8cdd0";
-      ctx.beginPath();
-      ctx.arc(cx!, cy!, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  };
-  return <canvas ref={draw} className="part-preview" style={{ width, height }} role="img" aria-label={props.label} data-testid="body-preview" />;
-}
-
 /**
  * The parts read from a datasheet, to check one by one: each with its symbol,
  * footprint and body as small pictures. Only checked parts go into the
@@ -299,11 +246,7 @@ export function ImportReview(props: {
                 {found ? (
                   <>
                     <FootprintPreview footprint={footprintShape(candidate.name, found)} label={t("designer.review.footprintOf", { name: candidate.name })} width={150} height={110} />
-                    {preview?.preview ? (
-                      <PackagePicture meshes={preview.preview.meshes} label={t("designer.review.bodyOf", { name: candidate.name })} />
-                    ) : (
-                      <BodyPicture pads={found} candidate={candidate} label={t("designer.review.bodyOf", { name: candidate.name })} />
-                    )}
+                    {preview?.preview && <PackagePicture meshes={preview.preview.meshes} label={t("designer.review.bodyOf", { name: candidate.name })} />}
                   </>
                 ) : (
                   <p className="muted review-missing">{found === null ? t("designer.pinouts.noFootprint") : t("designer.review.loading")}</p>

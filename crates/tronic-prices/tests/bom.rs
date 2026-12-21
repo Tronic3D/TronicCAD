@@ -16,6 +16,7 @@ fn place(editor: &mut Editor, symbol: &str, x: i64) -> u64 {
             rotation: Rotation::R0,
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap()
         .created[0]

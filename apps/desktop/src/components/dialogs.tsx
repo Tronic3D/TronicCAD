@@ -207,6 +207,25 @@ export function UnsavedDialog(props: {
   );
 }
 
+/** Asks before a project of an older version is saved in the current format. */
+export function UpgradeDialog(props: { name: string; from: string; to: string; onSave: () => void; onCancel: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Modal title={t("upgrade.title")} onEscape={props.onCancel}>
+      <p>{t("upgrade.body", { name: props.name })}</p>
+      <p className="muted hint">{t("upgrade.format", { from: props.from, to: props.to })}</p>
+      <div className="modal-actions">
+        <button type="button" onClick={props.onCancel}>
+          {t("common.cancel")}
+        </button>
+        <button type="button" className="primary" onClick={props.onSave}>
+          {t("upgrade.save")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 export function ConflictDialog(props: {
   path: string;
   onSaveAs: () => void;

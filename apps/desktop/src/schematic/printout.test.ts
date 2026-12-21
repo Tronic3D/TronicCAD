@@ -66,6 +66,7 @@ const sheet = (components = 0): SchematicView => ({
   junctions: [],
   cross_references: [],
   symbols: {},
+  parts: [],
   can_undo: false,
   can_redo: false,
   dirty: false,

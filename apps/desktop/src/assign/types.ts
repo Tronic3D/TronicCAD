@@ -13,6 +13,8 @@ export interface AssignFootprint {
   id: string;
   name: string;
   library: string;
+  /** The library it comes from, such as "Capacitor_SMD"; empty for own footprints. */
+  category: string;
   pads: number;
   mount: MountText | null;
   group: PackageGroup | null;

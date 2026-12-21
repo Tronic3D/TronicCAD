@@ -11,7 +11,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, repo, selectLanguage, useIsolatedData, wait } from "./lib.mjs";
 
-const PORT = 9395;
+const PORT = 9411;
 const KEYRING_SERVICE = `TronicCAD-e2e-${process.pid}`;
 process.env.TRONICCAD_KEYRING_SERVICE = KEYRING_SERVICE;
 const dataDir = useIsolatedData();
@@ -152,9 +152,10 @@ try {
     await entries.nth(0).getByText(/8 PDIP · Seite 1/).waitFor();
     await entries.nth(0).getByText(/Footprint DIP-8/).waitFor();
     await entries.nth(1).getByText(/16 QFN/).waitFor();
-    // Symbol, footprint and body as small pictures, one entry under the other.
+    // Symbol and footprint as small pictures, one entry under the other. This
+    // datasheet has no dimension tables, so no 3D body is made up.
     await entries.nth(0).getByTestId("footprint-preview").waitFor();
-    await entries.nth(0).getByTestId("body-preview").waitFor();
+    assert((await entries.nth(0).getByTestId("package-3d").count()) === 0, "a body without dimensions");
     assert((await entries.nth(1).getByTestId("symbol-preview").count()) === 1, "symbol of the second");
     await entries.nth(0).getByText("Pins (8)").click();
     await entries.nth(0).getByText(/1 VCC · 2 RX/).waitFor();

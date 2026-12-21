@@ -7,6 +7,12 @@
     "betaBuild": "{{label}} · {{version}}"
   },
   "toolbar": {
+    "savedState": {
+      "saved": "All changes are saved",
+      "unsaved": "There are unsaved changes",
+      "savedShort": "Saved",
+      "unsavedShort": "Not saved"
+    },
     "new": "New",
     "open": "Open",
     "save": "Save",
@@ -29,7 +35,8 @@
     "help": "Help",
     "extensions": "Extensions",
     "needsProject": "Create or open a project first",
-    "assign": "Assign footprints"
+    "assign": "Assign footprints",
+    "details": "Project data"
   },
   "welcome": {
     "title": "Welcome to TronicCAD",
@@ -57,12 +64,26 @@
     "openedAt": "Last opened: {{date}}",
     "startFrom": "Example or template",
     "examples": {
-      "ne555_blinker": {
-        "title": "Example: NE555 blinker",
-        "hint": "A finished schematic: an NE555 makes an LED blink. Good for trying the board, 3D and simulation.",
-        "name": "NE555 blinker",
-        "description": "Astable multivibrator with an NE555, the LED blinks at about 1.5 Hz.",
-        "note": "The project starts with the finished schematic of the NE555 blinker. On the board, bring the parts over with “Update from schematic”."
+      "ne555_wechselblinker": {
+        "title": "Example: NE555 alternating blinker",
+        "hint": "Finished project through to manufacturing: two LEDs blink in turn. Schematic, routed board, 3D and manufacturing data.",
+        "name": "NE555 alternating blinker",
+        "description": "Astable multivibrator with an NE555; a red and a green LED blink in turn at about 1.4 Hz.",
+        "note": "The project is complete: schematic, placed and routed board with a GND area, ERC and DRC without errors. All parts come from the TronicCAD library."
+      },
+      "atmega328_isp": {
+        "title": "Example: ATmega328 with ISP",
+        "hint": "Finished project through to manufacturing: ATmega328P with crystal, reset, decoupling, ISP header and all ports on socket strips.",
+        "name": "ATmega328 basic circuit",
+        "description": "Basic circuit of the ATmega328P with 16 MHz crystal, reset button, ISP connector and port headers.",
+        "note": "The project is complete: schematic, placed and routed board with a GND area, ERC and DRC without errors. It is programmed through the 6-pin ISP header J1."
+      },
+      "uno_kompatibel": {
+        "title": "Example: Uno-compatible board",
+        "hint": "Fully populated after the open reference design: ATmega328P, ATmega16U2 as USB converter, voltage regulators and headers on the Uno grid.",
+        "name": "Uno-compatible",
+        "description": "Microcontroller board in Uno format with ATmega328P and ATmega16U2 as USB-to-serial converter.",
+        "note": "Built after the open reference design Arduino UNO Rev3 (CC BY-SA 4.0, Arduino SA); this example is licensed under CC BY-SA 4.0 as well. The USB-B socket has no 3D model yet."
       },
       "arduino_uno_shield": {
         "title": "Template: Arduino Uno shield",
@@ -164,7 +185,7 @@
     "recovered": "Restored, not saved yet",
     "autosaved": "Saved automatically: {{time}}",
     "autosaveFailed": "Automatic save failed: {{detail}}",
-    "upgraded": "Project from an older version: updated and saved, the old file is kept next to it as .bak"
+    "upgraded": "Project from an older version saved in the new format"
   },
   "fileFilter": {
     "project": "TronicCAD project",
@@ -201,7 +222,8 @@
       "invalidContent": "“{{path}}” contains inconsistent data: {{detail}}",
       "invalidFileName": "“{{name}}” cannot be used as a file or folder name. Please choose another project name.",
       "invalidArchive": "“{{path}}” is not a valid TronicCAD project archive or is damaged: {{detail}}",
-      "unknownExample": "This example does not exist."
+      "unknownExample": "This example does not exist.",
+      "upgradeNeeded": "The project comes from an older version and has to be saved in the current format before it opens (format {{from}} → {{to}})."
     },
     "appdata": {
       "failed": "Settings could not be read or saved: {{detail}}"
@@ -226,7 +248,10 @@
       "invalidLink": "A datasheet is a web address (http or https) or a complete file path.",
       "datasheetMissing": "The file “{{path}}” does not exist.",
       "datasheetOpen": "The datasheet could not be opened: {{detail}}",
-      "textTooFar": "Reference and value must stay within 100 mm of the part."
+      "textTooFar": "Reference and value must stay within 100 mm of the part.",
+      "pinMap": "Not every pin of the old symbol has a pin in the new one.",
+      "unknownUnit": "The symbol has no such unit, or there is no such part.",
+      "unitsDiffer": "These units cannot stand in for each other: they are built differently."
     },
     "library": {
       "notALibrary": "This file is not a TronicCAD library.",
@@ -239,7 +264,9 @@
       "kicadFolder": "“{{path}}” holds KiCad libraries. TronicCAD only reads them. Add the folder as a source, or choose another one for your own parts.",
       "locked": "The library “{{path}}” is being written by another program or person right now. Please try again in a moment.",
       "setupNeeded": "“{{path}}” already holds other files. Confirm that TronicCAD should set up its library there.",
-      "unusableFile": "“{{path}}” is not a file or is larger than {{megabytes}} MB."
+      "unusableFile": "“{{path}}” is not a file or is larger than {{megabytes}} MB.",
+      "notReady": "The TronicCAD library is still being read. Please try again in a moment.",
+      "datasheetGone": "The chosen part or PDF no longer exists. Please open the list again."
     },
     "pcb": {
       "unsupportedLayerCount": "{{count}} copper layers are not supported.",
@@ -362,12 +389,10 @@
       "nothingAvailable": "No update is available.",
       "notDownloaded": "The update has not been downloaded yet.",
       "saveFirst": "Please save the project first.",
-      "backupFailed": "The backup failed, so nothing was installed: {{detail}}",
       "notWritable": "The program cannot be replaced: {{detail}}",
       "takeBackFailed": "The new version did not start, and the previous state could not be restored: {{detail}}. The old build lies beside the program as .previous.",
       "startFailed": "Version {{version}} did not start. The previous state is restored.",
-      "installUnsupported": "Installing directly is not yet possible on this system.",
-      "noPrevious": "There is no previous version on this computer."
+      "installUnsupported": "Installing directly is not yet possible on this system."
     },
     "extensions": {
       "noDataDirectory": "Extensions are not possible without a data directory.",
@@ -392,7 +417,6 @@
       "noPads": "The footprint needs at least one pad.",
       "tooManyPads": "The footprint has too many pads.",
       "badDimension": "A size or distance is zero, negative or too large.",
-      "duplicatePad": "Pad {{number}} appears twice.",
       "drillTooLarge": "The drill of pad {{number}} is not smaller than the pad.",
       "overlap": "Pads {{a}} and {{b}} overlap.",
       "oddPins": "This template needs a fitting number of pins, an even one for two rows.",
@@ -416,7 +440,10 @@
       "graphicTooFar": "Drawing element {{index}} is more than 100 mm from the origin.",
       "tooManyGraphics": "The footprint has too many drawing elements (at most 2000).",
       "footprintExists": "The footprint “{{name}}” already exists in this library.",
-      "modelPath": "The path of the 3D model must be complete, with drive or share."
+      "modelPath": "The path of the 3D model must be complete, with drive or share.",
+      "nothingToExport": "This library has no parts to export yet.",
+      "badUnit": "The unit name “{{unit}}” is empty, too long, used twice or contains spaces.",
+      "alternatePins": "Unit {{unit}}: the second form needs the same pin numbers as the normal one."
     },
     "sources": {
       "notAFolder": "“{{path}}” is not an existing folder.",
@@ -541,6 +568,29 @@
       "newerFormat": "The snippet was saved by a newer TronicCAD version (format {{version}}).",
       "noFolder": "There is no snippet folder. Choose one under Settings → Schematic.",
       "folderMissing": "The folder “{{path}}” does not exist."
+    },
+    "report": {
+      "empty": "Please enter a title or a description.",
+      "badTitle": "The title may be at most {{max}} characters long and contain no control characters.",
+      "tooLong": "Too long for a draft on GitHub. Please shorten the description or leave out error messages."
+    },
+    "adopt": {
+      "notOwn": "“{{id}}” is not an own part; the project can only move onto a copy in an own library."
+    },
+    "libraryDownload": {
+      "unreadable": "The information about the library is unreadable. Nothing is downloaded.",
+      "badSignature": "The signature of the library is wrong. It is refused.",
+      "replayed": "The server sends older information about the library than already seen. It is refused.",
+      "badAddress": "The download address of the library is not secure. It is refused.",
+      "wrongContent": "The download is not what was signed. The library used so far stays in use.",
+      "unreachable": "The library server cannot be reached: {{detail}}",
+      "io": "File error while downloading the library: {{detail}}. The one used so far stays in use.",
+      "stopped": "Stopped. The library used so far stays in use; what was downloaded completely is taken over next time.",
+      "working": "The library is already being downloaded.",
+      "nothingAvailable": "There is no new version of the library.",
+      "needsApp": "This library needs TronicCAD {{version}} or newer.",
+      "noDataDirectory": "Without a data folder no library can be downloaded.",
+      "notConfigured": "This program has no library server built in."
     }
   },
   "schematic": {
@@ -549,8 +599,6 @@
     "library": "Library",
     "searchParts": "Search parts",
     "noParts": "No matching parts.",
-    "importLibrary": "Import library",
-    "exportLibrary": "Export own parts",
     "tool": {
       "select": "Select (S)",
       "wire": "Wire (W)",
@@ -605,8 +653,8 @@
       "datasheet": "Datasheet",
       "source": "Source",
       "license": "License",
+      "author": "Author",
       "notAssigned": "Not assigned",
-      "fittingFootprints": "Fitting according to the library",
       "notReviewed": "The pinout has not been checked against a datasheet. Please verify it before manufacturing.",
       "net": "Net",
       "datasheetPlaceholder": "https://… or path to a file",
@@ -614,7 +662,6 @@
       "datasheetOpen": "Open datasheet",
       "datasheetFilter": "Datasheet (PDF)",
       "changes": "Differences from the original",
-      "footprintPreview": "Footprint {{name}}",
       "resetTexts": "Reset reference and value"
     },
     "erc": {
@@ -625,18 +672,27 @@
       "stale": "The schematic has changed since this check.",
       "severity": {
         "error": "Error",
-        "warning": "Warning"
-      }
+        "warning": "Warning",
+        "note": "Note"
+      },
+      "notes": "Notes: {{notes}}"
     },
     "customPart": {
-      "title": "Custom part",
       "name": "Name",
-      "prefix": "Reference prefix",
-      "pins": "Pins",
-      "pinsHint": "One pin per line: number name type side. Types: input, output, bidirectional, tri_state, passive, power_in, power_out, open_collector, open_emitter, not_connected. Side: left or right.",
-      "badLine": "Line {{line}} of the pin list is invalid."
+      "prefix": "Reference prefix"
     },
-    "emptyHint": "The schematic is still empty. Pick a part on the left and click into the drawing to place it. Press W to draw wires between the pins."
+    "emptyHint": "The schematic is still empty. Pick a part on the left and click into the drawing to place it. Press W to draw wires between the pins.",
+    "units": {
+      "placing": "Place {{name}}:",
+      "placingHint": "The next unit follows, Esc ends.",
+      "newPart": "New part, unit {{unit}}",
+      "unit": "Unit",
+      "swapWith": "Swap with {{reference}}",
+      "alternate": "Second form (De Morgan)",
+      "missing": "Not placed yet:",
+      "place": "Place {{reference}}",
+      "shared": "Reference, value, footprint, datasheet and part number apply to all units of {{reference}}."
+    }
   },
   "library": {
     "categories": {
@@ -825,7 +881,9 @@
     },
     "groups": {
       "sources": "From library sources",
-      "own": "Own libraries"
+      "own": "Own libraries",
+      "base": "TronicCAD library",
+      "technical": "Simulation"
     },
     "mount": {
       "smd": "SMD",
@@ -926,7 +984,10 @@
     "multiple_power_outputs": "Several power outputs on net {{net}}: {{pins}}.",
     "output_conflict": "Conflicting outputs on net {{net}}.",
     "duplicate_reference": "Reference {{reference}} is used more than once.",
-    "reference_not_annotated": "Reference {{reference}} is not numbered."
+    "reference_not_annotated": "Reference {{reference}} is not numbered.",
+    "unit_supply_missing": "The unit with the supply pins is not placed: {{units}}.",
+    "units_unplaced": "Not placed yet: {{units}}.",
+    "unit_unknown": "{{reference}}: the symbol has no unit {{unit}}. The whole symbol is drawn."
   },
   "recovery": {
     "title": "Unsaved work found",
@@ -1028,7 +1089,8 @@
       "unknownFootprint": "{{reference}}: footprint {{footprint}} is unknown.",
       "missingPad": "{{reference}}: pin {{pin}} has no pad.",
       "noOutline": "The board has no outline yet. TronicCAD can draw one with a 3 mm margin around the parts.",
-      "outlineAround": "Outline around the parts"
+      "outlineAround": "Outline around the parts",
+      "refreshed": "{{count}} footprints from older project versions got their 3D bodies from the library; pads and silkscreen are unchanged."
     },
     "zone": {
       "title": "New copper zone",
@@ -1171,6 +1233,14 @@
       "widthRange": "The width must be between {{min}} and {{max}} mm.",
       "hint": "Areas and lines of the graphic are taken over filled, colours are not. Text in the SVG must be converted to paths. After “Place” the graphic follows the mouse; a click sets it, Esc cancels.",
       "place": "Place"
+    },
+    "selectKinds": {
+      "legend": "Selection box takes",
+      "footprints": "Parts ({{count}})",
+      "tracks": "Tracks ({{count}})",
+      "vias": "Vias ({{count}})",
+      "zones": "Copper zones ({{count}})",
+      "drawings": "Drawings ({{count}})"
     }
   },
   "drc": {
@@ -1279,7 +1349,7 @@
       "collision": "{{a}} and {{b}} collide.",
       "too_close": "{{a}} and {{b}} are {{actual}} mm apart; {{required}} mm are required.",
       "too_high": "{{reference}} is {{actual}} mm high; the limit is {{limit}} mm.",
-      "no_model": "{{reference}} has no 3D model. A 1 mm block is used instead."
+      "no_model": "{{reference}} has no 3D model. Its height and clearance are not checked."
     },
     "checkNote": "Parts are compared as boxes. Imported models count with their bounding box, so they can report a collision that does not exist.",
     "part": "Part",
@@ -1303,7 +1373,7 @@
     "maxBottom": "Height limit bottom, mm",
     "noLimit": "No limit",
     "apply": "Apply",
-    "bodiesNote": "Bodies show typical shapes by package, not the exact outline of any manufacturer's part. Through-hole resistors carry the colour rings of their value.",
+    "bodiesNote": "Parts without a 3D model show as their footprint only. Built-in parts have a body of their own in a typical shape; through-hole resistors carry the colour rings of their value.",
     "provisionalOutline": "The board has no outline yet. A provisional plate around the parts is shown.",
     "footprintNote": "A model applies to every part with this footprint.",
     "step": {
@@ -1313,7 +1383,7 @@
       "modelBoxes": "Parts with an imported model (number: {{models}}) are in it as bounding boxes."
     },
     "kicadModels": {
-      "load": "Load 3D models from KiCad",
+      "load": "Load the library's 3D models",
       "result": "Loaded: {{loaded}} models. Left without a model: {{missing}}."
     },
     "colorCode": {
@@ -1687,13 +1757,12 @@
     "channel": "Channel",
     "channelHint": "Beta and Developer are less tested. Changing never goes back to an older version.",
     "automatic": "Look for updates automatically every day",
-    "privacy": "Looking only fetches a public file and sends nothing about you or your projects. Installing happens only when you click.",
+    "privacy": "Looking only fetches public files about the program and the TronicCAD library and sends nothing about you or your projects. Installing and downloading happen only when you click.",
     "check": "Look now",
     "checked": "Search finished.",
     "lastCheck": "Last looked: {{date}}",
     "available": "Version {{version}} is available",
-    "failedBefore": "This version already failed to start here once. The previous state was restored.",
-    "backupHint": "Before this larger update, the settings and all known project files are backed up.",
+    "failedBefore": "This version already failed to start here once. You can try again.",
     "installUnsupported": "Installing directly is not yet possible on this system.",
     "byHand": "On this system TronicCAD does not install updates itself. Download the new version from the release page and install it over the old one; settings and projects are kept.",
     "badge": "v{{version}}",
@@ -1706,13 +1775,6 @@
     "downloaded": "Downloaded and checked: content and signature match.",
     "install": "Install and restart",
     "upToDate": "You are using the current version.",
-    "backTitle": "Previous version",
-    "backHint": "Version {{version}} is still on this computer. Projects saved with the newer version may not open there.",
-    "back": "Back to version {{version}}",
-    "backups": "Backups before updates",
-    "backupEntry": "{{date}}: from {{from}} to {{to}}, project files: {{projects}}",
-    "backupSkipped": "{{count}} not backed up because of their size.",
-    "openBackup": "Open folder",
     "statusSecurity": "Security update {{version}} available",
     "statusFeature": "Update {{version}} available",
     "channels": {
@@ -1724,6 +1786,27 @@
       "security": "Security update. Please install soon.",
       "feature": "Feature update"
     }
+  },
+  "libraryDownload": {
+    "version": "Version {{version}}",
+    "available": "New version {{version}} available",
+    "offered": "{{name}}, version {{version}}, to download",
+    "size": "At most {{fetch}} MB are downloaded; it takes about {{size}} MB on the disk.",
+    "projects": "Your projects stay as they are: they hold their own copies of the parts.",
+    "needsApp": "This version needs TronicCAD {{version}} or newer.",
+    "install": "Download and use",
+    "check": "Look for a new version",
+    "checking": "Looking …",
+    "cancel": "Stop",
+    "progress": "Progress of the library download",
+    "comparing": "Checking the files already here …",
+    "loaded": "Downloaded: {{done}} of {{total}} MB",
+    "reading": "Reading the new version …",
+    "done": "The library is now at version {{version}}.",
+    "upToDate": "The library is up to date.",
+    "automatic": "Looking happens together with the updates of the program, downloading only when you click.",
+    "notConfigured": "This program has no library server built in. It does not look for new versions.",
+    "statusline": "New TronicCAD library available"
   },
   "help": {
     "title": "Handbook",
@@ -1854,7 +1937,11 @@
     "snippetSave": "Save selected parts as snippet …",
     "snippetInsert": "Insert snippet …",
     "snippets": "Manage snippets …",
-    "footprintEditor": "Footprint editor"
+    "footprintEditor": "Footprint editor",
+    "migration": "Move to the library …",
+    "libraryCheck": "Check library …",
+    "libraryUpdate": "Update library parts …",
+    "datasheets": "Assign datasheets …"
   },
   "settings": {
     "title": "Settings",
@@ -1985,12 +2072,19 @@
       "height": "Height",
       "shape": "Shape",
       "drill": "Drill",
+      "angle": "Angle (°)",
+      "corner": "Corner radius",
+      "slot": "Slot length",
+      "taperX": "Wider at the bottom",
+      "taperY": "Higher on the right",
       "add": "Add pad",
       "remove": "Remove pad {{number}}"
     },
     "shapes": {
       "rect": "Rectangle",
       "round": "Round",
+      "rounded": "Rounded rectangle",
+      "trapezoid": "Trapezoid",
       "oblong": "Oblong"
     },
     "body": {
@@ -2012,7 +2106,14 @@
       "title": "3D model (optional)",
       "none": "No model chosen",
       "scale": "Scale",
-      "zOffset": "Height offset (mm)"
+      "zOffset": "Height offset (mm)",
+      "offset": "Move (mm): X, Y, Z",
+      "rotate": "Rotate (°): about X, Y, Z",
+      "offsetAxis": "Move {{axis}} (mm)",
+      "rotateAxis": "Rotate about {{axis}} (°)",
+      "turnZ": "Rotate 90° about Z",
+      "previewHint": "Drag to turn the view, right mouse button or Shift to pan, wheel to zoom, double-click to see everything.",
+      "failed": "The model could not be read and is not shown."
     },
     "datasheet": {
       "start": "Propose from datasheet (AI) …",
@@ -2121,7 +2222,9 @@
         "noPins": "The symbol needs at least one pin.",
         "duplicate": "Pin {{number}} exists twice.",
         "offGrid": "Pin {{number}} is not on the grid.",
-        "noNumber": "A pin has no number."
+        "noNumber": "A pin has no number.",
+        "unitName": "The name is empty, used twice or contains spaces.",
+        "alternatePins": "The second form needs the same pin numbers as the normal one."
       },
       "kinds": {
         "input": "Input",
@@ -2252,7 +2355,15 @@
       "new": "New symbol",
       "search": "Search …",
       "facts": "{{pins}} pins",
-      "remove": "Delete “{{name}}”"
+      "remove": "Delete “{{name}}”",
+      "import": "Import …",
+      "export": "Export …",
+      "importHint": "Take the parts of a TronicCAD library file into the chosen library",
+      "exportHint": "Write all parts of the chosen library with footprints and 3D models into one file",
+      "imported": "Parts taken into “{{library}}”: {{count}}.",
+      "importExisting": "Already there, not replaced: {{names}}.",
+      "importInvalid": "Not taken over because incomplete: {{names}}.",
+      "exported": "Parts exported: {{count}}, file “{{path}}”."
     },
     "import": {
       "title": "From datasheet"
@@ -2273,7 +2384,7 @@
       "hint": "Saved into the target library together with the symbol, with the 3D model if one is chosen. Name and model path can be changed first.",
       "name": "Footprint name",
       "model": "3D model (file)",
-      "noModel": "No model: the 3D view shows the body",
+      "noModel": "No model chosen",
       "chooseModel": "Choose model …",
       "discard": "Discard footprint"
     },
@@ -2305,6 +2416,21 @@
       "groups": "Pins by name",
       "numbers": "Numbers",
       "mixed": "mixed"
+    },
+    "units": {
+      "tabs": "Units of the symbol",
+      "split": "Split into units",
+      "splitHint": "For parts with several gates or amplifiers: the drawing becomes unit A, unit B is added. In the schematic the units are placed one by one.",
+      "add": "Add unit",
+      "copy": "Copy unit",
+      "copyHint": "Same drawing with the next free pin numbers",
+      "remove": "Remove unit {{unit}}",
+      "name": "Name",
+      "showAlternate": "Show second form (De Morgan)",
+      "addAlternate": "Add second form",
+      "addAlternateHint": "De Morgan drawing of the same unit with the same pins; switchable in the schematic",
+      "removeAlternate": "Remove second form",
+      "problem": "Unit {{unit}}: {{problem}}"
     }
   },
   "sources": {
@@ -2366,7 +2492,7 @@
       "powerSymbol": "Power symbols taken over as supply ports: {{count}}",
       "powerFlag": "PWR_FLAG markers left out (only for KiCad's electrical check): {{count}}",
       "hiddenPowerPin": "Invisible power pins joined to their net by a global label: {{count}}",
-      "unitsParked": "Parts of several units gathered to the right of the sheet, joined by labels: {{count}}",
+      "unitsParked": "Parts whose units do not fit together, drawn as a whole to the right of the sheet, joined by labels: {{count}}",
       "wireSplit": "Wires cut at labels or pins: {{count}}",
       "slantedWire": "Slanted wires drawn at right angles without touching other points: {{count}}",
       "busEntry": "Bus entries left out (the connection runs through the labels): {{count}}",
@@ -2412,7 +2538,6 @@
       "padUnreadable": "{{count}} pads unreadable and left out",
       "padPolygon": "{{count}} free-form pads taken over as the rectangle around the shape",
       "padWithoutDrill": "{{count}} through-hole pads without a drill",
-      "padSlot": "{{count}} slots taken over as round drills",
       "schematicSymbolVariant": "{{count}} symbols occur several times in changed form and were taken over separately",
       "schematicImage": "{{count}} images in symbols left out",
       "schematicUnknownShape": "{{count}} unknown schematic elements left out",
@@ -2421,7 +2546,7 @@
       "schematicPartAngle": "{{count}} parts at a slanted angle: the pins are in place, the symbol follows the nearest right angle",
       "schematicNoPins": "{{count}} parts without pins left out, such as the drawing frame or logos",
       "schematicPinRepeated": "{{count}} repeated pin numbers renamed (with #2 and so on)",
-      "schematicSubPart": "{{count}} units of parts with several units (such as U1.1) taken over as parts of their own",
+      "schematicSubPart": "Parts whose units (such as U1.1) occur twice; their units came over as parts of their own: {{count}}",
       "schematicFlagUnreadable": "{{count}} net symbols not readable and left out",
       "schematicNetPort": "{{count}} net ports taken over as global labels",
       "schematicWireUnreadable": "{{count}} wires not readable and left out",
@@ -2448,20 +2573,6 @@
       "datasheet": "Datasheet",
       "model": "3D model"
     }
-  },
-  "footprintChooser": {
-    "change": "Change footprint, currently {{name}}",
-    "search": "Search footprints",
-    "placeholder": "Search, e.g. 0805 or SOIC-8",
-    "filters": "Filters",
-    "all": "All",
-    "onlyFitting": "Fitting only ({{count}} pins)",
-    "builtin": "TronicCAD",
-    "sources": "Library sources",
-    "padsDiffer": "pads differ",
-    "searchHint": "From two characters on, the footprints of the library sources are searched too.",
-    "pads": "Pads: {{count}}",
-    "count": "Matches: {{count}}"
   },
   "readiness": {
     "title": "Ready-to-order checklist",
@@ -2692,6 +2803,12 @@
       "kept": "The files already there stay as they are. If it holds libraries of other programs in subfolders, better add it for reading only.",
       "readOnly": "Read only",
       "confirm": "Set up"
+    },
+    "base": {
+      "title": "TronicCAD library",
+      "readOnly": "Read only. Parts are copied into the project when placed.",
+      "indexing": "Reading the TronicCAD library …",
+      "missing": "This installation has no TronicCAD library."
     }
   },
   "frame": {
@@ -2985,6 +3102,8 @@
     "radius": "Radius (mm)",
     "textHeight": "Text height (mm)",
     "padTable": "Pad table ({{count}})",
+    "hasBody": "Create a simple 3D body",
+    "noBody": "Without a body or a 3D model the part shows as its footprint only.",
     "shapedBody": "The 3D body with its leads stays as long as you do not change its dimensions.",
     "ownColor": "own colour",
     "save": "Save footprint",
@@ -2999,7 +3118,6 @@
     "problem": {
       "noPads": "The footprint needs at least one pad.",
       "noNumber": "At least one pad needs a number.",
-      "duplicate": "Pad {{number}} exists twice.",
       "badSize": "Pad {{number}} needs width and height.",
       "drillTooLarge": "The hole of pad {{number}} is not smaller than the pad."
     }
@@ -3009,6 +3127,13 @@
     "summary": "{{parts}} parts, {{without}} without footprint, {{changes}} changes",
     "auto": "Assign automatically",
     "remove": "Remove assignment",
+    "removeTicked": "Remove assignments ({{count}})",
+    "assignTicked": "Assign to {{count}} parts",
+    "partsKeys": "Select several: Ctrl/Shift+click or Space, Shift+arrows, Ctrl+A. Del removes the footprint, Enter goes to the right.",
+    "listKeys": "Arrow keys choose, Enter assigns, Left goes back to the parts.",
+    "mixedPins": "The selected parts have different numbers of pins ({{pins}}). The list follows {{reference}}.",
+    "tickAll": "Select all parts",
+    "tick": "Select {{reference}}",
     "discard": "Discard",
     "apply": "Apply ({{count}})",
     "applied": "{{count}} assignments written into the schematic. Undo takes them back in one step.",
@@ -3029,7 +3154,13 @@
       "symbol": "Symbol filters",
       "pins": "Pad count = {{count}}",
       "library": "Chosen library only",
-      "text": "Search …"
+      "category": "Category {{designator}} – {{name}}",
+      "categoryAfterSymbol": "The symbol names its own footprint filters; they apply instead of the category.",
+      "text": "Search …",
+      "mount": "Mounting",
+      "mountAll": "SMD and THT",
+      "mountSmd": "SMD only",
+      "mountTht": "THT only"
     },
     "symbolFilters": "Symbol filters: {{filters}}",
     "doubleClick": "Double-click assigns",
@@ -3053,6 +3184,221 @@
       "title": "Discard assignments?",
       "text": "The footprint assignment has changes that are not in the schematic yet.",
       "discard": "Discard"
+    },
+    "project": {
+      "text": "“{{name}}” exists only in this project.",
+      "similar": "Similar ones from the library",
+      "all": "Show all fitting ones again",
+      "adopt": "Add to own library",
+      "found": "{{count}} similar footprints: same pad count, same pitch, about the same size."
+    },
+    "adopted": "“{{name}}” is now in the own library; {{count}} parts use it. “Apply” stores the assignment."
+  },
+  "upgrade": {
+    "title": "Project from an older version",
+    "body": "“{{name}}” was saved with an older version of TronicCAD. To open it, it is checked, missing details are filled in and it is saved in the new format. This overwrites the file; older versions of TronicCAD may no longer open it afterwards.",
+    "format": "File format {{from}} → {{to}}",
+    "save": "OK, save"
+  },
+  "report": {
+    "button": "Report a bug",
+    "hint": "Prepare a bug, wish or question as a draft on GitHub",
+    "title": "Report a bug",
+    "kind": "Type",
+    "kinds": {
+      "bug": "Bug",
+      "feature": "Suggestion",
+      "question": "Question"
+    },
+    "subject": "Title",
+    "description": "Description",
+    "placeholder": {
+      "bug": "What did you do? What happened? What did you expect?",
+      "feature": "What would you like to be able to do, and what for?",
+      "question": "What would you like to know?"
+    },
+    "attach": "Attach",
+    "system": "System details (version, system, language)",
+    "errors": "Latest error messages of this session ({{count}})",
+    "noErrors": "No error messages in this session",
+    "preview": "Preview of the draft",
+    "privacy": "The draft becomes public. TronicCAD sends nothing by itself: “Open on GitHub” shows it in the browser. There you sign in, can drag in screenshots or a project file, and submit it. TronicCAD attaches no project files.",
+    "tooLong": "Too long for a draft on GitHub. Please shorten the description or leave out error messages.",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "open": "Open on GitHub",
+    "opened": "Thank you! The draft is open in the browser. Please check it there and submit it.",
+    "headSystem": "System details",
+    "headErrors": "Error messages",
+    "lineSystem": "System: {{platform}}",
+    "lineLanguage": "Language: {{language}}"
+  },
+  "migration": {
+    "title": "Move to the TronicCAD library",
+    "intro": "These parts use built-in or project symbols. Ticked groups get the library's symbol; position, reference, value and all connections stay. Everything together is one step to undo.",
+    "loading": "Preparing the plan …",
+    "nothing": "This project only uses symbols from libraries. There is nothing to move.",
+    "old": "Current",
+    "new": "Library",
+    "status": "State",
+    "tick": "Move {{name}}",
+    "oldPreview": "Current symbol {{name}}",
+    "newPreview": "Library symbol {{name}}",
+    "parts": "Parts ({{count}}): {{references}}",
+    "noProposal": "No proposal",
+    "choose": "Choose another symbol …",
+    "search": "Search the library for a symbol for {{name}}",
+    "searchPlaceholder": "Name, e.g. Q_NMOS",
+    "apply": "Move ({{count}} parts)",
+    "doneTitle": "Move finished",
+    "replaced": "{{count}} parts now have symbols of the TronicCAD library.",
+    "keptIntro": "These parts kept their symbol:",
+    "footprintCleared": "The pins of {{references}} are numbered anew and the library has no matching package: please assign their footprints again.",
+    "undoHint": "Edit → Undo in the schematic takes everything back in one step.",
+    "toAssign": "Go to footprint assignment",
+    "state": {
+      "none": "Please choose a symbol",
+      "pins": "The pins do not fit",
+      "renumbered": "Fits – pins renumbered, footprint follows",
+      "fits": "Fits",
+      "guessed": "Proposed by name – please check it and tick it yourself.",
+      "split": "Can be split into {{count}} single units – tick it if you want."
+    },
+    "kept": {
+      "pins": "{{reference}}: the pins do not fit the new symbol.",
+      "connections": "{{reference}}: a new pin would touch another wire.",
+      "units": "{{reference}}: the unit does not match the units of the new symbol.",
+      "drawing": "{{reference}}: the drawing in the project differs from the units of the library."
+    },
+    "hintTitle": "Older symbols in this project",
+    "hintText": "This project uses {{count}} built-in or project parts. Move them to the TronicCAD library now? You will see a preview first; nothing changes without your consent.",
+    "hintShow": "Show preview",
+    "hintLater": "Later",
+    "hintNever": "Don't ask again for this project",
+    "splitDone": "Split into units: {{references}}."
+  },
+  "adopt": {
+    "ownSymbol": "Edit symbol as own …",
+    "ownFootprint": "Edit footprint as own …",
+    "editSymbol": "Edit own symbol …",
+    "editFootprint": "Edit own footprint …",
+    "hint": "Copy of “{{id}}”: once saved, every part of the open project using this original uses the copy.",
+    "done": "The project now uses the copy ({{references}}).",
+    "unused": "No part of the open project uses the original; the project is unchanged.",
+    "kept": "These parts keep the original because pins or connections do not fit: {{references}}.",
+    "board": "The board takes the footprint with “Update from schematic”.",
+    "applyFirst": "Apply or discard the assignment first."
+  },
+  "libraryCheck": {
+    "title": "Check library",
+    "intro": "Only your own libraries are checked. The check changes nothing.",
+    "loading": "Checking the libraries …",
+    "noLibrary": "There is no library of your own yet. It is created when you save your first part.",
+    "clean": "No findings.",
+    "error": "Error",
+    "hint": "Hint",
+    "edit": "Edit",
+    "editPart": "Edit {{name}}",
+    "more": "… and {{count}} more",
+    "kind": {
+      "unreadable": "File unreadable or duplicate",
+      "unknownFootprint": "Unknown footprint",
+      "pinWithoutPad": "Pins without pad",
+      "modelMissing": "Model file missing",
+      "noFootprint": "No footprint",
+      "noModel": "No 3D model",
+      "noLicense": "No license given"
+    },
+    "detail": {
+      "unreadable": "({{detail}})",
+      "unknownFootprint": "names {{detail}}",
+      "pinWithoutPad": "pins {{detail}}",
+      "modelMissing": "file {{detail}}",
+      "noFootprint": "{{detail}}",
+      "noModel": "{{detail}}",
+      "noLicense": "{{detail}}"
+    }
+  },
+  "libraryUpdate": {
+    "title": "Update library parts",
+    "intro": "These parts have changed in the library since they came into the project. Only what is ticked is taken over; position, reference, value and all connections stay.",
+    "loading": "Comparing project and library …",
+    "nothing": "All compared symbols and footprints ({{count}}) match the library.",
+    "old": "In the project",
+    "new": "In the library",
+    "change": "Change",
+    "tick": "Update {{name}}",
+    "oldPreview": "{{name}} in the project",
+    "newPreview": "{{name}} in the library",
+    "symbol": "Symbol",
+    "footprint": "Footprint",
+    "apply": "Update ({{count}})",
+    "changes": {
+      "drawing": "Drawing",
+      "pins": "Pins",
+      "units": "Single units",
+      "details": "Details",
+      "pads": "Pads",
+      "print": "Print and outline",
+      "model": "3D model"
+    },
+    "fit": {
+      "symbol": {
+        "fits": "Fits",
+        "renumbered": "Pins renumbered – update the board from the schematic afterwards",
+        "pins": "Not possible: a pin is missing in the new symbol",
+        "units": "Not possible: a placed unit is missing or has other pins",
+        "connections": "Not possible: a connection would change"
+      },
+      "footprint": {
+        "fits": "Fits",
+        "moved": "Pads changed – tracks stay where they are, run the DRC afterwards",
+        "pads": "Not possible: a pad in use is missing"
+      }
+    },
+    "missing": "No longer found in a library ({{count}}) – the project keeps these parts",
+    "doneTitle": "Update finished",
+    "doneSymbols": "New symbol: {{references}}.",
+    "doneFootprints": "New footprint: {{references}}.",
+    "kept": "Left unchanged: {{names}}.",
+    "afterRenumbered": "Pins have new numbers: please update the board from the schematic.",
+    "afterMoved": "Pads have changed: please check the tracks and run the DRC.",
+    "undoHint": "To undo: symbols in one step in the schematic, footprints in one step on the board."
+  },
+  "datasheets": {
+    "title": "Assign datasheets",
+    "intro": "Your own parts without a datasheet, and the PDFs in the “datasheets” folders of your libraries. Only what is ticked is saved. Files are read on this computer, without AI and without the internet.",
+    "loading": "Reading PDFs and parts …",
+    "noFiles": "There is no PDF in the “datasheets” folders of your libraries yet. Put datasheets there and open this list again.",
+    "complete": "Every part of your own has a datasheet.",
+    "part": "Part",
+    "tick": "Assign the datasheet for {{name}}",
+    "fileFor": "File for {{name}}",
+    "none": "No file",
+    "suggested": "Suggestions",
+    "others": "Other PDFs",
+    "view": "View",
+    "viewFor": "{{name}}: view datasheet",
+    "missing": "File missing: {{path}}",
+    "unused": "PDFs without a part ({{count}})",
+    "apply": "Assign ({{count}})",
+    "done": "Assigned: {{names}}.",
+    "kept": "Left unchanged: {{names}}.",
+    "offer": "Matching PDFs from your libraries:",
+    "use": "Assign {{name}}",
+    "evidence": {
+      "fileName": {
+        "exact": "Type is in the file name",
+        "variant": "Similar type in the file name – please check"
+      },
+      "firstPage": {
+        "exact": "Type is on the first page",
+        "variant": "Similar type on the first page – please check"
+      }
+    },
+    "text": {
+      "none": "no text on the first page, probably scanned",
+      "unreadable": "first page not readable"
     }
   }
 }

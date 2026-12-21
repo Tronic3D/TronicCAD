@@ -8,8 +8,11 @@ import { backend, EditorView, FabExport, FabPackage } from "../api/backend";
 import { crosshairShown, formatGrid, GRID_CHOICES } from "../components/grid";
 import { icons } from "../components/icons";
 import {
+  BOX_KINDS,
   copperAt,
+  ElementKind,
   elementsInBox,
+  kindOf,
   footprintShown,
   hiddenIds,
   fitBoard,
@@ -65,6 +68,8 @@ export function PcbEditor(props: {
   display?: EditorView;
   /** The grid was changed here and stored in the settings. */
   onSettingsChanged?: () => void;
+  /** Opens a footprint in the footprint editor as one's own copy the project then uses. */
+  onEditOwn?: (footprint: string) => void;
 }) {
   const { active, onDirty, onError } = props;
   const { t, i18n } = useTranslation();
@@ -90,6 +95,10 @@ export function PcbEditor(props: {
   const gridUnit = props.display?.gridUnit ?? "mm";
   const gridChoices = GRID_CHOICES.pcb[gridUnit].includes(grid) ? GRID_CHOICES.pcb[gridUnit] : [...GRID_CHOICES.pcb[gridUnit], grid].sort((a, b) => b - a);
   const [selection, setSelectionState] = useState<ReadonlySet<number>>(new Set());
+  // What a selection box takes; copper zones only once ticked (decided 14.12.2026).
+  const [boxKinds, setBoxKinds] = useState<ReadonlySet<ElementKind>>(BOX_KINDS);
+  // The last box, while the selection comes from it: ticking a kind takes its elements from there.
+  const [lastBox, setLastBox] = useState<{ min: Point; max: Point } | null>(null);
   const [violations, setViolations] = useState<DrcViolation[] | null>(null);
   const [drcStale, setDrcStale] = useState(false);
   const [sideTab, setSideTab] = useState<"properties" | "drc" | "rules">("properties");
@@ -666,9 +675,11 @@ export function PcbEditor(props: {
         const hit = pickElement(board, world, tolerance, shown, live.current.drawShown, { drawFirst: live.current.drawLayer !== null, activeLayer: layer });
         if (hit === null) {
           if (!event.shiftKey) setSelection([]);
+          setLastBox(null);
           drag.current = { kind: "box", start: world, additive: event.shiftKey };
           return;
         }
+        setLastBox(null);
         if (event.shiftKey) {
           const next = new Set(live.current.selection);
           if (next.has(hit)) next.delete(hit);
@@ -810,8 +821,9 @@ export function PcbEditor(props: {
       void run({ type: "move", ids: selectedIds(), delta: moveDelta.current });
     } else if (current?.kind === "box" && box.current && live.current.view) {
       const board = live.current.view.board;
-      const found = elementsInBox(board, box.current.min, box.current.max, { copper: visible(board.copper_layers), draw: live.current.drawShown });
+      const found = elementsInBox(board, box.current.min, box.current.max, { copper: visible(board.copper_layers), draw: live.current.drawShown }, boxKinds);
       setSelection(current.additive ? [...live.current.selection, ...found] : found);
+      setLastBox(box.current);
     }
     moveDelta.current = null;
     box.current = null;
@@ -1167,6 +1179,18 @@ export function PcbEditor(props: {
         onTab={setSideTab}
         board={board}
         selection={selection}
+        boxKinds={boxKinds}
+        boxed={lastBox !== null}
+        onBoxKinds={(kinds) => {
+          // Unticked kinds leave the selection; ticked ones come in from the last box.
+          setBoxKinds(kinds);
+          const kept = [...live.current.selection].filter((id) => {
+            const kind = kindOf(board, id);
+            return kind === null || kinds.has(kind);
+          });
+          const added = lastBox ? elementsInBox(board, lastBox.min, lastBox.max, { copper: visible(board.copper_layers), draw: live.current.drawShown }, kinds) : [];
+          setSelection([...kept, ...added]);
+        }}
         violations={violations}
         stale={drcStale}
         layerName={layerName}
@@ -1178,6 +1202,7 @@ export function PcbEditor(props: {
           setDrcStale(true);
         }}
         onError={onError}
+        onEditOwn={props.onEditOwn}
         onEditPart={(reference, edit) => {
           backend.pcb
             .editPart(reference, edit)

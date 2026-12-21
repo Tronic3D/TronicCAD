@@ -1,7 +1,7 @@
 //! The bill of materials from the schematic, and what it costs at one
 //! distributor for a number of boards.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use tronic_schematic::{Schematic, SymbolKind};
@@ -33,10 +33,15 @@ fn clean(text: Option<&str>) -> Option<String> {
 /// counts them. A part's own part number wins over its symbol's.
 pub fn bill_of_materials(doc: &Schematic) -> Vec<BomLine> {
     let mut lines: BTreeMap<(String, String, String), BomLine> = BTreeMap::new();
+    // The units of one part are ordered once.
+    let mut seen = BTreeSet::new();
     for sheet in &doc.sheets {
         for component in &sheet.components {
             let symbol = doc.symbols.get(&component.symbol);
             if symbol.is_some_and(|symbol| symbol.kind == SymbolKind::SupplyPort) {
+                continue;
+            }
+            if component.unit.is_some() && !seen.insert((&component.reference, &component.symbol)) {
                 continue;
             }
             let part = symbol.map(|symbol| &symbol.part);

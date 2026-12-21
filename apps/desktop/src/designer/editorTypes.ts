@@ -1,5 +1,5 @@
 // The symbol editor's data as the backend sends and takes it.
-import type { Graphic, PinDef, SymbolDef } from "../schematic/types";
+import type { Graphic, PinDef, SymbolUnit, SymbolDef } from "../schematic/types";
 
 export interface SymbolListEntry {
   id: string;
@@ -28,6 +28,8 @@ export interface SymbolSpec {
   datasheet: string | null;
   footprint: string | null;
   symbol: { graphics: Graphic[]; pins: PinDef[] };
+  /** The parts A, B … of the symbol; `symbol` is then made from them. */
+  units?: SymbolUnit[];
   /** The user has checked the model's proposal the symbol came from. */
   checkedProposal?: boolean;
 }

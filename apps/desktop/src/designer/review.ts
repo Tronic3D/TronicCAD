@@ -104,7 +104,7 @@ export function footprintShape(name: string, pads: PadDef[]): FootprintPreview {
     : [];
   return {
     name,
-    pads: pads.map((pad) => ({ number: pad.number, at: pad.at, size: pad.size, shape: pad.shape, drill: pad.drill })),
+    pads: pads,
     silk,
     courtyard: [
       { x: minX, y: minY },

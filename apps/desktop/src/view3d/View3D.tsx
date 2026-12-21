@@ -7,6 +7,7 @@ import { boundsOf, Camera, eyePosition, fitted, panned, Preset, PRESETS, radiusO
 import { Renderer } from "./renderer";
 import { faceRect, paintFace } from "./texture";
 import { RING_RGB, Scene, ScenePart } from "./types";
+import { isSourceId } from "../schematic/sourceIds";
 
 type Tab = "check" | "parts" | "rules";
 const TABS: Tab[] = ["check", "parts", "rules"];
@@ -51,7 +52,7 @@ function PartsTab(props: {
 }) {
   const { t, i18n } = useTranslation();
   const { scene, selected } = props;
-  const kicadParts = scene.parts.some((item) => item.footprint.startsWith("kicad:") && !item.model_name);
+  const kicadParts = scene.parts.some((item) => isSourceId(item.footprint) && !item.model_name);
   const [scale, setScale] = useState("1");
   const [zOffset, setZOffset] = useState("0");
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });

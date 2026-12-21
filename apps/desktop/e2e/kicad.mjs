@@ -167,29 +167,24 @@ try {
     const view = await invoke(page, "schematic_view", { sheet: 1 });
     const symbol = view.symbols["kicad:TestParts:C_Test"];
     assert(symbol?.part.footprint === "kicad:TestFootprints:R_0805_Test", JSON.stringify(symbol?.part));
-    // The properties offer the footprints that fit.
+    // The schematic's properties show no footprints any more; the assignment offers them.
     await page.keyboard.press("Escape");
     await page.mouse.click(box.x + box.width / 4, box.y + box.height / 4);
-    const fitting = await invoke(page, "library_source_footprints", { symbol: "kicad:TestParts:C_Test" });
-    assert(
-      JSON.stringify(fitting) === JSON.stringify([{ id: "kicad:TestFootprints:R_0805_Test", library: "TestFootprints", name: "R_0805_Test", fits: true, mount: null }]),
-      JSON.stringify(fitting),
-    );
-    const current = page.getByTestId("footprint-current");
-    await current.filter({ hasText: "TestFootprints:R_0805_Test" }).waitFor();
-    // The chooser lists it under the fitting ones and finds it by searching.
-    await current.click();
-    const list = page.getByRole("listbox", { name: "Footprint" });
-    await list.locator("li.footprint-group", { hasText: "Passend laut Bibliothek" }).waitFor();
-    await page.getByRole("searchbox", { name: "Footprint suchen" }).fill("r_0805");
-    await list.locator('li[data-id="kicad:TestFootprints:R_0805_Test"]').waitFor();
-    const footprintHits = await invoke(page, "library_footprint_search", { query: "r_0805" });
-    assert(footprintHits.some((hit) => hit.id === "kicad:TestFootprints:R_0805_Test" && hit.pads === 2), JSON.stringify(footprintHits));
-    await page.keyboard.press("Escape");
-    await list.waitFor({ state: "detached" });
-    // Under the choice, a picture of the footprint.
-    await page.getByTestId("footprint-preview").waitFor();
-    assert((await drawnPixels(page, "footprint-preview")) > 200, "the footprint preview shows the pads");
+    await page.getByRole("textbox", { name: "Referenz", exact: true }).waitFor();
+    const side = page.locator("aside.side-panel");
+    assert((await side.getByTestId("footprint-current").count()) === 0, "a footprint choice in the schematic's properties");
+    assert((await side.getByTestId("footprint-preview").count()) === 0, "a footprint picture in the schematic's properties");
+    await openModule("Footprints zuweisen");
+    const row = page.getByTestId("assign-parts").getByRole("row").filter({ hasText: /^C1/ });
+    await row.click();
+    await row.getByText("kicad:TestFootprints:R_0805_Test").waitFor();
+    const list = page.getByTestId("assign-footprints");
+    await page.getByRole("searchbox", { name: "Suchen …" }).fill("r_0805");
+    const found = list.getByRole("option", { name: /^R_0805_Test/ });
+    await found.waitFor();
+    await found.click();
+    // The clicked footprint is drawn for comparison.
+    await page.getByTestId("assign-candidate").getByTestId("footprint-picture").first().waitFor();
     await page.screenshot({ path: join(artifacts, "kicad-03-fitting.png") });
     await openModule("Leiterplatte");
     await page.locator(".editor-canvas").waitFor();
@@ -228,7 +223,7 @@ try {
     await openModule("Leiterplatte");
     await openModule("3D-Ansicht");
     await page.getByRole("tab", { name: "Bauteile", exact: true }).click();
-    await page.getByRole("button", { name: "3D-Modelle aus KiCad laden" }).click();
+    await page.getByRole("button", { name: "3D-Modelle der Bibliothek laden" }).click();
     assert((await page.getByTestId("kicad-models").textContent()).includes("Geladen: 1"), "one model loaded");
     assert((await r1()).model_name === "R_0805_Test.step", "the model is back");
   });

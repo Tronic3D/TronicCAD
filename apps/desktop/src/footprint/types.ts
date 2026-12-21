@@ -1,6 +1,7 @@
 // The footprint editor's data as the backend sends and takes it. Lengths in
 // nanometres, Y pointing down.
 import type { PadDef } from "../designer/model";
+import type { PadOutline } from "../pcb/padShape";
 import type { Point } from "../pcb/types";
 
 export type FootprintLayer = "silk" | "fab" | "courtyard";
@@ -38,6 +39,18 @@ export interface ModelPlacement {
   path: string;
   scale: number;
   zOffset: number;
+  /** Shift in millimetres: x, y (upwards), z. */
+  offset: [number, number, number];
+  /** Turn in degrees about X, then Y, then Z. */
+  rotate: [number, number, number];
+}
+
+/** The footprint editor's 3D preview: the part on a plate with its pads. */
+export interface FootprintScene {
+  scene: import("../view3d/types").Scene;
+  board: import("../pcb/types").BoardView;
+  /** The model could not be read; the body shows instead, if there is one. */
+  modelFailed: boolean;
 }
 
 /** A footprint of the user's libraries in the editor's list. */
@@ -52,6 +65,13 @@ export interface FootprintListEntry {
   file: string;
 }
 
+/** An opening in solder mask or paste beside those of the pads. */
+export interface Opening extends PadOutline {
+  layer: "paste" | "mask";
+  /** On the other side than the part. */
+  back?: boolean;
+}
+
 /** A footprint opened in the editor; `library` is null for a copy. */
 export interface EditedFootprint {
   id: string;
@@ -60,7 +80,10 @@ export interface EditedFootprint {
   file: string | null;
   pads: PadDef[];
   graphics: FootprintGraphic[];
+  openings?: Opening[];
+  /** Its 3D body, or only a suggested size without one (`hasBody`). */
   body: BodySpec;
+  hasBody: boolean;
   shapedBody: boolean;
   model: ModelPlacement | null;
   group: PackageGroup;
@@ -72,7 +95,10 @@ export interface FootprintSpec {
   name: string;
   pads: PadDef[];
   graphics: FootprintGraphic[];
+  openings?: Opening[];
   body: BodySpec;
+  /** No 3D body: the part shows as its footprint only. */
+  outlineOnly: boolean;
   keepBodyOf: string | null;
   /** A datasheet's dimension table, for a shaped 3D body. */
   package?: { dimensions: Record<string, unknown>; density: import("../api/backend").Density };

@@ -21,3 +21,4 @@ dist-setup/
 
 # Local review reports with screenshots, published separately.
 reports/review/
+__pycache__/

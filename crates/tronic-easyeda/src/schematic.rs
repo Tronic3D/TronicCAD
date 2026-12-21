@@ -14,6 +14,7 @@ use serde_json::Value;
 use tronic_schematic::{
     geometry::place, Component, Graphic, Label, LabelKind, Marker, PartInfo, PinDef, PinDirection,
     PinKind, Point, Provenance, Rotation, Schematic, Segment, Sheet, SymbolDef, SymbolKind,
+    SymbolUnit,
 };
 
 use crate::board::{attributes, number, right_angle, rotation_of, Units, SAME};
@@ -578,9 +579,6 @@ impl Builder {
                 .map(|p| p.replace('?', ""))
                 .unwrap_or_default()
         });
-        if reference.contains('.') {
-            self.notes.add("schematicSubPart");
-        }
         let value = text("N").unwrap_or_default();
         let prefix: String = attrs
             .get("spicePre")
@@ -607,6 +605,7 @@ impl Builder {
                 .map(str::to_owned)
         };
         let definition = SymbolDef {
+            units: Vec::new(),
             id: String::new(),
             name: name.clone(),
             category: "easyeda".to_owned(),
@@ -632,6 +631,8 @@ impl Builder {
         let component = Component {
             reference_at: None,
             value_at: None,
+            unit: None,
+            alternate: false,
             id,
             symbol,
             reference,
@@ -666,6 +667,131 @@ impl Builder {
             .collect();
         self.source.extend(placed);
         self.sheet_mut(sheet).components.push(component);
+    }
+
+    /// Parts such as U1.1 and U1.2 are the units of one part, U1. Each keeps
+    /// its place and drawing; their symbols become the units of one symbol.
+    /// Where a unit stands twice they stay parts of their own.
+    fn join_sub_parts(&mut self) {
+        let mut parts: BTreeMap<String, BTreeMap<u32, Vec<Component>>> = BTreeMap::new();
+        for component in self.doc.sheets.iter().flat_map(|sheet| &sheet.components) {
+            if let Some((base, unit)) = sub_part(&component.reference) {
+                let units = parts.entry(base.to_owned()).or_default();
+                units.entry(unit).or_default().push(component.clone());
+            }
+        }
+        let whole: std::collections::HashSet<String> = self
+            .doc
+            .sheets
+            .iter()
+            .flat_map(|sheet| &sheet.components)
+            .map(|component| component.reference.clone())
+            .collect();
+        // The parts with most units first: one with fewer takes their symbol.
+        let mut parts: Vec<(String, BTreeMap<u32, Vec<Component>>)> = parts.into_iter().collect();
+        parts.sort_by_key(|(_, units)| std::cmp::Reverse(units.len()));
+        let mut known: Vec<(BTreeMap<u32, String>, String)> = Vec::new();
+        // The new symbol and unit of each component.
+        let mut changed: BTreeMap<u64, (String, String, String)> = BTreeMap::new();
+        for (base, units) in parts {
+            if whole.contains(&base) || units.values().any(|placed| placed.len() > 1) {
+                self.notes.add("schematicSubPart");
+                continue;
+            }
+            let symbols: BTreeMap<u32, String> = units
+                .iter()
+                .flat_map(|(unit, placed)| placed.iter().map(|c| (*unit, c.symbol.clone())))
+                .collect();
+            let fits = known.iter().find(|(other, _)| {
+                symbols
+                    .iter()
+                    .all(|(unit, symbol)| other.get(unit) == Some(symbol))
+            });
+            let id = match fits {
+                Some((_, id)) => id.clone(),
+                None => {
+                    let id = self.join_symbols(&symbols);
+                    known.push((symbols, id.clone()));
+                    id
+                }
+            };
+            for (unit, placed) in units {
+                for component in placed {
+                    changed.insert(component.id, (base.clone(), id.clone(), unit.to_string()));
+                }
+            }
+        }
+        if changed.is_empty() {
+            return;
+        }
+        for sheet in &mut self.doc.sheets {
+            for component in &mut Arc::make_mut(sheet).components {
+                if let Some((base, symbol, unit)) = changed.remove(&component.id) {
+                    for pin in &mut self.source {
+                        if pin.reference == component.reference {
+                            pin.reference.clone_from(&base);
+                        }
+                    }
+                    component.reference = base;
+                    component.symbol = symbol;
+                    component.unit = Some(unit);
+                }
+            }
+        }
+        let used: std::collections::HashSet<&String> = self
+            .doc
+            .sheets
+            .iter()
+            .flat_map(|sheet| &sheet.components)
+            .map(|component| &component.symbol)
+            .collect();
+        let unused: Vec<String> = self
+            .doc
+            .symbols
+            .keys()
+            .filter(|id| !used.contains(id))
+            .cloned()
+            .collect();
+        for id in unused {
+            self.doc.symbols.remove(&id);
+        }
+    }
+
+    /// One symbol with these as its units.
+    fn join_symbols(&mut self, symbols: &BTreeMap<u32, String>) -> String {
+        let units: Vec<SymbolUnit> = symbols
+            .iter()
+            .filter_map(|(unit, id)| {
+                let symbol = self.doc.symbols.get(id)?;
+                Some(SymbolUnit {
+                    name: unit.to_string(),
+                    swap_group: None,
+                    graphics: symbol.graphics.clone(),
+                    pins: symbol.pins.clone(),
+                    alternate: None,
+                })
+            })
+            .collect();
+        let first = symbols.values().next().cloned().unwrap_or_default();
+        let base = format!("{first}:units");
+        let mut id = base.clone();
+        let mut n = 1;
+        while self.doc.symbols.contains_key(&id) {
+            n += 1;
+            id = format!("{base}#{n}");
+        }
+        if let Some(symbol) = self.doc.symbols.get(&first) {
+            let drawn = tronic_library::compose_units(&units);
+            let joined = SymbolDef {
+                id: id.clone(),
+                graphics: drawn.graphics,
+                pins: drawn.pins,
+                units,
+                ..symbol.as_ref().clone()
+            };
+            self.doc.symbols.insert(id.clone(), Arc::new(joined));
+        }
+        id
     }
 
     fn provenance(&self) -> Provenance {
@@ -728,6 +854,7 @@ impl Builder {
             )
         };
         let definition = SymbolDef {
+            units: Vec::new(),
             id: String::new(),
             name: kind.to_owned(),
             category: "supply".to_owned(),
@@ -759,6 +886,8 @@ impl Builder {
         self.sheet_mut(sheet).components.push(Component {
             reference_at: None,
             value_at: None,
+            unit: None,
+            alternate: false,
             id,
             symbol,
             reference,
@@ -861,6 +990,13 @@ impl Builder {
     }
 }
 
+/// `U1.2` as U1 and 2.
+fn sub_part(reference: &str) -> Option<(&str, u32)> {
+    let (base, unit) = reference.rsplit_once('.')?;
+    let unit = unit.parse().ok()?;
+    (!base.is_empty()).then_some((base, unit))
+}
+
 /// The checked document: a schematic of EasyEDA Standard.
 fn document(text: &str) -> Result<Value, EasyedaError> {
     let json = crate::parse(text)?;
@@ -901,6 +1037,7 @@ fn read(text: &str, file: &str) -> Result<Builder, EasyedaError> {
             builder.sheet_shape(index, line, units);
         }
     }
+    builder.join_sub_parts();
     Ok(builder)
 }
 
@@ -926,7 +1063,10 @@ pub fn source_pins(text: &str) -> Result<Vec<SourcePin>, EasyedaError> {
 /// Where a pin of an imported part lies: TronicCAD's own placement.
 pub fn placed_pin(schematic: &Schematic, component: &Component, number: &str) -> Option<Point> {
     let symbol = schematic.symbols.get(&component.symbol)?;
-    let pin = symbol.pins.iter().find(|pin| pin.number == number)?;
+    let pin = symbol
+        .pins_of(component)
+        .iter()
+        .find(|pin| pin.number == number)?;
     Some(place(
         pin.at,
         component.at,

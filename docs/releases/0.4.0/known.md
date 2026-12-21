@@ -1,0 +1,7 @@
+- The setup, the macOS app and the Linux package are not code-signed.
+- The macOS and Linux packages are built but not tested on real computers.
+- No manufacturer has checked the manufacturing data yet. Slots are written as `G85` in the drill files; check them in your manufacturer's preview.
+- Pinouts and footprint dimensions have not been checked against datasheets by a person.
+- After the first library download on Windows, the library is on the disk twice, about 1 GB each.
+- Older versions of TronicCAD lose slots, mask and paste openings and the units of a part when they save a project from 0.4.0.
+- Cloud sync against a real S3, WebDAV or TronicCAD cloud server and the team features were not tested again for this version.

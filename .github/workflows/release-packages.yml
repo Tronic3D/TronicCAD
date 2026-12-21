@@ -16,6 +16,8 @@ permissions:
 # public halves only; the secret ones never leave the owner's computer.
 env:
   TRONICCAD_UPDATE_URL: https://github.com/Tronic3D/TronicCAD/releases/latest/download
+  # The TronicCAD library as its own signed download (decided 20.12.2026).
+  TRONICCAD_LIBRARY_URL: https://github.com/Tronic3D/TronicCAD-Bibliothek/releases/latest/download
   TRONICCAD_UPDATE_PUBLIC_KEYS: 309de6ef727a17d6b3547a59ef848714e18349a942a2b0f13c1fe994a101c0b3,cda1314f16c48270fde5f7231107b30a6e274cf95aba2dc75dbb919470c3d08d
 
 jobs:

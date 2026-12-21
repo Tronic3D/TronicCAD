@@ -1,20 +1,28 @@
 //! TronicCAD desktop backend: a thin command layer over the core crates.
 //! Application logic belongs into the crates, not here.
 
+mod adopt;
 mod ai;
+mod base_library;
 mod cloud;
 mod datasheet;
+mod datasheet_files;
 mod editors;
 mod error;
 mod extensions;
 mod frame;
+mod library_care;
+mod library_download;
+mod migration;
 mod own_library;
 mod pcb;
 mod prices;
 mod profiles;
 mod recent;
+mod report;
 mod schematic;
 mod share;
+mod shipped_examples;
 mod sim;
 mod snippets;
 mod sources;
@@ -56,6 +64,8 @@ pub(crate) struct AppState {
     ai: ai::AiState,
     update: update::UpdateState,
     sources: sources::SourcesState,
+    base: base_library::BaseState,
+    library_download: library_download::LibraryDownloadState,
     /// The default folder of the own library; None without a documents folder.
     library_home: Option<PathBuf>,
     /// The default folder of snippets; None without a documents folder.
@@ -161,6 +171,8 @@ impl AppState {
             ai: ai::AiState::default(),
             update: update::UpdateState::default(),
             sources: sources::SourcesState::default(),
+            base: base_library::BaseState::default(),
+            library_download: library_download::LibraryDownloadState::default(),
             library_home: None,
             snippet_home: None,
             data_directory: None,
@@ -299,6 +311,7 @@ fn open_download_page(app: tauri::AppHandle, language: String) -> Result<(), Com
 #[allow(clippy::too_many_arguments)]
 #[tauri::command(async)]
 fn project_create(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     location: PathBuf,
     name: String,
@@ -311,8 +324,26 @@ fn project_create(
     if !location.is_absolute() {
         return Err(CommandError::new("settings.invalidDirectory"));
     }
-    // A board template brings its outline, holes and header; an example its
-    // circuit, with the outline chosen in the dialog.
+    // A shipped example is a finished project: it is copied under the new name.
+    if let Some(id) = example
+        .as_deref()
+        .filter(|id| shipped_examples::SHIPPED.contains(id))
+    {
+        let folder = shipped_examples::locate(&app)
+            .ok_or_else(|| CommandError::new("project.unknownExample").with("id", id))?;
+        let (schematic, board) = shipped_examples::read(&folder, id)
+            .ok_or_else(|| CommandError::new("project.unknownExample").with("id", id))??;
+        state.ai.reset();
+        return state.install(ProjectSession::create_in_with(
+            &location,
+            &name,
+            &description,
+            own_folder,
+            schematic,
+            board,
+        )?);
+    }
+    // A board template brings its outline, holes and header.
     if let Some(found) = example.as_deref().and_then(tronic_library::template) {
         let template = found.map_err(|error| match error {
             tronic_library::TemplateError::Schematic(error) => CommandError::from(error),
@@ -336,15 +367,13 @@ fn project_create(
             template.board,
         )?);
     }
-    let mut schematic = match example {
-        Some(id) => tronic_library::example(&id)
-            .ok_or_else(|| CommandError::new("project.unknownExample"))??,
-        None => tronic_schematic::Schematic::default(),
-    };
+    if let Some(id) = example {
+        return Err(CommandError::new("project.unknownExample").with("id", id));
+    }
+    let mut schematic = tronic_schematic::Schematic::default();
     // The frame chosen in the settings, filled from the user's details.
     if schematic.frame.is_none() {
         schematic.frame = frame::project_frame(&*locked(&state.data)?, today.as_deref())?;
-        // An example is drawn around the origin, the frame starts there.
         schematic = frame::into_frame(schematic)?;
     }
     // The outline chosen in the dialog, checked like a drawn one.
@@ -854,29 +883,41 @@ fn profile_set(
     Ok(profile)
 }
 
+/// Opens a project. One of an older version is only opened once the user agreed to
+/// save it in the current format (`upgrade`, decided 14.12.2026); until then the
+/// answer is `project.upgradeNeeded` and nothing changes, neither the file nor what
+/// is open now. Not while unsaved work of this file waits to be recovered: that
+/// choice comes first, and saving it writes the current format anyway.
 #[tauri::command(async)]
-fn project_open(state: State<'_, AppState>, path: PathBuf) -> Result<ProjectView, CommandError> {
-    state.ai.reset();
-    let (mut session, upgrade) = ProjectSession::open_checked(&path)?;
+fn project_open(
+    state: State<'_, AppState>,
+    path: PathBuf,
+    upgrade: Option<bool>,
+) -> Result<ProjectView, CommandError> {
+    let (mut session, needed) = ProjectSession::open_checked(&path)?;
     let recovery = state
         .autosave
         .as_ref()
         .and_then(|store| store.recoverable_for(&path));
+    let needed = needed.filter(|_| recovery.is_none());
+    if let Some(needed) = needed {
+        if upgrade != Some(true) {
+            return Err(CommandError::new("project.upgradeNeeded")
+                .with("from", needed.from)
+                .with("to", needed.to));
+        }
+    }
+    state.ai.reset();
     if recovery.is_none() {
         // Reopening from disk after declining to save discards the snapshot.
         state.forget_snapshot(&path);
     }
-    // A project of an older version is saved in the current format at once,
-    // the old file kept as `.bak` (decided 10.12.2026). Not while unsaved work
-    // of this file waits to be recovered: that choice comes first.
-    let upgraded = match upgrade {
-        Some(upgrade) if recovery.is_none() => Some(UpgradeView {
-            from: upgrade.from,
-            to: upgrade.to,
-            saved: session.upgrade_file().is_ok(),
-        }),
-        _ => None,
-    };
+    // Overwrites the file; like every save, the one before stays as `.bak`.
+    let upgraded = needed.map(|needed| UpgradeView {
+        from: needed.from,
+        to: needed.to,
+        saved: session.upgrade_file().is_ok(),
+    });
     let mut result = state.install(session)?;
     result.recovery = recovery;
     result.upgraded = upgraded;
@@ -1142,6 +1183,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 None => app.path().app_data_dir(),
             };
             let data_directory = directory.as_ref().ok().cloned();
+            // Large and fetched again at any time, so not in the part of the profile
+            // that Windows may copy between computers.
+            let library_downloads = match std::env::var_os(DATA_DIR_VARIABLE) {
+                Some(_) => data_directory.clone(),
+                None => app.path().app_local_data_dir().ok(),
+            }
+            .map(|directory| directory.join("library-versions"));
             // An isolated data directory, as in tests, keeps the own library too.
             let home = if std::env::var_os(DATA_DIR_VARIABLE).is_some() {
                 data_directory.clone()
@@ -1185,12 +1233,15 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                 ai: ai::AiState::default(),
                 update: update::UpdateState::default(),
                 sources: sources::SourcesState::default(),
+                base: base_library::BaseState::new(library_downloads),
+                library_download: library_download::LibraryDownloadState::default(),
                 library_home,
                 snippet_home,
                 data_directory,
             });
             update::start_checking(app.handle().clone());
             sources::refresh_outdated(app.handle());
+            base_library::start(app.handle());
             if let Err(error) = own_library::migrate(&app.state::<AppState>()) {
                 eprintln!("own library not taken over: {error:?}");
             }
@@ -1259,9 +1310,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             schematic::schematic_export_netlist,
             schematic::schematic_net_of,
             schematic::library_list,
-            schematic::library_create_part,
-            schematic::library_import,
-            schematic::library_export,
             pcb::pcb_view,
             pcb::pcb_apply,
             pcb::pcb_graphic_from_svg,
@@ -1311,11 +1359,29 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             editors::footprint_editor_save,
             editors::footprint_editor_delete,
             editors::footprint_editor_group,
+            editors::footprint_editor_preview,
             editors::assign_libraries,
             editors::assign_footprints,
             editors::assign_parts,
             editors::assign_apply,
+            editors::assign_similar,
+            editors::assign_adopt,
+            adopt::adopt_symbol,
+            adopt::adopt_footprint,
+            datasheet_files::datasheet_overview,
+            datasheet_files::datasheet_assign,
+            datasheet_files::datasheet_suggestions,
+            library_care::library_check,
+            library_care::library_changes,
+            library_care::library_changes_apply,
+            migration::migration_count,
+            migration::migration_plan,
+            migration::migration_check,
+            migration::migration_apply,
             own_library::own_library_delete,
+            own_library::own_library_import,
+            report::report_open,
+            own_library::own_library_export,
             own_library::own_library_info,
             own_library::own_library_set_path,
             own_library::libraries_writable,
@@ -1348,11 +1414,11 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             sources::sources_remove,
             sources::sources_reindex,
             sources::sources_licenses,
+            base_library::base_library_view,
+            base_library::base_library_groups,
+            base_library::base_library_group,
             sources::library_search,
             sources::library_source_symbol,
-            sources::library_footprint_preview,
-            sources::library_source_footprints,
-            sources::library_footprint_search,
             sources::library_source_libraries,
             sources::library_source_browse,
             pcb::pcb_route_start,
@@ -1402,8 +1468,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             update::update_download,
             update::update_install,
             update::update_confirm,
-            update::update_rollback,
-            update::update_open_backup,
+            library_download::library_download_status,
+            library_download::library_download_check,
+            library_download::library_download_install,
+            library_download::library_download_cancel,
         ])
         .run(context)?;
     Ok(())

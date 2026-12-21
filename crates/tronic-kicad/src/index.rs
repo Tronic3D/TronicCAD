@@ -16,7 +16,7 @@ use crate::symbols::{import_library, SymbolSource};
 const MAX_DEPTH: usize = 3;
 /// Largest library file read.
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
-pub const INDEX_VERSION: u32 = 3;
+pub const INDEX_VERSION: u32 = 5;
 /// Folders of a KiCad installation that hold no part libraries, only
 /// examples, 3D models or program files.
 const SKIPPED_FOLDERS: [&str; 6] = [
@@ -43,6 +43,9 @@ pub struct SymbolEntry {
     pub pins: Vec<String>,
     /// Why the symbol cannot be used, if it cannot.
     pub skipped: Option<String>,
+    /// The reference prefix, such as "R" or "U".
+    #[serde(default)]
+    pub prefix: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -57,6 +60,92 @@ pub struct FootprintEntry {
     /// mounting holes, left out.
     #[serde(default)]
     pub pads: Vec<String>,
+    /// Whether a numbered pad is a plated hole, known once the footprint was
+    /// read: through-hole, else surface-mounted. Older indexes lack it.
+    #[serde(default)]
+    pub through_hole: Option<bool>,
+    /// The layout of the numbered pads, to find similar footprints. Older
+    /// indexes lack it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pattern: Option<PadPattern>,
+}
+
+/// The layout of a footprint's numbered pads in nanometres, independent of
+/// its turn: the smallest distance between two pad centres, the area the
+/// pad centres span and the size of the largest pad, each longer side first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PadPattern {
+    pub count: usize,
+    pub pitch: i64,
+    pub span: (i64, i64),
+    pub pad: (i64, i64),
+}
+
+fn ordered(a: i64, b: i64) -> (i64, i64) {
+    (a.max(b), a.min(b))
+}
+
+/// The pad layout of a footprint; None without numbered pads.
+pub fn pad_pattern(footprint: &tronic_pcb::FootprintDef) -> Option<PadPattern> {
+    let pads = footprint.main_pads();
+    let first = pads.first()?;
+    let mut pitch = i64::MAX;
+    for (i, a) in pads.iter().enumerate() {
+        for b in &pads[i + 1..] {
+            let (dx, dy) = ((a.at.x - b.at.x) as f64, (a.at.y - b.at.y) as f64);
+            let d = dx.hypot(dy).round() as i64;
+            if d > 0 {
+                pitch = pitch.min(d);
+            }
+        }
+    }
+    let (mut min_x, mut max_x, mut min_y, mut max_y) =
+        (first.at.x, first.at.x, first.at.y, first.at.y);
+    let mut pad = (0, 0);
+    for p in &pads {
+        min_x = min_x.min(p.at.x);
+        max_x = max_x.max(p.at.x);
+        min_y = min_y.min(p.at.y);
+        max_y = max_y.max(p.at.y);
+        let size = ordered(p.size.x, p.size.y);
+        if size.0 * size.1 > pad.0 * pad.1 {
+            pad = size;
+        }
+    }
+    Some(PadPattern {
+        count: pads.len(),
+        pitch: if pitch == i64::MAX { 0 } else { pitch },
+        span: ordered(max_x - min_x, max_y - min_y),
+        pad,
+    })
+}
+
+impl PadPattern {
+    /// How far `other` is from this layout, 0 for the same; None when it is
+    /// too different to stand in for it: another pad count, a pitch more than
+    /// 5 % off, a span more than 15 % off or a pad more than 35 % off.
+    pub fn distance(&self, other: &PadPattern) -> Option<f64> {
+        if self.count != other.count {
+            return None;
+        }
+        let off = |a: i64, b: i64| {
+            let (a, b) = (a as f64, b as f64);
+            if a.max(b) < 1.0 {
+                0.0
+            } else {
+                (a - b).abs() / a.max(b)
+            }
+        };
+        let pitch = off(self.pitch, other.pitch);
+        let span = off(self.span.0, other.span.0).max(off(self.span.1, other.span.1));
+        let pad = off(self.pad.0, other.pad.0).max(off(self.pad.1, other.pad.1));
+        (pitch <= 0.05 && span <= 0.15 && pad <= 0.35).then_some(pitch * 4.0 + span * 2.0 + pad)
+    }
+}
+
+/// Whether a numbered pad of the footprint is a plated hole.
+pub fn has_through_hole(footprint: &tronic_pcb::FootprintDef) -> bool {
+    footprint.is_through_hole()
 }
 
 impl FootprintEntry {
@@ -72,6 +161,8 @@ impl FootprintEntry {
         let name = self.name.to_ascii_lowercase();
         if library.starts_with("mountinghole") || library.starts_with("fiducial") {
             Some(Mount::Mechanical)
+        } else if let Some(through_hole) = self.through_hole {
+            Some(if through_hole { Mount::Tht } else { Mount::Smd })
         } else if library.ends_with("_smd") || name.contains("_smd") || name.contains("smd_") {
             Some(Mount::Smd)
         } else if library.ends_with("_tht") || name.contains("_tht") || name.contains("tht_") {
@@ -341,12 +432,16 @@ fn index_file(root: &Path, relative: &str, source: &str, license: &str) -> FileE
                     .collect::<BTreeSet<_>>()
                     .into_iter()
                     .collect(),
+                through_hole: Some(has_through_hole(&imported.footprint)),
+                pattern: pad_pattern(&imported.footprint),
             }),
             Err(reason @ "no pads") => entry.footprints.push(FootprintEntry {
                 library,
                 name: stem(&path),
                 skipped: Some(reason.to_owned()),
                 pads: Vec::new(),
+                through_hole: None,
+                pattern: None,
             }),
             Err(error) => entry.error = Some(error.to_owned()),
         }
@@ -379,6 +474,7 @@ fn index_file(root: &Path, relative: &str, source: &str, license: &str) -> FileE
                     .into_iter()
                     .collect(),
                 skipped: None,
+                prefix: imported.symbol.reference_prefix.clone(),
             })
             .chain(import.skipped.iter().map(|(name, reason)| SymbolEntry {
                 library: library.clone(),
@@ -389,6 +485,7 @@ fn index_file(root: &Path, relative: &str, source: &str, license: &str) -> FileE
                 footprint_filters: Vec::new(),
                 pins: Vec::new(),
                 skipped: Some(reason.clone()),
+                prefix: String::new(),
             }))
             .collect();
     }
@@ -420,16 +517,32 @@ pub fn build_index(root: &Path, previous: Option<&Index>, source: &str, license:
 /// KiCad's wildcards: `*` for any text, `?` for one character, letter case
 /// not counted.
 fn wildcard(pattern: &str, text: &str) -> bool {
+    // Libraries have thousands of names, nearly all ASCII: no copies for them.
+    if pattern.is_ascii() && text.is_ascii() {
+        return matches(pattern.as_bytes(), text.as_bytes(), b'*', b'?', |a, b| {
+            a.eq_ignore_ascii_case(&b)
+        });
+    }
     let pattern: Vec<char> = pattern.to_lowercase().chars().collect();
     let text: Vec<char> = text.to_lowercase().chars().collect();
+    matches(&pattern, &text, '*', '?', |a, b| a == b)
+}
+
+fn matches<T: Copy + PartialEq>(
+    pattern: &[T],
+    text: &[T],
+    many: T,
+    one: T,
+    same: impl Fn(T, T) -> bool,
+) -> bool {
     let (mut p, mut t) = (0, 0);
     // Where the last `*` was, and the text position it stands for up to now.
     let mut star: Option<(usize, usize)> = None;
     while t < text.len() {
-        if p < pattern.len() && (pattern[p] == '?' || pattern[p] == text[t]) {
+        if p < pattern.len() && (pattern[p] == one || same(pattern[p], text[t])) {
             p += 1;
             t += 1;
-        } else if p < pattern.len() && pattern[p] == '*' {
+        } else if p < pattern.len() && pattern[p] == many {
             star = Some((p, t));
             p += 1;
         } else if let Some((at, from)) = star {
@@ -440,7 +553,7 @@ fn wildcard(pattern: &str, text: &str) -> bool {
             return false;
         }
     }
-    pattern[p..].iter().all(|&rest| rest == '*')
+    pattern[p..].iter().all(|&rest| rest == many)
 }
 
 /// Whether a footprint fits one of a symbol's filters. A filter with a colon
@@ -513,27 +626,95 @@ pub fn default_footprint(indexes: &[&Index], symbol: &SymbolEntry) -> Option<Str
     if let Some(own) = symbol.footprint.as_deref().filter(|id| exists(id)) {
         return Some(own.to_owned());
     }
+    plainest_fitting(indexes, symbol)
+        .map(FootprintEntry::id)
+        .or_else(|| symbol.footprint.clone())
+}
+
+/// Of the footprints with a pad for each pin, those of the first filter that
+/// has any, and of them the plainest.
+pub fn plainest_fitting<'a>(
+    indexes: &[&'a Index],
+    symbol: &SymbolEntry,
+) -> Option<&'a FootprintEntry> {
     let fitting: Vec<&FootprintEntry> = footprint_candidates(indexes, symbol)
         .into_iter()
         .filter(|footprint| footprint.pads == symbol.pins)
         .collect();
-    symbol
-        .footprint_filters
-        .iter()
-        .find_map(|filter| {
-            fitting
-                .iter()
-                .filter(|footprint| fits(std::slice::from_ref(filter), footprint))
-                .min_by_key(|footprint| plainness(footprint))
-        })
-        .map(|footprint| footprint.id())
-        .or_else(|| symbol.footprint.clone())
+    symbol.footprint_filters.iter().find_map(|filter| {
+        fitting
+            .iter()
+            .copied()
+            .filter(|footprint| fits(std::slice::from_ref(filter), footprint))
+            .min_by_key(|footprint| plainness(footprint))
+    })
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    /// Pads as (number, x, y, w, h) in micrometres.
+    fn pad_footprint(pads: &[(&str, i64, i64, i64, i64)]) -> tronic_pcb::FootprintDef {
+        let pads: Vec<serde_json::Value> = pads
+            .iter()
+            .map(|(number, x, y, w, h)| {
+                serde_json::json!({"number": number, "at": {"x": x * 1000, "y": y * 1000},
+                    "size": {"x": w * 1000, "y": h * 1000}, "shape": "rect", "drill": null})
+            })
+            .collect();
+        serde_json::from_value(serde_json::json!({
+            "id": "t:x", "name": "x", "pads": pads, "silk": [],
+            "courtyard": [{"x": 0, "y": 0}, {"x": 0, "y": 0}],
+            "provenance": {"source": "test", "author": "", "license": "", "reviewed": false}
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn similar_footprints_share_count_pitch_and_about_the_size() {
+        // A project's SOT-23, a library one turned by 90°, and others.
+        let project = pad_footprint(&[
+            ("1", -950, 1000, 600, 700),
+            ("2", 950, 1000, 600, 700),
+            ("3", 0, -1000, 600, 700),
+        ]);
+        let turned = pad_footprint(&[
+            ("1", 1000, -950, 700, 600),
+            ("2", 1000, 950, 700, 600),
+            ("3", -1000, 0, 700, 600),
+        ]);
+        let wider = pad_footprint(&[
+            ("1", -950, 1300, 600, 900),
+            ("2", 950, 1300, 600, 900),
+            ("3", 0, -1300, 600, 900),
+        ]);
+        let pitch_127 = pad_footprint(&[
+            ("1", -1270, 1000, 600, 700),
+            ("2", 1270, 1000, 600, 700),
+            ("3", 0, -1000, 600, 700),
+        ]);
+        let two_pads = pad_footprint(&[("1", -950, 0, 600, 700), ("2", 950, 0, 600, 700)]);
+        let a = pad_pattern(&project).unwrap();
+        assert_eq!(a.count, 3);
+        assert_eq!(a.pitch, 1_900_000);
+        assert_eq!(a.span, (2_000_000, 1_900_000));
+        assert_eq!(a.pad, (700_000, 600_000));
+        assert_eq!(a.distance(&pad_pattern(&turned).unwrap()), Some(0.0));
+        assert!(
+            a.distance(&pad_pattern(&wider).unwrap()).is_none(),
+            "span 30 % off"
+        );
+        assert!(
+            a.distance(&pad_pattern(&pitch_127).unwrap()).is_none(),
+            "another pitch"
+        );
+        assert!(
+            a.distance(&pad_pattern(&two_pads).unwrap()).is_none(),
+            "another count"
+        );
+    }
 
     const LIBRARY: &str = r#"(kicad_symbol_lib (version 20251024)
   (symbol "R" (property "Reference" "R") (property "Value" "R") (property "Footprint" "")
@@ -553,12 +734,22 @@ mod tests {
             name: name.into(),
             skipped: None,
             pads: Vec::new(),
+            through_hole: None,
+            pattern: None,
         };
         assert_eq!(
             entry("Capacitor_THT", "C_Disc_D3.0mm").mount(),
             Some(Mount::Tht)
         );
         assert_eq!(entry("Package_SO", "SOIC-8_3.9x4.9mm").mount(), None);
+        // Once read, the pads decide, not the name.
+        let read = |library: &str, through_hole: bool| FootprintEntry {
+            through_hole: Some(through_hole),
+            ..entry(library, "X")
+        };
+        assert_eq!(read("Package_SO", false).mount(), Some(Mount::Smd));
+        assert_eq!(read("Package_DIP", true).mount(), Some(Mount::Tht));
+        assert_eq!(read("MountingHole", true).mount(), Some(Mount::Mechanical));
         assert_eq!(
             entry(
                 "Connector_PinHeader_2.54mm",

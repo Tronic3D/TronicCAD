@@ -15,7 +15,9 @@ if (process.platform === "win32") flags.push("-C", "link-arg=/Brepro", "-C", "li
 // TRONICCAD_RELEASE_TARGET builds for another target, e.g. universal-apple-darwin.
 const bundles = process.env.TRONICCAD_RELEASE_BUNDLES ? ["--bundles", process.env.TRONICCAD_RELEASE_BUNDLES] : ["--no-bundle"];
 const targetTriple = process.env.TRONICCAD_RELEASE_TARGET ? ["--target", process.env.TRONICCAD_RELEASE_TARGET] : [];
-execFileSync(process.platform === "win32" ? "npx.cmd" : "npx", ["tauri", "build", ...bundles, ...targetTriple], {
+// TRONICCAD_RELEASE_CONFIG adds build settings, e.g. the base library (scripts/setup.mjs).
+const config = process.env.TRONICCAD_RELEASE_CONFIG ? ["--config", process.env.TRONICCAD_RELEASE_CONFIG] : [];
+execFileSync(process.platform === "win32" ? "npx.cmd" : "npx", ["tauri", "build", ...bundles, ...targetTriple, ...config], {
   cwd: join(repo, "apps/desktop"),
   stdio: "inherit",
   shell: process.platform === "win32",

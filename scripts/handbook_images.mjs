@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const desktop = join(repo, "apps/desktop");
 const lib = await import(pathToFileURL(join(desktop, "e2e/lib.mjs")).href);
-const { answerDialogsWith, cleanUp, invoke, launch, selectLanguage, useIsolatedData, wait } = lib;
+const { answerDialogsWith, cleanUp, launch, selectLanguage, useIsolatedData, wait } = lib;
 
 const LANGUAGES = process.argv.slice(2).length ? process.argv.slice(2) : ["de-DE", "en-US", "fr-FR", "zh-CN"];
 const QUALITY = 72;
@@ -47,28 +47,15 @@ async function pictures(language, port) {
     const rail = (key) => page.locator("nav.rail").getByRole("button", { name: t(key), exact: true });
     await shot("start");
 
-    // The NE555 example in a temporary folder.
+    // The NE555 example in a temporary folder: a finished project, placed and routed.
     await answerDialogsWith(page, root);
-    await page.getByText(t("welcome.examples.ne555_blinker.title"), { exact: true }).click();
+    await page.getByText(t("welcome.examples.ne555_wechselblinker.title"), { exact: true }).click();
     await page.getByRole("button", { name: t("newProject.chooseLocation") }).click();
     await page.getByText(root, { exact: true }).waitFor();
     await shot("tutorial-new");
     await page.getByRole("button", { name: t("newProject.create"), exact: true }).click();
     await rail("modules.schematic").waitFor();
     await page.waitForFunction(() => !document.querySelector(".modal"));
-
-    // R1 carbon film, R2 and R3 metal film: the 3D picture shows both kinds.
-    const view = await invoke(page, "schematic_view", { sheet: 1 });
-    const sheet = view.sheet ?? view.sheets?.[0];
-    const footprints = { R1: "axial:r_carbon_0.5w_p12.70", R2: "axial:r_metal_0207_p10.16", R3: "axial:r_metal_0207_p10.16" };
-    for (const component of sheet.components) {
-      const footprint = footprints[component.reference];
-      if (!footprint) continue;
-      await invoke(page, "schematic_apply", {
-        viewSheet: 1,
-        command: { type: "set_footprint", sheet: 1, id: component.id, footprint },
-      });
-    }
 
     await rail("modules.schematic").click();
     await page.getByRole("button", { name: t("schematic.fit") }).click();
@@ -86,18 +73,6 @@ async function pictures(language, port) {
     await report.getByRole("button").last().click();
     await report.waitFor({ state: "detached" });
 
-    // Onto the board, in the order of the schematic (mm from its corner).
-    const places = { U1: [25, 20], R1: [11, 8], R2: [11, 17], C1: [11, 28], C2: [25, 33], R3: [40, 10], D1: [40, 25] };
-    const pcb = await invoke(page, "pcb_view", {});
-    const outline = pcb.board.outline;
-    const left = Math.min(...outline.map((p) => p.x));
-    const top = Math.min(...outline.map((p) => p.y));
-    for (const part of pcb.board.footprints) {
-      const place = places[part.reference];
-      if (!place) continue;
-      const delta = { x: left + place[0] * 1e6 - part.at.x, y: top + place[1] * 1e6 - part.at.y };
-      await invoke(page, "pcb_apply", { command: { type: "move", ids: [part.id], delta } });
-    }
     // Shown again from the backend's state.
     await rail("modules.schematic").click();
     await rail("modules.pcb").click();

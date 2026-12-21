@@ -25,6 +25,7 @@ impl Bench {
                 rotation: Default::default(),
                 mirror: false,
                 footprint: None,
+                slot: None,
             })
             .unwrap()
             .created[0]
@@ -438,6 +439,7 @@ fn finds_duplicate_references_across_sheets() {
             rotation: Default::default(),
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap()
         .created[0];
@@ -529,4 +531,69 @@ fn the_result_is_deterministic() {
     b.place("device:resistor", 0, 0);
     b.place("logic:not", 30, 0);
     assert_eq!(check(b.0.doc()), check(b.0.doc()));
+}
+
+/// Supply symbols of the TronicCAD library come from KiCad, whose power
+/// symbols have a power input pin. They supply their net all the same.
+#[test]
+fn a_library_supply_symbol_with_a_power_input_pin_supplies_its_net() {
+    let mut b = Bench::new();
+    let mut library_5v = builtin().into_iter().find(|s| s.id == "supply:5v").unwrap();
+    library_5v.id = "lib:+5V".to_owned();
+    for pin in &mut library_5v.pins {
+        pin.kind = tronic_schematic::PinKind::PowerIn;
+    }
+    let mut library_gnd = builtin()
+        .into_iter()
+        .find(|s| s.id == "supply:gnd")
+        .unwrap();
+    library_gnd.id = "lib:GND".to_owned();
+    for pin in &mut library_gnd.pins {
+        pin.kind = tronic_schematic::PinKind::PowerIn;
+    }
+    b.0.add_symbols([library_5v, library_gnd]);
+    let reg = b.place("power:7805", 0, 0);
+    let vcc = b.place("lib:+5V", 14, -4);
+    let gnd = b.place("lib:GND", 0, 16);
+    b.wire(b.pin(reg, "3"), b.pin(vcc, "1"));
+    b.wire(b.pin(reg, "2"), b.pin(gnd, "1"));
+    let input = b.place("supply:12v", -14, -4);
+    b.wire(b.pin(input, "1"), b.pin(reg, "1"));
+    assert!(!b.has("missing_supply"), "{:?}", b.codes());
+}
+
+/// The library's power flag: a supply symbol whose pin is an output. It tells
+/// the check that a net is supplied and names nothing.
+#[test]
+fn power_flags_supply_their_nets_without_joining_them() {
+    let mut b = Bench::new();
+    let flag = {
+        let mut flag = (*b.0.doc().symbols["supply:vcc"]).clone();
+        flag.id = "own:PWR_FLAG".into();
+        flag.default_value = "PWR_FLAG".into();
+        flag.pins[0].kind = tronic_schematic::PinKind::PowerOut;
+        flag
+    };
+    b.0.add_symbols([flag]);
+    let mut nets = Vec::new();
+    for (x, name) in [(0, "A"), (20, "B")] {
+        let id = b.place("own:PWR_FLAG", x, 0);
+        let at = b.pin(id, "1");
+        b.label(at, name, LabelKind::Local);
+        nets.push(id);
+    }
+    let connectivity = tronic_schematic::Connectivity::analyze(b.0.doc());
+    let net = |id| connectivity.net_of_pin(id, 0).unwrap();
+    assert_ne!(net(nets[0]).name, net(nets[1]).name);
+    assert!(!net(nets[0]).name.contains("PWR_FLAG"));
+    assert!(net(nets[0]).supply_names.is_empty());
+
+    // A part's supply pin on a flagged net is supplied.
+    let vcc = b.pin(nets[0], "1");
+    let gate = b.place("logic:not", 0, 30);
+    let supply = b.pin(gate, "3");
+    b.wire(vcc, supply);
+    assert!(!check(b.0.doc())
+        .iter()
+        .any(|v| v.code == "missing_supply" && v.at == supply));
 }

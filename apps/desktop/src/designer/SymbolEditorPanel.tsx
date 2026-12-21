@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { icons } from "../components/icons";
 import { backend, DatasheetReply, FootprintEntry, TightPads, WritableLibraries, WritableLibrary } from "../api/backend";
+import { adoptNotice } from "./adopt";
 import { Modal } from "../components/dialogs";
 import { errorMessage, hasCode } from "../components/format";
+import { useLibraryState } from "../components/useLibraryState";
 import { SymbolPreview } from "../components/Preview";
 import { BodyPicture, FootprintPicture } from "../footprint/Pictures";
 import type { BodySpec, EditedFootprint, FootprintListEntry } from "../footprint/types";
-import { partName } from "../schematic/LibraryPanel";
-import { PinKind, SymbolDef } from "../schematic/types";
+import { PinKind, SymbolDef, SymbolUnit } from "../schematic/types";
 import { ChosenFolder, LibrarySetupDialog } from "../settings/LibrarySetupDialog";
 import { DatasheetAssistant } from "./DatasheetAssistant";
 import type { SymbolListEntry } from "./editorTypes";
@@ -16,6 +18,8 @@ import { isWebLink, PadDef, readMm } from "./model";
 import { pinoutSymbol } from "./pinouts";
 import { bodyFor, Candidate, reviewCandidates, stillToCheck, withoutEntries } from "./review";
 import { boxSymbol, DrawnSymbol, symbolProblem } from "./symbol";
+import { UnitBar } from "./UnitBar";
+import { addUnit, copyUnit, drawingOf, FIRST_SHEET, removeUnit, Sheet, unitsProblem, withDrawing } from "./units";
 import { SymbolEditor } from "./SymbolEditor";
 
 const NM = 1_000_000;
@@ -47,9 +51,12 @@ export interface PendingFootprint {
   /** Its name, and so its file name in the library. */
   name: string;
   pads: PadDef[];
+  /** The printed outline; the 3D body too if `hasBody`. */
   body: BodySpec;
+  /** Whether the sizes come from the datasheet, not from the pads. */
+  hasBody: boolean;
   package?: { dimensions: Record<string, unknown>; density: import("../api/backend").Density };
-  /** A 3D model file; without one the body is drawn as a box. */
+  /** A 3D model file. */
   model: { path: string; scale: string; zOffset: string } | null;
 }
 
@@ -90,31 +97,51 @@ const asSymbol = (fields: Fields, drawn: DrawnSymbol): SymbolDef =>
  */
 function CopyOf(props: { onCopy: (id: string, label: string) => void }) {
   const { t } = useTranslation();
-  const [symbols, setSymbols] = useState<SymbolDef[] | null>(null);
   const [text, setText] = useState("");
-  const load = () => {
-    if (symbols) return;
-    backend.schematic
-      .library()
-      .then((list) => setSymbols(list.filter((symbol) => symbol.kind === "part" && !symbol.id.startsWith("own:"))))
-      .catch(() => setSymbols([]));
-  };
-  const labelled = (symbols ?? []).map((symbol) => ({ symbol, label: partName(t, symbol) }));
-  const found = labelled.find((entry) => entry.label === text.trim());
+  // Parts of the TronicCAD library and the sources, found as you type.
+  const [found, setFound] = useState<{ id: string; label: string }[]>([]);
+  const { revision, reading } = useLibraryState();
+  useEffect(() => {
+    const term = text.trim();
+    if (term.length < 2) {
+      setFound([]);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      backend.sources
+        .search(term)
+        .then((hits) => {
+          if (!active) return;
+          setFound(hits.filter((hit) => hit.skipped === null).map((hit) => ({ id: hit.id, label: `${hit.name} (${hit.library})` })));
+        })
+        .catch(() => active && setFound([]));
+    }, 200);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [text, revision]);
+  const chosen = found.find((entry) => entry.label === text.trim());
   return (
-    <details className="builtin-copy" onToggle={load}>
+    <details className="builtin-copy">
       <summary>{t("designer.copy.title")}</summary>
       <p className="muted hint">{t("designer.copy.hint")}</p>
+      {reading && (
+        <p className="muted" role="status">
+          {t("libraries.base.indexing")}
+        </p>
+      )}
       <label className="field">
         <span>{t("designer.copy.part")}</span>
-        <input list="designer-builtin-parts" value={text} onFocus={load} onChange={(event) => setText(event.target.value)} />
+        <input list="designer-builtin-parts" value={text} onChange={(event) => setText(event.target.value)} />
         <datalist id="designer-builtin-parts">
-          {labelled.map((entry) => (
-            <option key={entry.symbol.id} value={entry.label} />
+          {found.map((entry) => (
+            <option key={entry.id} value={entry.label} />
           ))}
         </datalist>
       </label>
-      <button type="button" disabled={!found} onClick={() => found && props.onCopy(found.symbol.id, found.label)}>
+      <button type="button" disabled={!chosen} onClick={() => chosen && props.onCopy(chosen.id, chosen.label)}>
         {t("designer.copy.load")}
       </button>
     </details>
@@ -127,13 +154,25 @@ function CopyOf(props: { onCopy: (id: string, label: string) => void }) {
  * and 3D model on the right. Footprints are made in the footprint editor;
  * one from a datasheet import is saved together with the symbol.
  */
-export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintEditor?: (id: string | null) => void }) {
+export function SymbolEditorPanel(props: {
+  onSaved: () => void;
+  onOpenFootprintEditor?: (id: string | null) => void;
+  /** A symbol to open at the start: one's own as it is, another as a copy. */
+  start?: string | null;
+  /** The symbol the open project uses, opened as a copy: after saving, the project moves onto the copy. */
+  adopt?: string | null;
+  /** Called when parts of the open project moved onto the saved copy. */
+  onAdopted?: () => void;
+}) {
   const { t } = useTranslation();
   const [symbols, setSymbols] = useState<SymbolListEntry[]>([]);
   const [search, setSearch] = useState("");
   const [loaded, setLoaded] = useState<{ id: string; library: string } | null>(null);
   const [fields, setFields] = useState<Fields>(EMPTY_FIELDS);
   const [drawn, setDrawn] = useState<DrawnSymbol>({ graphics: [], pins: [] });
+  // The units A, B …; empty for a symbol in one piece, which `drawn` holds.
+  const [units, setUnits] = useState<SymbolUnit[]>([]);
+  const [sheet, setSheet] = useState<Sheet>(FIRST_SHEET);
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<PendingFootprint | null>(null);
   const [shown, setShown] = useState<EditedFootprint | null>(null);
@@ -165,9 +204,24 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
     setDirty(true);
   };
   const draw = (next: DrawnSymbol) => {
-    setDrawn(next);
+    if (units.length > 0) setUnits(withDrawing(units, sheet, next));
+    else setDrawn(next);
     setDirty(true);
   };
+  /** Another symbol on the canvas, in one piece or in units. */
+  const startDrawing = (next: DrawnSymbol, parts: SymbolUnit[] = []) => {
+    setDrawn(next);
+    setUnits(parts);
+    setSheet(FIRST_SHEET);
+  };
+  const changeUnits = (next: SymbolUnit[], shownUnit: number, alternate = false) => {
+    setUnits(next);
+    setSheet({ unit: Math.max(0, Math.min(shownUnit, next.length - 1)), alternate });
+    setDirty(true);
+    setProblem(null);
+  };
+  const onCanvas = drawingOf(drawn, units, sheet);
+  const otherPins = units.flatMap((unit, index) => (index === sheet.unit ? [] : unit.pins));
 
   const takeLibraries = (found: WritableLibraries) => {
     setLibraries(found);
@@ -217,7 +271,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
   const startNew = () => {
     setLoaded(null);
     setFields(EMPTY_FIELDS);
-    setDrawn({ graphics: [], pins: [] });
+    startDrawing({ graphics: [], pins: [] });
     setPending(null);
     setProposal(null);
     setDirty(false);
@@ -237,7 +291,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
       datasheet: symbol.part.datasheet ?? "",
       footprint: symbol.part.footprint ?? "",
     });
-    setDrawn({ graphics: structuredClone(symbol.graphics), pins: structuredClone(symbol.pins) });
+    startDrawing({ graphics: structuredClone(symbol.graphics), pins: structuredClone(symbol.pins) }, structuredClone(symbol.units ?? []));
     setPending(null);
     setProposal(null);
     setDirty(copyName !== null);
@@ -267,6 +321,29 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
       }
     });
 
+  // A symbol asked for from the schematic: one's own opens, another as a copy.
+  const [adoptFrom, setAdoptFrom] = useState<string | null>(props.adopt && !props.adopt.startsWith("own:") ? props.adopt : null);
+  const startId = props.start ?? null;
+  useEffect(() => {
+    if (!startId) return;
+    let current = true;
+    backend.symbolEditor
+      .load(startId)
+      .then((found) => {
+        if (!current || !found) return;
+        if (found.library) take(found.symbol, found.library, null);
+        else {
+          take(found.symbol, null, t("designer.copy.name", { name: found.symbol.name }));
+          setNotice(t("designer.copy.loaded", { name: found.symbol.name }));
+        }
+      })
+      .catch((error) => current && setProblem(errorMessage(t, error)));
+    return () => {
+      current = false;
+    };
+    // `take` only sets state; the start is read once.
+  }, [startId, t]);
+
   const takeProposal = async (reply: DatasheetReply) => {
     setProblem(null);
     setNotice(null);
@@ -278,7 +355,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
     const half = Math.ceil(part.pins.length / 2);
     setFields({ ...EMPTY_FIELDS, name: part.name, prefix: part.reference_prefix || "U", description: part.description });
     if (part.pins.length > 0) {
-      setDrawn(boxSymbol(part.pins.map((pin, index) => ({ number: pin.number, name: pin.name, kind: pin.kind as PinKind, side: index < half ? "left" : "right" }))));
+      startDrawing(boxSymbol(part.pins.map((pin, index) => ({ number: pin.number, name: pin.name, kind: pin.kind as PinKind, side: index < half ? "left" : "right" }))));
     }
     setDirty(true);
     let pads = part.pads;
@@ -286,7 +363,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
     if (pads.length === 0 && part.footprint?.kind === "template") pads = await backend.designer.template(part.footprint.template).catch(() => []);
     if (pads.length > 0) {
       const body = part.body ?? bodyFor(pads, "dual");
-      setPending({ name: part.name, pads, body: { ...body, color: DARK }, model: null });
+      setPending({ name: part.name, pads, body: { ...body, color: DARK }, hasBody: Boolean(part.body), model: null });
     }
   };
 
@@ -294,7 +371,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
   const loadEntry = async (entry: Candidate) => {
     setLoaded(null);
     setFields((current) => ({ ...EMPTY_FIELDS, prefix: current.prefix || "U", datasheet: current.datasheet, name: entry.name }));
-    setDrawn(pinoutSymbol(entry.pinout));
+    startDrawing(pinoutSymbol(entry.pinout));
     setProposal(null);
     setDirty(true);
     const tabled = entry.dimensions ? await previewOf(entry).catch(() => null) : null;
@@ -309,6 +386,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
       name: entry.name,
       pads,
       body: { ...body, color: DARK },
+      hasBody: tabled !== null,
       package: tabled && entry.dimensions ? { dimensions: tabled.dimensions, density: entry.dimensions.density } : undefined,
       model: null,
     });
@@ -385,7 +463,13 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
       setProblem(t("designer.datasheet.mustCheck"));
       return;
     }
-    const drawnProblem = symbolProblem(drawn);
+    const badUnit = unitsProblem(units);
+    if (badUnit) {
+      setSheet({ unit: Math.max(0, units.findIndex((unit) => unit.name.trim() === badUnit.unit.trim())), alternate: false });
+      setProblem(t("designer.units.problem", { unit: badUnit.unit, problem: t(`designer.symbol.problem.${badUnit.code}`, { number: badUnit.detail }) }));
+      return;
+    }
+    const drawnProblem = units.length > 0 ? null : symbolProblem(drawn);
     if (drawnProblem) {
       setProblem(t(`designer.symbol.problem.${drawnProblem.code}`, { number: drawnProblem.detail }));
       return;
@@ -411,9 +495,10 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
             pads: pending.pads,
             graphics: [],
             body: pending.body,
+            outlineOnly: !pending.hasBody,
             keepBodyOf: null,
             package: pending.package,
-            model: model ? { path: model.path, scale: scale ?? 1, zOffset: zOffset ?? 0 } : null,
+            model: model ? { path: model.path, scale: scale ?? 1, zOffset: zOffset ?? 0, offset: [0, 0, 0], rotate: [0, 0, 0] } : null,
             checkedProposal: proposal !== null && checked,
           },
           target,
@@ -437,6 +522,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
           datasheet,
           footprint,
           symbol: drawn,
+          units,
           checkedProposal: proposal !== null && checked,
         },
         target,
@@ -447,7 +533,14 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
       setProposal(null);
       setChecked(false);
       setDirty(false);
-      setNotice(t("designer.saved", { name: fields.name.trim(), library: selected ? libraryLabel(selected) : "" }));
+      let notice = t("designer.saved", { name: fields.name.trim(), library: selected ? libraryLabel(selected) : "" });
+      if (adoptFrom && adoptFrom !== saved.id) {
+        const report = await backend.adopt.symbol(adoptFrom, saved.id);
+        setAdoptFrom(null);
+        if (report.replaced.length > 0) props.onAdopted?.();
+        notice = `${notice} ${adoptNotice(t, report)}`;
+      }
+      setNotice(notice);
       props.onSaved();
     } catch (error) {
       if (hasCode(error, "designer.partExists")) setConfirm({ kind: "symbol" });
@@ -490,6 +583,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
                 name: variant,
                 pads,
                 body: { ...body, color: DARK },
+                outlineOnly: tabled === null,
                 package: tabled && entry.dimensions ? { dimensions: tabled.dimensions, density: entry.dimensions.density } : undefined,
               },
               model: null,
@@ -550,6 +644,42 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
     [ownFootprints, footprints],
   );
 
+  // Library files come in and go out here, for the library chosen below (decided 14.12.2026).
+  const reloadParts = async () => {
+    setSymbols(await backend.symbolEditor.list());
+    setOwnFootprints(await backend.footprintEditor.list().catch(() => []));
+    takeLibraries(await backend.libraries.writable());
+  };
+  const importFile = async () => {
+    setProblem(null);
+    setNotice(null);
+    try {
+      const path = await backend.pickOpenFile(t("fileFilter.library"), "troniclib");
+      if (!path) return;
+      const library = selected;
+      const report = await backend.designer.importLibrary(path, target);
+      await reloadParts();
+      const lines = [t("designer.list.imported", { library: library ? libraryLabel(library) : target, count: report.imported })];
+      if (report.existing.length) lines.push(t("designer.list.importExisting", { names: report.existing.join(", ") }));
+      if (report.invalid.length) lines.push(t("designer.list.importInvalid", { names: report.invalid.join(", ") }));
+      setNotice(lines.join(" "));
+    } catch (error) {
+      setProblem(errorMessage(t, error));
+    }
+  };
+  const exportFile = async () => {
+    setProblem(null);
+    setNotice(null);
+    try {
+      const path = await backend.pickSaveFile(t("fileFilter.library"), "troniclib");
+      if (!path) return;
+      const count = await backend.designer.exportLibrary(path, target);
+      setNotice(t("designer.list.exported", { count, path }));
+    } catch (error) {
+      setProblem(errorMessage(t, error));
+    }
+  };
+
   const pendingPath = pending && selected ? joinPath(selected.path, "footprints", `${fileStem(pending.name) || "?"}.tronicfp`) : null;
   const shownOwn = shown?.library ? ownFootprints.find((entry) => entry.id === footprintId) : undefined;
   const onLeave = useCallback(() => setLeave(null), []);
@@ -561,6 +691,12 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
         <div className="editor-list-actions">
           <button type="button" onClick={() => guarded(startNew)}>
             {t("designer.list.new")}
+          </button>
+          <button type="button" title={t("designer.list.importHint")} onClick={() => void importFile()}>
+            {t("designer.list.import")}
+          </button>
+          <button type="button" title={t("designer.list.exportHint")} onClick={() => void exportFile()}>
+            {t("designer.list.export")}
           </button>
         </div>
         <CopyOf onCopy={copy} />
@@ -611,7 +747,32 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
       </aside>
 
       <section className="editor-main" aria-label={t("designer.symbol.title")}>
-        <SymbolEditor value={drawn} onChange={draw} />
+        <UnitBar
+          units={units}
+          sheet={sheet}
+          onSheet={setSheet}
+          onAdd={() => {
+            const next = addUnit(drawn, units);
+            changeUnits(next, next.length - 1);
+          }}
+          onCopy={() => changeUnits(copyUnit(units, sheet.unit), units.length)}
+          onRemove={() => {
+            const left = removeUnit(drawn, units, sheet.unit);
+            setDrawn(left.single);
+            changeUnits(left.units, sheet.unit);
+          }}
+          onRename={(name) => changeUnits(units.map((unit, index) => (index === sheet.unit ? { ...unit, name } : unit)), sheet.unit, sheet.alternate)}
+          onAlternate={(present) =>
+            changeUnits(
+              units.map((unit, index) =>
+                index === sheet.unit ? { ...unit, alternate: present ? structuredClone({ graphics: unit.graphics, pins: unit.pins }) : null } : unit,
+              ),
+              sheet.unit,
+              present,
+            )
+          }
+        />
+        <SymbolEditor key={`${sheet.unit}-${sheet.alternate}`} value={onCanvas} onChange={draw} otherPins={otherPins} />
       </section>
 
       <aside className="editor-props" aria-label={t("designer.properties")}>
@@ -702,7 +863,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
         <h3>{t("designer.preview")}</h3>
         <div className="editor-previews">
           <figure>
-            <SymbolPreview symbol={asSymbol(fields, drawn)} label={t("designer.previewSymbol")} width={220} height={150} />
+            <SymbolPreview symbol={asSymbol(fields, onCanvas)} label={t("designer.previewSymbol")} width={220} height={150} />
             <figcaption>{t("designer.previewSymbol")}</figcaption>
           </figure>
           {pending && (
@@ -711,10 +872,12 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
                 <FootprintPicture pads={pending.pads} graphics={[]} label={t("designer.previewFootprint")} />
                 <figcaption>{t("designer.previewFootprint")}</figcaption>
               </figure>
-              <figure>
-                <BodyPicture pads={pending.pads} body={pending.body} label={t("designer.preview3d")} />
-                <figcaption>{t("designer.preview3d")}</figcaption>
-              </figure>
+              {pending.hasBody && (
+                <figure>
+                  <BodyPicture pads={pending.pads} body={pending.body} label={t("designer.preview3d")} />
+                  <figcaption>{t("designer.preview3d")}</figcaption>
+                </figure>
+              )}
             </>
           )}
           {!pending && shown && (
@@ -723,10 +886,12 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
                 <FootprintPicture pads={shown.pads} graphics={shown.graphics} label={t("designer.previewFootprint")} />
                 <figcaption>{t("designer.previewFootprint")}</figcaption>
               </figure>
-              <figure>
-                <BodyPicture pads={shown.pads} body={shown.body} label={t("designer.preview3d")} />
-                <figcaption>{t("designer.preview3d")}</figcaption>
-              </figure>
+              {shown.hasBody && (
+                <figure>
+                  <BodyPicture pads={shown.pads} body={shown.body} label={t("designer.preview3d")} />
+                  <figcaption>{t("designer.preview3d")}</figcaption>
+                </figure>
+              )}
             </>
           )}
         </div>
@@ -788,7 +953,7 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
                 <dt>{t("designer.paths.footprint")}</dt>
                 <dd className="selectable">{shownOwn?.file ?? shown.file ?? footprintId}</dd>
                 <dt>{t("designer.paths.model")}</dt>
-                <dd className="selectable">{shown.model?.path ?? t("designer.paths.bodyOnly")}</dd>
+                <dd className="selectable">{shown.model?.path ?? t(shown.hasBody ? "designer.paths.bodyOnly" : "view3d.none")}</dd>
               </dl>
             )}
             {footprintId && !shown && <p className="muted hint">{t("designer.fields.footprintUnknown")}</p>}
@@ -808,6 +973,11 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
         {notice && (
           <p className="designer-notice" role="status">
             {notice}
+          </p>
+        )}
+        {adoptFrom && (
+          <p className="designer-notice" data-testid="adopt-hint">
+            {t("adopt.hint", { id: adoptFrom })}
           </p>
         )}
         <h3>{t("designer.library.title")}</h3>
@@ -835,7 +1005,8 @@ export function SymbolEditorPanel(props: { onSaved: () => void; onOpenFootprintE
           </p>
         )}
         <div className="sim-actions">
-          <button type="button" className="primary" disabled={!fields.name.trim() || drawn.pins.length === 0} onClick={() => void save()}>
+          <button type="button" className="primary" disabled={!fields.name.trim() || (units.length > 0 ? units.every((unit) => unit.pins.length === 0) : drawn.pins.length === 0)} onClick={() => void save()}>
+            {icons.save}
             {pending ? t("designer.saveBoth") : t("designer.save")}
           </button>
         </div>

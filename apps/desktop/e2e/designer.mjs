@@ -83,6 +83,25 @@ try {
     assert(await props().getByRole("radio", { name: "SMD" }).isChecked(), "still SMD");
   });
 
+  await step("pads get rounded corners, sloping sides and any angle", async () => {
+    const choose = async (index, look) => {
+      await page.getByTestId("footprint-pad-table").locator("tbody tr").nth(index).locator("input").first().click();
+      await page.getByTestId("pad-look").selectOption(look);
+    };
+    const set = async (label, value) => {
+      const field = page.getByRole("group", { name: "Pad", exact: true }).getByLabel(label, { exact: true });
+      await field.fill(value);
+      await field.press("Enter");
+    };
+    await choose(0, "rounded");
+    await set("Eckenradius", "0,3");
+    await choose(1, "trapezoid");
+    await set("Unten breiter", "0,4");
+    await choose(2, "oblong");
+    await set("Winkel (°)", "15,5");
+    await page.screenshot({ path: join(artifacts, "designer-pad-forms.png") });
+  });
+
   await step("the footprint is saved with its 3D model", async () => {
     await answerDialogsWith(page, model);
     await props().getByRole("button", { name: "Auswählen …" }).click();
@@ -95,6 +114,8 @@ try {
     const stored = JSON.parse(readFileSync(join(ownLibrary, "footprints", "Mein Sensor.tronicfp"), "utf8"));
     const footprint = stored.footprint ?? stored;
     assert(footprint.pads.length === 4 && footprint.pads.every((pad) => pad.drill === null), "four SMD pads");
+    const forms = footprint.pads.map((pad) => [pad.shape, pad.corner ?? 0, pad.taper_x ?? 0, pad.angle ?? 0].join());
+    assert(forms[0] === "rect,300000,0,0" && forms[1] === "rect,0,400000,0" && forms[2] === "oblong,0,0,15500", JSON.stringify(forms));
     assert((footprint.graphics ?? []).some((g) => g.layer === "silk" && g.shape.type === "rect"), JSON.stringify(footprint.graphics));
     for (const language of ["en-US", "zh-CN", "fr-FR", "de-DE"]) {
       await selectLanguage(page, language);
@@ -162,6 +183,35 @@ try {
     await dialog.getByRole("button", { name: "Ersetzen" }).click();
     await notice().filter({ hasText: "„Mein Sensor“ ist in der Bibliothek „Eigene Bibliothek“ gespeichert." }).waitFor();
     assert((await invoke(page, "own_library_list")).length === 1, "still one part");
+  });
+
+  await step("the part editor exports a library file and imports it, replacing nothing", async () => {
+    const file = join(root, "Austausch.troniclib");
+    await answerDialogsWith(page, file);
+    await page.getByRole("button", { name: "Exportieren …", exact: true }).click();
+    await notice().filter({ hasText: `Exportierte Bauteile: 1, Datei „${file}“.` }).waitFor();
+    const exported = JSON.parse(readFileSync(file, "utf8"));
+    assert(exported.format === "troniclibrary", "a TronicCAD library file");
+    assert(exported.symbols.length === 1 && exported.footprints.length === 1, "the part with its footprint");
+    assert(exported.footprints[0].model, "and its 3D model");
+
+    // The same file again: the part is there already and stays as it is.
+    await page.getByRole("button", { name: "Importieren …", exact: true }).click();
+    await notice().filter({ hasText: "Übernommene Bauteile in „Eigene Bibliothek“: 0. Schon vorhanden, nicht ersetzt: Mein Sensor." }).waitFor();
+
+    // A part under another name comes in with its footprint.
+    exported.symbols[0].name = "Sensor aus Datei";
+    const renamed = join(root, "Umbenannt.troniclib");
+    writeFileSync(renamed, JSON.stringify(exported));
+    await answerDialogsWith(page, renamed);
+    await page.getByRole("button", { name: "Importieren …", exact: true }).click();
+    await notice().filter({ hasText: "Übernommene Bauteile in „Eigene Bibliothek“: 1." }).waitFor();
+    await page.getByTestId("symbol-list").getByText("Sensor aus Datei", { exact: true }).waitFor();
+    assert(existsSync(join(ownLibrary, "symbols", "Sensor aus Datei.tronicsym")), "the symbol is in the own library");
+    assert(existsSync(join(ownLibrary, "footprints", "Sensor aus Datei.tronicfp")), "and its footprint");
+    await page.screenshot({ path: join(artifacts, "designer-02a-import.png") });
+    // Not needed below, where the own library is counted.
+    await invoke(page, "own_library_delete", { id: "own:Sensor aus Datei", library: "own" });
   });
 
   await step("a new library is made from the symbol editor and chosen at once", async () => {
@@ -259,6 +309,9 @@ try {
     const part = board.footprints.find((f) => f.reference === "U1");
     assert(part?.footprint === "Mein Sensor", JSON.stringify(board.footprints));
     assert(board.pads.filter((pad) => pad.reference === "U1").length === 4, "four pads on the board");
+    const pads = board.pads.filter((pad) => pad.reference === "U1");
+    assert(pads[0].corner === 300_000 && pads[1].taper_x === 400_000 && pads[2].angle === 15_500, JSON.stringify(pads));
+    await page.screenshot({ path: join(artifacts, "designer-board-forms.png") });
     const scene = await invoke(page, "view3d_scene");
     assert(JSON.stringify(scene).includes("sensor") || JSON.stringify(scene).includes("Mein Sensor"), "the 3D model is used");
   });

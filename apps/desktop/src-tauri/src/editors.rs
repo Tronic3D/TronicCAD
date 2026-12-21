@@ -8,14 +8,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use tauri::State;
 use tronic_library::{
-    build_footprint, builtin, check_drawn, footprint_group, footprints, mount_of, BodySpec,
+    build_footprint, builtin, check_drawn, compose_units, footprint_group, mount_of, BodySpec,
     DrawnSymbol, FootprintDesign, Mount, PackageGroup, TablePackage, TightPads,
 };
-use tronic_pcb::{graphics_or_legacy, FootprintDef, FootprintGraphic, PadDef};
+use tronic_pcb::{graphics_or_legacy, FootprintDef, FootprintGraphic, Opening, PadDef};
 use tronic_project::library_folder::{self, Contents, ModelSource};
 use tronic_schematic::{
     check_link, usable_filter, validate_symbol, EditCommand, ElementId, FootprintAssignment,
-    PartInfo, SymbolDef, SymbolKind, MAX_FILTERS, MAX_KEYWORDS,
+    Graphic, PartInfo, SymbolDef, SymbolKind, SymbolUnit, MAX_FILTERS, MAX_KEYWORDS,
 };
 
 use crate::error::CommandError;
@@ -122,6 +122,17 @@ pub struct EditedSymbol {
     file: Option<String>,
 }
 
+impl EditedSymbol {
+    /// One of the user's own symbols, not a copy of another.
+    pub(crate) fn is_own(&self) -> bool {
+        self.library.is_some()
+    }
+
+    pub(crate) fn into_symbol(self) -> SymbolDef {
+        self.symbol
+    }
+}
+
 pub(crate) fn symbol_editor_load_in(
     state: &AppState,
     id: &str,
@@ -145,6 +156,15 @@ pub(crate) fn symbol_editor_load_in(
     let found = match builtin().into_iter().find(|symbol| symbol.id == id) {
         Some(symbol) => Some(symbol),
         None => crate::sources::kicad_symbol(state, id)?,
+    };
+    // A symbol kept only in the open project, such as one that came with an
+    // import: opened, it is a copy, as with footprints.
+    let found = match found {
+        Some(symbol) => Some(symbol),
+        None => locked(&state.session)?
+            .as_ref()
+            .and_then(|session| session.schematic().symbols.get(id))
+            .map(|symbol| symbol.as_ref().clone()),
     };
     Ok(found.map(|symbol| EditedSymbol {
         symbol,
@@ -179,7 +199,10 @@ pub struct SymbolSpec {
     datasheet: Option<String>,
     #[serde(default)]
     footprint: Option<String>,
+    /// The whole symbol; made from the units where there are any.
     symbol: DrawnSymbol,
+    #[serde(default)]
+    units: Vec<SymbolUnit>,
     /// The user has checked a model's proposal it came from.
     #[serde(default)]
     checked_proposal: bool,
@@ -196,11 +219,42 @@ pub struct SymbolSaved {
     symbols: Vec<SymbolListEntry>,
 }
 
-/// Every pin of a symbol needs a pad of the same number.
+/// Checks one unit as it was drawn, both forms, and trims its names.
+fn check_unit(unit: &mut SymbolUnit) -> Result<(), CommandError> {
+    let name = unit.name.trim().to_owned();
+    let bad = || CommandError::new("designer.badUnit").with("unit", name.as_str());
+    if name.is_empty() || !plain_text(&name, 16) || name.contains(char::is_whitespace) {
+        return Err(bad());
+    }
+    let tidy = |graphics: &[Graphic], pins: &mut Vec<tronic_schematic::PinDef>| {
+        for pin in pins.iter_mut() {
+            pin.number = pin.number.trim().to_owned();
+        }
+        check_drawn(&DrawnSymbol {
+            graphics: graphics.to_vec(),
+            pins: pins.clone(),
+        })
+        .map_err(|error| drawn_error(error).with("unit", name.as_str()))
+    };
+    tidy(&unit.graphics, &mut unit.pins)?;
+    if let Some(alternate) = &mut unit.alternate {
+        tidy(&alternate.graphics, &mut alternate.pins)?;
+        let numbers = |pins: &[tronic_schematic::PinDef]| -> BTreeSet<String> {
+            pins.iter().map(|pin| pin.number.clone()).collect()
+        };
+        if numbers(&alternate.pins) != numbers(&unit.pins) {
+            return Err(CommandError::new("designer.alternatePins").with("unit", name.as_str()));
+        }
+    }
+    unit.name = name;
+    Ok(())
+}
+
+/// Every pin of a symbol needs its pad.
 fn pins_have_pads(symbol: &DrawnSymbol, footprint: &FootprintDef) -> Result<(), CommandError> {
     for pin in &symbol.pins {
         let number = pin.number.trim();
-        if !footprint.pads.iter().any(|pad| pad.number == number) {
+        if footprint.pad_of_pin(number, symbol.pins.len()).is_none() {
             return Err(CommandError::new("designer.pinWithoutPad").with("number", number));
         }
     }
@@ -209,10 +263,16 @@ fn pins_have_pads(symbol: &DrawnSymbol, footprint: &FootprintDef) -> Result<(), 
 
 pub(crate) fn symbol_editor_save_in(
     state: &AppState,
-    spec: SymbolSpec,
+    mut spec: SymbolSpec,
     library: Option<String>,
     replace: bool,
 ) -> Result<SymbolSaved, CommandError> {
+    if !spec.units.is_empty() {
+        for unit in &mut spec.units {
+            check_unit(unit)?;
+        }
+        spec.symbol = compose_units(&spec.units);
+    }
     let id = part_id(&spec.name)?;
     let prefix = spec.reference_prefix.trim();
     if prefix.is_empty()
@@ -236,7 +296,10 @@ pub(crate) fn symbol_editor_save_in(
     if filters.len() > MAX_FILTERS || !filters.iter().all(|filter| usable_filter(filter)) {
         return Err(CommandError::new("designer.badFilter"));
     }
-    check_drawn(&spec.symbol).map_err(drawn_error)?;
+    // Units beside each other may reach further than one drawing.
+    if spec.units.is_empty() {
+        check_drawn(&spec.symbol).map_err(drawn_error)?;
+    }
     let footprint = match spec.footprint.as_deref().map(str::trim) {
         Some(footprint) if !footprint.is_empty() => {
             let find = crate::sources::finder_with(state, false)?;
@@ -255,6 +318,7 @@ pub(crate) fn symbol_editor_save_in(
     let name = spec.name.trim().to_owned();
     let value = spec.value.trim();
     let symbol = SymbolDef {
+        units: spec.units,
         id: id.clone(),
         name: name.clone(),
         category: "custom".to_owned(),
@@ -432,13 +496,68 @@ pub fn footprint_editor_list(
 }
 
 /// Where a footprint's model is and how it sits.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelPlacement {
-    path: PathBuf,
+    pub(crate) path: PathBuf,
     scale: f32,
     z_offset: f32,
+    /// Shift in millimetres, x and y with Y up, z upwards.
+    #[serde(default)]
+    offset: [f32; 3],
+    /// Turn in degrees about X, then Y, then Z.
+    #[serde(default)]
+    rotate: [f32; 3],
 }
+
+impl ModelPlacement {
+    fn of(path: PathBuf, model: &library_folder::ModelRef) -> Self {
+        // A packed file is shown as it is on the disk.
+        let path = crate::own_library::model_file(path.clone()).map_or(path, |(found, _)| found);
+        Self {
+            path,
+            scale: model.scale,
+            z_offset: model.z_offset,
+            offset: model.offset,
+            rotate: model.rotate,
+        }
+    }
+
+    fn reference(&self) -> library_folder::ModelRef {
+        library_folder::ModelRef {
+            file: self
+                .path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            scale: self.scale,
+            z_offset: self.z_offset,
+            offset: self.offset,
+            rotate: self.rotate,
+        }
+    }
+
+    /// Checks the numbers and the path, and reads the model once, so that
+    /// one that cannot be used is reported here.
+    fn check(&self) -> Result<(), CommandError> {
+        let finite = self
+            .offset
+            .iter()
+            .chain(&self.rotate)
+            .all(|value| value.is_finite() && value.abs() <= MAX_PLACEMENT);
+        if !(self.scale.is_finite() && self.scale > 0.0 && self.z_offset.is_finite() && finite) {
+            return Err(CommandError::new("model.invalidPlacement"));
+        }
+        if !self.path.is_absolute() {
+            return Err(CommandError::new("designer.modelPath"));
+        }
+        read_model(&self.path)?;
+        Ok(())
+    }
+}
+
+/// Larger shifts (mm) and turns (degrees) are typing errors.
+const MAX_PLACEMENT: f32 = 1000.0;
 
 /// A footprint opened in the editor.
 #[derive(Debug, Serialize)]
@@ -451,7 +570,11 @@ pub struct EditedFootprint {
     file: Option<String>,
     pads: Vec<PadDef>,
     graphics: Vec<FootprintGraphic>,
+    openings: Vec<Opening>,
     body: BodySpec,
+    /// Whether the footprint has a 3D body; otherwise `body` only suggests a
+    /// size.
+    has_body: bool,
     /// Whether the 3D body is more than a plain box, such as leads from a
     /// dimension table; it is kept unless the body is changed.
     shaped_body: bool,
@@ -495,11 +618,13 @@ fn edited(
     file: Option<String>,
     model: Option<ModelPlacement>,
 ) -> EditedFootprint {
-    let shaped_body =
-        footprint.body.len() > 1 || footprint.body.iter().any(|part| part.shape.is_some());
+    let solids = footprint.solids();
+    let has_body = !solids.is_empty();
+    let shaped_body = solids.len() > 1 || solids.iter().any(|part| part.shape.is_some());
     EditedFootprint {
         graphics: graphics_or_legacy(&footprint),
         body: body_of(&footprint),
+        has_body,
         shaped_body,
         group: footprint_group(&footprint),
         mount: mount_text(mount_of(&footprint)),
@@ -508,6 +633,7 @@ fn edited(
         library,
         file,
         pads: footprint.pads,
+        openings: footprint.openings,
         model,
     }
 }
@@ -525,11 +651,10 @@ pub(crate) fn footprint_editor_load_in(
             .into_iter()
             .find(|stored| stored.footprint.id == id)
         {
-            let model = stored.model.as_ref().map(|model| ModelPlacement {
-                path: Contents::model_path(&library.path, model),
-                scale: model.scale,
-                z_offset: model.z_offset,
-            });
+            let model = stored
+                .model
+                .as_ref()
+                .map(|model| ModelPlacement::of(Contents::model_path(&library.path, model), model));
             let file = path_text(
                 library
                     .path
@@ -546,7 +671,11 @@ pub(crate) fn footprint_editor_load_in(
     }
     let find = crate::sources::finder_with(state, false)?;
     if let Some(footprint) = find(id) {
-        return Ok(Some(edited(footprint, None, None, None)));
+        // A footprint of the TronicCAD library keeps its model in the copy.
+        let model = crate::base_library::index(state)
+            .and_then(|base| crate::base_library::model_ref(&base, id))
+            .map(|(path, model)| ModelPlacement::of(path, &model));
+        return Ok(Some(edited(footprint, None, None, model)));
     }
     // A footprint kept only in the open project, such as one that came with an
     // import: read from it, never written. Opened, it is a copy.
@@ -573,7 +702,12 @@ pub struct FootprintSpec {
     pads: Vec<PadDef>,
     #[serde(default)]
     graphics: Vec<FootprintGraphic>,
+    #[serde(default)]
+    openings: Vec<Opening>,
     body: BodySpec,
+    /// Without a 3D body: the part shows as its footprint only.
+    #[serde(default)]
+    outline_only: bool,
     /// Keeps the shaped 3D body of the footprint it was opened from.
     #[serde(default)]
     keep_body_of: Option<String>,
@@ -581,7 +715,7 @@ pub struct FootprintSpec {
     #[serde(default)]
     package: Option<TablePackage>,
     #[serde(default)]
-    model: Option<ModelPlacement>,
+    pub(crate) model: Option<ModelPlacement>,
     /// The user has checked a model's proposal it came from.
     #[serde(default)]
     checked_proposal: bool,
@@ -606,26 +740,21 @@ pub(crate) fn footprint_editor_save_in(
         name: spec.name.trim().to_owned(),
         pads: spec.pads,
         body: spec.body,
+        outline_only: spec.outline_only,
         package: spec.package,
         graphics: spec.graphics,
+        openings: spec.openings,
     };
     let (mut footprint, tight) =
         build_footprint(&id, &design, proposal_provenance(spec.checked_proposal))?;
     if let Some(original) = spec.keep_body_of.as_deref() {
         let find = crate::sources::finder_with(state, false)?;
-        if let Some(found) = find(original).filter(|found| !found.body.is_empty()) {
+        if let Some(found) = find(original).filter(|found| !found.solids().is_empty()) {
             footprint.body = found.body;
         }
     }
     if let Some(model) = &spec.model {
-        if !(model.scale.is_finite() && model.scale > 0.0 && model.z_offset.is_finite()) {
-            return Err(CommandError::new("model.invalidPlacement"));
-        }
-        if !model.path.is_absolute() {
-            return Err(CommandError::new("designer.modelPath"));
-        }
-        // Read now, so that a model that cannot be used is reported here.
-        read_model(&model.path)?;
+        model.check()?;
     }
     let target = target_library(state, library)?;
     for other in writable(state)?
@@ -660,6 +789,8 @@ pub(crate) fn footprint_editor_save_in(
             path: &placement.path,
             scale: placement.scale,
             z_offset: placement.z_offset,
+            offset: placement.offset,
+            rotate: placement.rotate,
         },
         None => ModelSource::None,
     };
@@ -682,6 +813,89 @@ pub fn footprint_editor_save(
     footprint_editor_save_in(&state, footprint, library, replace.unwrap_or(false))
 }
 
+/// What the footprint editor shows of a footprint in 3D: the part with its
+/// model or body on a plate, and the pads and print for that plate's face.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FootprintPreview {
+    scene: tronic_3d::Scene,
+    board: tronic_pcb::BoardView,
+    /// The model could not be read; the body shows instead, if there is one.
+    model_failed: bool,
+}
+
+pub(crate) fn footprint_editor_preview_in(
+    state: &AppState,
+    spec: FootprintSpec,
+) -> Result<FootprintPreview, CommandError> {
+    if spec.pads.len() > MAX_GROUP_PADS {
+        return Err(CommandError::new("designer.tooManyPads"));
+    }
+    let id = "preview".to_owned();
+    let design = FootprintDesign {
+        name: spec.name.trim().to_owned(),
+        pads: spec.pads,
+        body: spec.body,
+        outline_only: spec.outline_only,
+        package: spec.package,
+        graphics: spec.graphics,
+        openings: spec.openings,
+    };
+    let (mut footprint, _) = build_footprint(&id, &design, provenance())?;
+    if let Some(original) = spec.keep_body_of.as_deref() {
+        let find = crate::sources::finder_with(state, false)?;
+        if let Some(found) = find(original).filter(|found| !found.solids().is_empty()) {
+            footprint.body = found.body;
+        }
+    }
+    let mut model_failed = false;
+    if let Some(placement) = &spec.model {
+        let usable = placement
+            .offset
+            .iter()
+            .chain(&placement.rotate)
+            .all(|value| value.is_finite() && value.abs() <= MAX_PLACEMENT)
+            && placement.scale.is_finite()
+            && placement.scale > 0.0
+            && placement.z_offset.is_finite();
+        footprint.model = usable
+            .then(|| crate::own_library::model_at(placement.path.clone(), &placement.reference()))
+            .flatten();
+        model_failed = footprint.model.is_none();
+    }
+    let mut board = tronic_pcb::Board::default();
+    board
+        .footprint_defs
+        .insert(id.clone(), std::sync::Arc::new(footprint));
+    board.footprints = std::sync::Arc::new(vec![tronic_pcb::FootprintInstance {
+        source: None,
+        reference_at: None,
+        id: board.next_id,
+        reference: String::new(),
+        value: String::new(),
+        footprint: id,
+        at: tronic_schematic::Point::default(),
+        rotation: tronic_schematic::Rotation::R0,
+        bottom: false,
+        pad_nets: BTreeMap::new(),
+        locked: false,
+    }]);
+    board.next_id += 1;
+    Ok(FootprintPreview {
+        scene: tronic_3d::build_scene(&board),
+        board: tronic_pcb::board_view(&board),
+        model_failed,
+    })
+}
+
+#[tauri::command(async)]
+pub fn footprint_editor_preview(
+    state: State<'_, AppState>,
+    footprint: FootprintSpec,
+) -> Result<FootprintPreview, CommandError> {
+    footprint_editor_preview_in(&state, footprint)
+}
+
 /// The group and mount the pads of a footprint being drawn give, shown while
 /// drawing. Only the pads count; at most `MAX_GROUP_PADS` of them.
 #[tauri::command(async)]
@@ -692,6 +906,7 @@ pub fn footprint_editor_group(
         return Err(CommandError::new("designer.tooManyPads"));
     }
     let footprint = FootprintDef {
+        openings: Vec::new(),
         id: String::new(),
         name: String::new(),
         pads,
@@ -748,7 +963,7 @@ pub fn footprint_editor_delete(
 pub struct AssignLibrary {
     key: String,
     name: String,
-    /// "builtin", "own" or "kicad".
+    /// "builtin" (the TronicCAD library), "own" or "kicad".
     kind: &'static str,
     count: usize,
 }
@@ -761,11 +976,12 @@ fn own_key(library: &Writable) -> String {
 
 #[tauri::command(async)]
 pub fn assign_libraries(state: State<'_, AppState>) -> Result<Vec<AssignLibrary>, CommandError> {
+    // The TronicCAD library is the base library that comes with the program.
     let mut list = vec![AssignLibrary {
         key: BUILTIN_KEY.to_owned(),
         name: String::new(),
         kind: "builtin",
-        count: footprints().len(),
+        count: crate::base_library::index(&state).map_or(0, |base| base.footprints()),
     }];
     for library in writable(&state)? {
         if let Some(contents) = contents_of(&library) {
@@ -804,6 +1020,9 @@ pub struct AssignFootprint {
     name: String,
     /// The key of its library in `assign_libraries`.
     library: String,
+    /// The library it comes from, such as "Capacitor_SMD", for the category of
+    /// a reference designator; empty for own footprints, which have none.
+    category: String,
     pads: usize,
     mount: Option<&'static str>,
     /// Known for TronicCAD and own footprints; KiCad ones are read only
@@ -816,6 +1035,7 @@ fn known_footprint(footprint: &FootprintDef, library: String) -> AssignFootprint
         id: footprint.id.clone(),
         name: footprint.name.clone(),
         library,
+        category: String::new(),
         pads: pad_count(footprint),
         mount: Some(mount_text(mount_of(footprint))),
         group: Some(footprint_group(footprint)),
@@ -830,12 +1050,16 @@ pub fn assign_footprints(
 ) -> Result<Vec<AssignFootprint>, CommandError> {
     let wanted = |key: &str| library.as_deref().is_none_or(|chosen| chosen == key);
     let mut list = Vec::new();
-    if wanted(BUILTIN_KEY) {
-        list.extend(
-            footprints()
-                .iter()
-                .map(|footprint| known_footprint(footprint, BUILTIN_KEY.to_owned())),
-        );
+    if let Some(base) = crate::base_library::index(&state).filter(|_| wanted(BUILTIN_KEY)) {
+        list.extend(base.index.footprints().map(|footprint| AssignFootprint {
+            id: crate::base_library::id(&footprint.name),
+            name: footprint.name.clone(),
+            library: BUILTIN_KEY.to_owned(),
+            category: footprint.library.clone(),
+            pads: footprint.pads.len(),
+            mount: footprint.mount().map(kicad_mount_text),
+            group: None,
+        }));
     }
     for own in writable(&state)? {
         let key = own_key(&own);
@@ -865,6 +1089,7 @@ pub fn assign_footprints(
                     id: footprint.id(),
                     name: footprint.name.clone(),
                     library: key,
+                    category: footprint.library.clone(),
                     pads: footprint.pads.len(),
                     mount: footprint.mount().map(kicad_mount_text),
                     group: None,
@@ -873,6 +1098,108 @@ pub fn assign_footprints(
         }
     }
     Ok(list)
+}
+
+/// The definition of a footprint the project holds itself, such as one that
+/// came with an imported design: the copy on the board.
+fn project_footprint(state: &AppState, id: &str) -> Result<FootprintDef, CommandError> {
+    state
+        .with_session(|session| {
+            Ok(session
+                .board()
+                .footprint_defs
+                .get(id)
+                .map(|def| (**def).clone()))
+        })?
+        .or_else(|| {
+            crate::sources::finder_with(state, false)
+                .ok()
+                .and_then(|find| find(id))
+        })
+        .ok_or_else(|| CommandError::new("designer.unknownFootprint").with("id", id))
+}
+
+/// Footprints of the TronicCAD and the user's libraries with the same pad
+/// count, pitch and about the same size as `footprint`, the nearest first.
+#[tauri::command(async)]
+pub fn assign_similar(
+    state: State<'_, AppState>,
+    footprint: String,
+) -> Result<Vec<AssignFootprint>, CommandError> {
+    const LIMIT: usize = 40;
+    let wanted = project_footprint(&state, &footprint)?;
+    let Some(pattern) = tronic_kicad::index::pad_pattern(&wanted) else {
+        return Ok(Vec::new());
+    };
+    let mut found: Vec<(f64, AssignFootprint)> = Vec::new();
+    if let Some(base) = crate::base_library::index(&state) {
+        for entry in base.index.footprints() {
+            let Some(distance) = entry.pattern.and_then(|other| pattern.distance(&other)) else {
+                continue;
+            };
+            found.push((
+                distance,
+                AssignFootprint {
+                    id: crate::base_library::id(&entry.name),
+                    name: entry.name.clone(),
+                    library: BUILTIN_KEY.to_owned(),
+                    category: entry.library.clone(),
+                    pads: entry.pads.len(),
+                    mount: entry.mount().map(kicad_mount_text),
+                    group: None,
+                },
+            ));
+        }
+    }
+    for own in writable(&state)? {
+        let key = own_key(&own);
+        if let Some(contents) = contents_of(&own) {
+            for stored in &contents.footprints {
+                let other = tronic_kicad::index::pad_pattern(&stored.footprint);
+                if let Some(distance) = other.and_then(|other| pattern.distance(&other)) {
+                    found.push((distance, known_footprint(&stored.footprint, key.clone())));
+                }
+            }
+        }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.name.cmp(&b.1.name)));
+    Ok(found
+        .into_iter()
+        .take(LIMIT)
+        .map(|(_, entry)| entry)
+        .collect())
+}
+
+/// Copies a footprint the project holds itself into the user's library, so
+/// that other projects can use it. Returns its new id there.
+#[tauri::command(async)]
+pub fn assign_adopt(
+    state: State<'_, AppState>,
+    footprint: String,
+    library: Option<String>,
+) -> Result<String, CommandError> {
+    let mut definition = project_footprint(&state, &footprint)?;
+    let name = footprint
+        .split_once(':')
+        .map_or(footprint.as_str(), |(_, name)| name)
+        .to_owned();
+    let id = part_id(&name)?;
+    let target = target_library(&state, library)?;
+    let taken = writable(&state)?.iter().any(|other| {
+        contents_of(other).is_some_and(|contents| {
+            contents
+                .footprints
+                .iter()
+                .any(|known| known.footprint.id == id)
+        })
+    });
+    if taken {
+        return Err(CommandError::new("designer.footprintExists").with("name", name.as_str()));
+    }
+    definition.id = id.clone();
+    definition.name = name;
+    library_folder::save_footprint(&target.path, &definition, ModelSource::None)?;
+    Ok(id)
 }
 
 /// A part of the schematic in the assignment.
@@ -894,7 +1221,7 @@ pub struct AssignPart {
 }
 
 /// "R10" after "R9": the letters, then the number.
-fn reference_key(reference: &str) -> (String, u64, String) {
+pub(crate) fn reference_key(reference: &str) -> (String, u64, String) {
     let letters: String = reference
         .chars()
         .take_while(|c| !c.is_ascii_digit())
@@ -909,12 +1236,19 @@ pub(crate) fn assign_parts_in(state: &AppState) -> Result<Vec<AssignPart>, Comma
     state.with_session(|session| {
         let schematic = session.schematic();
         let mut list = Vec::new();
+        // A part drawn in units has one footprint.
+        let mut seen = BTreeSet::new();
         for sheet in &schematic.sheets {
             for component in &sheet.components {
                 let Some(symbol) = schematic.symbols.get(&component.symbol) else {
                     continue;
                 };
                 if symbol.kind == SymbolKind::SupplyPort || component.reference.starts_with('#') {
+                    continue;
+                }
+                if component.unit.is_some()
+                    && !seen.insert((&component.reference, &component.symbol))
+                {
                     continue;
                 }
                 let pins: BTreeSet<&str> =
@@ -1057,6 +1391,54 @@ mod tests {
     }
 
     #[test]
+    fn a_symbol_in_units_is_saved_with_a_wide_drawing_made_from_them() {
+        let s = setup();
+        let pin = |number: &str, x: i64| {
+            serde_json::json!({ "number": number, "name": "", "kind": "passive",
+                "at": { "x": x * 1_270_000, "y": 0 }, "direction": "right", "length": 2_540_000 })
+        };
+        let spec = |units: serde_json::Value| -> SymbolSpec {
+            serde_json::from_value(serde_json::json!({
+                "name": "Dual", "referencePrefix": "U",
+                "symbol": { "graphics": [], "pins": [] }, "units": units
+            }))
+            .unwrap()
+        };
+        let save = |units| symbol_editor_save_in(&s.state, spec(units), None, false);
+        let error = save(serde_json::json!([
+            { "name": "A", "graphics": [], "pins": [pin("1", 0)] },
+            { "name": "B 2", "graphics": [], "pins": [pin("2", 0)] }
+        ]))
+        .unwrap_err();
+        assert_eq!(error.code, "designer.badUnit");
+        // The second form must show the same pins.
+        let error = save(serde_json::json!([
+            { "name": "A", "graphics": [], "pins": [pin("1", 0)],
+              "alternate": { "graphics": [], "pins": [pin("9", 0)] } }
+        ]))
+        .unwrap_err();
+        assert_eq!(error.code, "designer.alternatePins");
+        assert_eq!(error.params.get("unit").map(String::as_str), Some("A"));
+
+        save(serde_json::json!([
+            { "name": "A", "graphics": [], "pins": [pin("1", 0), pin("8", 4)],
+              "alternate": { "graphics": [], "pins": [pin("1", 2), pin("8", 4)] } },
+            { "name": " B ", "graphics": [], "pins": [pin("2", 0), pin("8", 4)] }
+        ]))
+        .unwrap();
+        let symbol = symbol_editor_load_in(&s.state, "own:Dual")
+            .unwrap()
+            .unwrap()
+            .symbol;
+        let names: Vec<&str> = symbol.units.iter().map(|unit| unit.name.as_str()).collect();
+        assert_eq!(names, ["A", "B"]);
+        assert!(symbol.units[0].alternate.is_some());
+        let mut numbers: Vec<&str> = symbol.pins.iter().map(|pin| pin.number.as_str()).collect();
+        numbers.sort_unstable();
+        assert_eq!(numbers, ["1", "2", "8"]);
+    }
+
+    #[test]
     fn symbol_and_footprint_are_saved_apart_and_refer_to_each_other() {
         let s = setup();
         let saved = footprint_editor_save_in(
@@ -1157,6 +1539,20 @@ mod tests {
     }
 
     #[test]
+    fn a_hole_is_saved_though_pin_and_pad_have_different_numbers() {
+        let s = setup();
+        // The only pin of a hole goes to its only pad, whatever their numbers.
+        footprint_editor_save_in(&s.state, footprint("Bohrung", &["1"]), None, false).unwrap();
+        symbol_editor_save_in(
+            &s.state,
+            symbol("Bohrung", &["MP"], Some("own:Bohrung")),
+            None,
+            false,
+        )
+        .unwrap();
+    }
+
+    #[test]
     fn a_drawn_footprint_prints_its_silkscreen_and_opens_with_its_drawing() {
         let s = setup();
         footprint_editor_save_in(&s.state, footprint("Rund", &["1", "2"]), None, false).unwrap();
@@ -1186,6 +1582,24 @@ mod tests {
         let error = footprint_editor_save_in(&s.state, bad, None, false).unwrap_err();
         assert_eq!(error.code, "designer.graphicTooFar");
         assert_eq!(error.params.get("index").map(String::as_str), Some("3"));
+    }
+
+    #[test]
+    fn a_footprint_saved_without_a_body_shows_nothing_in_3d() {
+        let s = setup();
+        let mut spec = footprint("Bohrung", &["1"]);
+        spec.outline_only = true;
+        footprint_editor_save_in(&s.state, spec, None, false).unwrap();
+        let loaded = footprint_editor_load_in(&s.state, "own:Bohrung")
+            .unwrap()
+            .unwrap();
+        assert!(!loaded.has_body && !loaded.shaped_body);
+        let find = crate::sources::finder_with(&s.state, false).unwrap();
+        assert!(!find("own:Bohrung").unwrap().has_3d());
+        let mut spec = footprint("Bohrung", &["1"]);
+        spec.outline_only = true;
+        let preview = footprint_editor_preview_in(&s.state, spec).unwrap();
+        assert!(preview.scene.parts[0].meshes.is_empty());
     }
 
     #[test]
@@ -1227,6 +1641,34 @@ mod tests {
     }
 
     #[test]
+    fn a_symbol_kept_only_in_the_project_opens_as_a_copy() {
+        let s = setup();
+        assert!(symbol_editor_load_in(&s.state, "easyeda:Sensor")
+            .unwrap()
+            .is_none());
+        let path = s.dir.path().join("Projekt.tronic");
+        let session = ProjectSession::create(&path, "Projekt", "").unwrap();
+        *locked(&s.state.session).unwrap() = Some(session);
+        s.state
+            .with_session(|session| {
+                let mut schematic = session.schematic().clone();
+                let mut symbol = builtin().remove(0);
+                symbol.id = "easyeda:Sensor".to_owned();
+                schematic
+                    .symbols
+                    .insert(symbol.id.clone(), std::sync::Arc::new(symbol));
+                session.commit_schematic(schematic);
+                Ok(())
+            })
+            .unwrap();
+        let loaded = symbol_editor_load_in(&s.state, "easyeda:Sensor")
+            .unwrap()
+            .expect("the project's own symbol");
+        assert!(!loaded.is_own());
+        assert_eq!(loaded.into_symbol().id, "easyeda:Sensor");
+    }
+
+    #[test]
     fn assignments_reach_the_schematic_as_one_undo_step() {
         let s = setup();
         let path = s.dir.path().join("Projekt.tronic");
@@ -1249,6 +1691,7 @@ mod tests {
                         rotation: Rotation::R0,
                         mirror: false,
                         footprint: None,
+                        slot: None,
                     })?;
                 }
                 Ok(sheet)

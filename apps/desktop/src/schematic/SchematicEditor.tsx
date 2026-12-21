@@ -11,7 +11,7 @@ import { backend, EditorView, Snippet } from "../api/backend";
 import { SnippetPanel, SnippetSaveDialog, symbolsOf, today } from "./Snippets";
 import { crosshairShown, formatGrid, formatLength } from "../components/grid";
 import { icons } from "../components/icons";
-import { CustomPartDialog, TextPromptDialog, LabelDialog } from "./EditorDialogs";
+import { TextPromptDialog, LabelDialog } from "./EditorDialogs";
 import {
   allElementIds,
   Camera,
@@ -38,7 +38,6 @@ import { SidePanel } from "./SidePanel";
 import {
   ApplyResult,
   Clip,
-  CustomPartSpec,
   EditCommand,
   LabelKind,
   NetHighlight,
@@ -47,8 +46,11 @@ import {
   SchematicView,
   Sheet,
   SymbolDef,
+  UnitSlot,
   Violation,
 } from "./types";
+import { freeSlots, nextSlot, sameSlot, shownReference, symbolOf, unitReference, unitView } from "./units";
+import { isSourceId } from "./sourceIds";
 
 export type Tool =
   | { kind: "select" }
@@ -58,7 +60,7 @@ export type Tool =
   | { kind: "no_connect" }
   | { kind: "junction" }
   | { kind: "block" }
-  | { kind: "place"; symbol: string; rotation: Rotation; mirror: boolean; variant?: string }
+  | { kind: "place"; symbol: string; rotation: Rotation; mirror: boolean; variant?: string; slot?: UnitSlot | null; begun?: string | null }
   /** A snippet hanging at the pointer until it is placed. */
   | { kind: "snippet"; file: string; snippet: Snippet; symbols: Record<string, SymbolDef> };
 
@@ -69,8 +71,7 @@ type Prompt =
   | { kind: "label"; at: Point }
   | { kind: "block"; at: Point }
   | { kind: "add_sheet" }
-  | { kind: "rename_sheet"; sheet: number; name: string }
-  | { kind: "custom_part" };
+  | { kind: "rename_sheet"; sheet: number; name: string };
 
 type Drag =
   | { kind: "pan"; sx: number; sy: number; ox: number; oy: number }
@@ -105,6 +106,8 @@ export function SchematicEditor(props: {
   projectName?: string;
   /** Grid and crosshair from the settings; 50 mil and a small cross if not given. */
   display?: EditorView;
+  /** Opens a part's symbol or footprint in its editor, as one's own copy the project then uses. */
+  onEditOwn?: (kind: "symbol" | "footprint", id: string) => void;
 }) {
   const { active, onDirty, onError } = props;
   const { t, i18n } = useTranslation();
@@ -186,12 +189,9 @@ export function SchematicEditor(props: {
             bus: currentTool.kind === "bus",
           }
         : null;
-    const ghostSymbol =
-      currentTool.kind === "place"
-        ? (currentView.symbols[currentTool.symbol] ??
-          libraryRef.current.find((s) => s.id === currentTool.symbol) ??
-          sourceSymbols.current.get(currentTool.symbol))
-        : undefined;
+    const placed = currentTool.kind === "place" ? symbolToPlace(currentView, currentTool.symbol) : undefined;
+    const slot = currentTool.kind === "place" && placed ? nextSlot(currentView.parts, placed, currentTool.slot, currentTool.begun) : null;
+    const ghostSymbol = placed && slot ? unitView(placed, slot.unit) : placed;
     const overlay: Overlay = {
       selection: currentSelection,
       highlight: net ? { elements: new Set(net.elements), pins: net.pins } : null,
@@ -235,6 +235,14 @@ export function SchematicEditor(props: {
   // Parts from library sources are not in the project until placed. Their
   // definitions are read once for the preview on the pointer.
   const sourceSymbols = useRef(new Map<string, SymbolDef>());
+  const [sourcesRead, setSourcesRead] = useState(0);
+  /** The definition a click places. The project's copy may be from before the library knew the units. */
+  const symbolToPlace = (current: SchematicView, id: string): SymbolDef | undefined => {
+    const source = sourceSymbols.current.get(id);
+    const own = current.symbols[id];
+    if (own && !own.units?.length && source?.units?.length) return { ...own, units: source.units };
+    return own ?? libraryRef.current.find((symbol) => symbol.id === id) ?? source;
+  };
 
   const requestDraw = useCallback(() => {
     if (frameRequest.current === null) {
@@ -248,13 +256,14 @@ export function SchematicEditor(props: {
 
   const placing = tool.kind === "place" ? tool.symbol : null;
   useEffect(() => {
-    if (!placing?.startsWith("kicad:") || sourceSymbols.current.has(placing) || live.current.view?.symbols[placing]) return;
+    if (!isSourceId(placing) || sourceSymbols.current.has(placing) || live.current.view?.symbols[placing]?.units?.length) return;
     let active = true;
     backend.sources
       .symbol(placing)
       .then((symbol) => {
         if (!symbol) return;
         sourceSymbols.current.set(placing, symbol);
+        if (active) setSourcesRead((count) => count + 1);
         if (active) requestDraw();
       })
       // A part that cannot be read says so when it is placed.
@@ -748,9 +757,16 @@ export function SchematicEditor(props: {
         // The package is looked up at the click, so a quick click never
         // places the part before its package is known.
         const { symbol, rotation, mirror, variant } = currentTool;
-        void footprintFor(symbol, variant ?? "").then((footprint) =>
-          run({ type: "place_component", sheet, symbol, at: snapped, rotation, mirror, footprint }),
-        );
+        const definition = symbolToPlace(current, symbol);
+        const slot = definition ? nextSlot(current.parts, definition, currentTool.slot, currentTool.begun) : null;
+        void footprintFor(symbol, variant ?? "")
+          .then((footprint) => run({ type: "place_component", sheet, symbol, at: snapped, rotation, mirror, footprint, slot }))
+          .then((result) => {
+            // The next unit of the same part hangs at the pointer.
+            const begun = result?.view.sheet.components.find((component) => component.id === result.created[0]);
+            if (!begun?.unit) return;
+            setToolState((now) => (now.kind === "place" && now.symbol === symbol ? { ...now, slot: null, begun: begun.reference } : now));
+          });
         return;
       }
     }
@@ -776,7 +792,7 @@ export function SchematicEditor(props: {
         ? pinAt(current.sheet.components, current.symbols, world, (6 / camera.current.scale) * GRID)
         : null;
     const tip = found
-      ? { x: sx, y: sy, text: `${found.component.reference} · ${found.pin.number}${found.pin.name && found.pin.name !== found.pin.number ? ` ${found.pin.name}` : ""}` }
+      ? { x: sx, y: sy, text: `${shownReference(found.component)} · ${found.pin.number}${found.pin.name && found.pin.name !== found.pin.number ? ` ${found.pin.name}` : ""}` }
       : null;
     setPinTip((shown) => (shown?.text === tip?.text && (!tip || (shown?.x === tip.x && shown?.y === tip.y)) ? shown : tip));
     const active = drag.current;
@@ -865,7 +881,7 @@ export function SchematicEditor(props: {
     const isNetElement =
       current.sheet.wires.some((wire) => wire.id === only) ||
       current.sheet.labels.some((label) => label.id === only) ||
-      current.sheet.components.some((component) => component.id === only && current.symbols[component.symbol]?.pins.length === 1);
+      current.sheet.components.some((component) => component.id === only && symbolOf(current.symbols, component)?.pins.length === 1);
     if (!isNetElement) {
       setHighlight(null);
       return;
@@ -908,34 +924,6 @@ export function SchematicEditor(props: {
     [requestDraw, setSelection, showSheet],
   );
 
-  const createPart = useCallback(
-    async (spec: CustomPartSpec) => {
-      const next = await backend.schematic.createPart(sheetId, spec);
-      adopt(next);
-      setPrompt(null);
-      setTool({ kind: "place", symbol: `project:${spec.name.trim()}`, rotation: 0, mirror: false });
-    },
-    [adopt, setTool, sheetId],
-  );
-
-  const importLibrary = useCallback(async () => {
-    try {
-      const path = await backend.pickOpenFile(t("fileFilter.library"), "troniclib");
-      if (path) adopt(await backend.schematic.importLibrary(sheetId, path));
-    } catch (error) {
-      onError(error);
-    }
-  }, [adopt, onError, sheetId, t]);
-
-  const exportLibrary = useCallback(async () => {
-    try {
-      const path = await backend.pickSaveFile(t("fileFilter.library"), "troniclib");
-      if (path) await backend.schematic.exportLibrary(path);
-    } catch (error) {
-      onError(error);
-    }
-  }, [onError, t]);
-
   // Parts come with their own package; the footprint is chosen on the board.
   const pickPart = useCallback((symbol: string) => setTool({ kind: "place", symbol, rotation: 0, mirror: false, variant: "" }), [setTool]);
 
@@ -964,8 +952,32 @@ export function SchematicEditor(props: {
     }
   };
 
+  // For a part in units: what the next click places, and what else it could.
+  const placeable = tool.kind === "place" && sourcesRead >= 0 ? symbolToPlace(view, tool.symbol) : undefined;
+  const unitChoice = (() => {
+    if (tool.kind !== "place" || !placeable) return null;
+    const next = nextSlot(view.parts, placeable, tool.slot, tool.begun);
+    if (!next) return null;
+    const fresh = (placeable.units ?? []).map((unit) => ({ reference: "", unit: unit.name }));
+    const slots = [...freeSlots(view.parts, placeable), ...fresh];
+    return { slots, index: slots.findIndex((slot) => sameSlot(slot, next)), name: placeable.name };
+  })();
+
   const toolActive = (kind: Tool["kind"]) => tool.kind === kind;
   const hasSelection = selection.size > 0;
+  // The one part selected, for editing its symbol or footprint as one's own.
+  const onlyPart = (() => {
+    if (selection.size !== 1 || !view) return null;
+    const [id] = [...selection];
+    const part = view.sheet.components.find((component) => component.id === id);
+    if (!part || view.symbols[part.symbol]?.kind !== "part") return null;
+    const footprint = part.footprint ?? view.symbols[part.symbol]?.part.footprint ?? null;
+    return { symbol: part.symbol, footprint };
+  })();
+  const editOwn = (kind: "symbol" | "footprint", id: string) => {
+    setContextMenu(null);
+    props.onEditOwn?.(kind, id);
+  };
 
   return (
     <div className="editor">
@@ -973,9 +985,6 @@ export function SchematicEditor(props: {
         symbols={allSymbols}
         activeSymbol={tool.kind === "place" ? tool.symbol : null}
         onPick={pickPart}
-        onNewPart={() => setPrompt({ kind: "custom_part" })}
-        onImport={() => void importLibrary()}
-        onExport={() => void exportLibrary()}
       />
       <div className="editor-main">
         <div className="editor-toolbar" role="toolbar" aria-label={t("schematic.toolbar")}>
@@ -1029,6 +1038,26 @@ export function SchematicEditor(props: {
             {t("schematic.emptyHint")}
           </p>
         )}
+        {unitChoice && (
+          <label className="editor-notice unit-choice" data-testid="unit-choice">
+            {t("schematic.units.placing", { name: unitChoice.name })}
+            <select
+              value={unitChoice.index}
+              onChange={(event) => {
+                const slot = unitChoice.slots[Number(event.target.value)] ?? null;
+                setToolState((now) => (now.kind === "place" ? { ...now, slot } : now));
+                event.target.blur();
+              }}
+            >
+              {unitChoice.slots.map((slot, index) => (
+                <option key={index} value={index}>
+                  {slot.reference ? unitReference(slot.reference, slot.unit) : t("schematic.units.newPart", { unit: slot.unit })}
+                </option>
+              ))}
+            </select>
+            <span className="muted">{t("schematic.units.placingHint")}</span>
+          </label>
+        )}
         {tool.kind === "snippet" && (
           <p className="editor-notice snippet-hint" role="status" data-testid="snippet-hint">
             {t("snippet.placeHint", { name: tool.snippet.name })}
@@ -1042,6 +1071,22 @@ export function SchematicEditor(props: {
             <button type="button" role="menuitem" onClick={openSnippetPanel}>
               {t("menu.snippetInsert")}
             </button>
+            {props.onEditOwn && onlyPart && (
+              <>
+                <button type="button" role="menuitem" data-testid="edit-own-symbol" onClick={() => editOwn("symbol", onlyPart.symbol)}>
+                  {t(onlyPart.symbol.startsWith("own:") ? "adopt.editSymbol" : "adopt.ownSymbol")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="edit-own-footprint"
+                  disabled={!onlyPart.footprint}
+                  onClick={() => onlyPart.footprint && editOwn("footprint", onlyPart.footprint)}
+                >
+                  {t(onlyPart.footprint?.startsWith("own:") ? "adopt.editFootprint" : "adopt.ownFootprint")}
+                </button>
+              </>
+            )}
           </div>
         )}
         {pinTip && (
@@ -1094,6 +1139,7 @@ export function SchematicEditor(props: {
         onRunErc={() => void runErc()}
         onViolation={(violation) => void goToViolation(violation)}
         onCommand={(command) => void run(command)}
+        onPlaceUnit={(symbol, slot) => setTool({ kind: "place", symbol, rotation: 0, mirror: false, variant: "", slot, begun: slot.reference })}
         onError={onError}
       />
 
@@ -1147,9 +1193,6 @@ export function SchematicEditor(props: {
             void run({ type: "rename_sheet", sheet: prompt.sheet, name });
           }}
         />
-      )}
-      {prompt?.kind === "custom_part" && (
-        <CustomPartDialog onCancel={() => setPrompt(null)} onCreate={createPart} />
       )}
       {frameOpen && (
         <FrameDialog

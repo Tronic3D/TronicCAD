@@ -430,3 +430,71 @@ fn copper_drawings_reach_the_outer_copper_and_open_the_mask_only_when_asked() {
     );
     assert!(region_points(file(&files, "mask-bottom.gbr")).len() > empty_mask);
 }
+
+#[test]
+fn silkscreen_drawn_in_the_footprint_editor_is_printed() {
+    // Library footprints keep their silkscreen as a drawing only; the list of
+    // strokes stays empty.
+    let mut board = sample_board(2);
+    let part = board.footprints.iter().find(|part| !part.bottom).unwrap();
+    let id = part.footprint.clone();
+    let far = part.at.x + 100_000_000;
+    let definition = std::sync::Arc::make_mut(board.footprint_defs.get_mut(&id).unwrap());
+    definition.silk.clear();
+    definition.graphics = vec![FootprintGraphic {
+        layer: FootprintLayer::Silk,
+        width: 120_000,
+        shape: FootprintShape::Line {
+            points: vec![
+                tronic_schematic::Point::new(0, 0),
+                tronic_schematic::Point::new(100_000_000, 0),
+            ],
+        },
+    }];
+    // 100 mm to the right: nothing else on the sample board reaches there.
+    let top = max_x(file(&generate(&board, "T"), "silk-top.gbr"));
+    assert!(top >= far - 1_000_000, "{top} reaches {far}");
+}
+
+/// The divided paste of a thermal pad, and an opening in the mask on the other
+/// side, on a part on top and turned on the bottom.
+#[test]
+fn openings_reach_paste_and_mask_of_their_side() {
+    use tronic_schematic::{Point, Rotation};
+    let flash = |p: Point| format!("X{}Y{}D03*", p.x, -p.y);
+    for (bottom, near, far) in [(false, "top", "bottom"), (true, "bottom", "top")] {
+        let mut board = sample_board(2);
+        let part = &mut std::sync::Arc::make_mut(&mut board.footprints)[0];
+        part.bottom = bottom;
+        part.rotation = Rotation::R90;
+        let (id, origin) = (part.footprint.clone(), part.at);
+        let definition = std::sync::Arc::make_mut(board.footprint_defs.get_mut(&id).unwrap());
+        let opening = |layer, back| Opening {
+            layer,
+            at: Point::new(123_000, 0),
+            size: Point::new(200_000, 300_000),
+            shape: PadShape::Rect,
+            form: Default::default(),
+            extra: Vec::new(),
+            back,
+        };
+        definition.openings = vec![
+            opening(OpeningLayer::Paste, false),
+            opening(OpeningLayer::Mask, true),
+        ];
+        let at = flash(place_on_board(
+            Point::new(123_000, 0),
+            origin,
+            Rotation::R90,
+            bottom,
+        ));
+        let files = generate(&board, "T");
+        let has = |name: String| file(&files, &name).contains(&at);
+        assert!(has(format!("paste-{near}.gbr")), "{at}");
+        assert!(!has(format!("paste-{far}.gbr")));
+        assert!(has(format!("mask-{far}.gbr")));
+        assert!(!has(format!("mask-{near}.gbr")));
+        // Turned a quarter: the sides are swapped.
+        assert!(file(&files, &format!("paste-{near}.gbr")).contains("R,0.300000X0.200000"));
+    }
+}

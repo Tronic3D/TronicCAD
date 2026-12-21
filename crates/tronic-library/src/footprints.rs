@@ -17,6 +17,7 @@ fn pt(x_um: i64, y_um: i64) -> Point {
 
 fn smd(number: &str, x: i64, y: i64, w: i64, h: i64) -> PadDef {
     PadDef {
+        slot: None,
         number: number.to_owned(),
         at: pt(x, y),
         size: pt(w, h),
@@ -25,11 +26,14 @@ fn smd(number: &str, x: i64, y: i64, w: i64, h: i64) -> PadDef {
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     }
 }
 
 fn tht(number: &str, x: i64, y: i64, diameter: i64, drill: i64, square: bool) -> PadDef {
     PadDef {
+        slot: None,
         number: number.to_owned(),
         at: pt(x, y),
         size: pt(diameter, diameter),
@@ -42,6 +46,8 @@ fn tht(number: &str, x: i64, y: i64, diameter: i64, drill: i64, square: bool) ->
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     }
 }
 
@@ -64,6 +70,7 @@ fn footprint(
     half_h: i64,
 ) -> FootprintDef {
     FootprintDef {
+        openings: Vec::new(),
         id: id.to_owned(),
         name: name.to_owned(),
         pads,
@@ -692,6 +699,7 @@ pub fn footprints() -> Vec<FootprintDef> {
             "hole:m3",
             "Mounting hole M3",
             vec![PadDef {
+                slot: None,
                 number: String::new(),
                 at: pt(0, 0),
                 size: pt(3200, 3200),
@@ -700,6 +708,8 @@ pub fn footprints() -> Vec<FootprintDef> {
                 plated: false,
                 back: false,
                 paste: true,
+                form: Default::default(),
+                extra: Vec::new(),
             }],
             Vec::new(),
             3000,
@@ -712,6 +722,7 @@ pub fn footprints() -> Vec<FootprintDef> {
         "hole:m2_5",
         "Mounting hole M2.5 (HAT)",
         vec![PadDef {
+            slot: None,
             number: String::new(),
             at: pt(0, 0),
             size: pt(6200, 6200),
@@ -720,6 +731,8 @@ pub fn footprints() -> Vec<FootprintDef> {
             plated: false,
             back: false,
             paste: false,
+            form: Default::default(),
+            extra: Vec::new(),
         }],
         Vec::new(),
         3350,
@@ -765,15 +778,6 @@ mod tests {
     use super::*;
     use crate::builtin;
     use std::collections::HashSet;
-    use tronic_pcb::geom::Shape;
-
-    fn shape(pad: &PadDef) -> Shape {
-        match pad.shape {
-            PadShape::Rect => Shape::rect(pad.at, pad.size),
-            PadShape::Round => Shape::circle(pad.at, pad.size.x),
-            PadShape::Oblong => Shape::oblong(pad.at, pad.size),
-        }
-    }
 
     #[test]
     fn ids_are_unique_and_every_footprint_has_provenance() {
@@ -791,7 +795,7 @@ mod tests {
         for footprint in footprints() {
             for (i, a) in footprint.pads.iter().enumerate() {
                 for b in &footprint.pads[i + 1..] {
-                    let gap = shape(a).gap(&shape(b));
+                    let gap = a.area().gap(&b.area());
                     assert!(
                         gap >= 200_000.0,
                         "{}: pads {} and {} are {} nm apart",
@@ -810,7 +814,7 @@ mod tests {
         for footprint in footprints() {
             let [min, max] = footprint.courtyard;
             for pad in &footprint.pads {
-                let (x0, y0, x1, y1) = shape(pad).bounds();
+                let (x0, y0, x1, y1) = pad.area().bounds();
                 assert!(
                     x0 >= min.x as f64
                         && y0 >= min.y as f64

@@ -283,6 +283,20 @@ fn connector(count: usize) -> SymbolDef {
 const L: PinSide = PinSide::Left;
 const R: PinSide = PinSide::Right;
 
+/// Categories of the built-in symbols the program itself needs: supply
+/// symbols and the sources of the simulation.
+pub const TECHNICAL_CATEGORIES: [&str; 2] = ["supply", "simulation"];
+
+/// The built-in symbols still offered for placing. The other built-in parts
+/// are kept for examples, snippets and older projects, but the TronicCAD
+/// library offers the parts of the base library instead.
+pub fn technical() -> Vec<SymbolDef> {
+    builtin()
+        .into_iter()
+        .filter(|symbol| TECHNICAL_CATEGORIES.contains(&symbol.category.as_str()))
+        .collect()
+}
+
 /// All built-in symbols.
 pub fn builtin() -> Vec<SymbolDef> {
     let resistor_body = || vec![rect((-1.0, -2.0), (1.0, 2.0))];
@@ -1394,5 +1408,25 @@ mod tests {
         ] {
             assert!(has(id), "{id}");
         }
+    }
+}
+
+#[cfg(test)]
+mod technical_tests {
+    use super::*;
+
+    #[test]
+    fn only_supply_symbols_and_simulation_sources_are_offered() {
+        let offered = technical();
+        assert!(offered
+            .iter()
+            .all(|symbol| TECHNICAL_CATEGORIES.contains(&symbol.category.as_str())));
+        assert!(offered.iter().any(|symbol| symbol.id == "sim:vsource"));
+        assert!(offered.iter().any(|symbol| symbol.category == "supply"));
+        assert!(!offered.iter().any(|symbol| symbol.id == "device:resistor"));
+        // The others stay for examples and older projects.
+        assert!(builtin()
+            .iter()
+            .any(|symbol| symbol.id == "device:resistor"));
     }
 }

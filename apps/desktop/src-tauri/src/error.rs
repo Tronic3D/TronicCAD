@@ -130,6 +130,9 @@ impl From<EditError> for CommandError {
             EditError::InvalidLink => Self::new("schematic.invalidLink"),
             EditError::TextTooFar => Self::new("schematic.textTooFar"),
             EditError::Frame(error) => error.into(),
+            EditError::PinMap => Self::new("schematic.pinMap"),
+            EditError::UnknownUnit => Self::new("schematic.unknownUnit"),
+            EditError::UnitsDiffer => Self::new("schematic.unitsDiffer"),
         }
     }
 }
@@ -352,9 +355,6 @@ impl From<tronic_library::DesignError> for CommandError {
             DesignError::NoPads => Self::new("designer.noPads"),
             DesignError::TooManyPads => Self::new("designer.tooManyPads"),
             DesignError::BadDimension => Self::new("designer.badDimension"),
-            DesignError::DuplicatePad { number } => {
-                Self::new("designer.duplicatePad").with("number", number)
-            }
             DesignError::DrillTooLarge { number } => {
                 Self::new("designer.drillTooLarge").with("number", number)
             }

@@ -109,12 +109,23 @@ export function EditorSection(props: { editor: Editor; view: EditorView; onChang
   };
 
   const changeUnit = async (unit: GridUnit) => {
-    await change("grid_unit", unit);
-    // The grid follows the unit: the size of the new unit nearest the old one.
+    // The grid follows the unit: the size of the new unit nearest the old one. Both are
+    // set and sent at once, so that a size chosen right after is not overwritten later.
     const choices = GRID_CHOICES[editor][unit];
-    if (!choices.includes(view.grid)) {
-      const nearest = choices.reduce((best, grid) => (Math.abs(grid - view.grid) < Math.abs(best - view.grid) ? grid : best));
-      await change("grid", String(nearest));
+    const grid = choices.includes(view.grid)
+      ? view.grid
+      : choices.reduce((best, size) => (Math.abs(size - view.grid) < Math.abs(best - view.grid) ? size : best));
+    props.onFailure(null);
+    const before = view;
+    setView((current) => ({ ...current, gridUnit: unit, grid }));
+    try {
+      const saved = [backend.setSetting(`${editor}_grid_unit` as SettingKey, unit)];
+      if (grid !== view.grid) saved.push(backend.setSetting(`${editor}_grid` as SettingKey, String(grid)));
+      await Promise.all(saved);
+      props.onChanged();
+    } catch (error) {
+      setView(before);
+      props.onFailure(errorMessage(t, error));
     }
   };
 

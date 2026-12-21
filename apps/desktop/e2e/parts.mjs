@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, projectFolder, selectLanguage, statusIs, useIsolatedData, wait } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, projectFolder, selectLanguage, statusIs, useIsolatedData, useTestLibrary, wait } from "./lib.mjs";
 
 const results = [];
 const problems = [];
@@ -15,6 +15,22 @@ process.env.WEBVIEW2_USER_DATA_FOLDER = join(root, "webview");
 const projectPath = join(root, "Bauformen", "Bauformen.tronic");
 const datasheet = join(root, "widerstand.pdf");
 writeFileSync(datasheet, "%PDF-1.4\n% test file, never opened by the test\n");
+// A small TronicCAD library: a resistor in 0805 and a capacitor, with the
+// footprints a resistor can change to and one it cannot (eight pads).
+useTestLibrary(
+  join(root, "TronicCAD-Bibliothek"),
+  [
+    { name: "R", prefix: "R", library: "Device", value: "R", description: "Widerstand", footprint: "R_0805_2012Metric", filters: ["R_*"], pins: [["1", "", -4], ["2", "", 4]] },
+    { name: "C", prefix: "C", library: "Device", value: "C", description: "Kondensator", footprint: "C_0805_2012Metric", filters: ["C_*"], pins: [["1", "", -4], ["2", "", 4]] },
+  ],
+  [
+    { name: "R_0805_2012Metric", library: "Resistor_SMD", pads: [["1", -0.95], ["2", 0.95]] },
+    { name: "R_1206_3216Metric", library: "Resistor_SMD", pads: [["1", -1.5], ["2", 1.5]] },
+    { name: "R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal", library: "Resistor_THT", pads: [["1", 0], ["2", 10.16]] },
+    { name: "C_0805_2012Metric", library: "Capacitor_SMD", pads: [["1", -0.95], ["2", 0.95]] },
+    { name: "SOIC-8_3.9x4.9mm_P1.27mm", library: "Package_SO", pads: [["1", 0], ["2", 1], ["3", 2], ["4", 3], ["5", 4], ["6", 5], ["7", 6], ["8", 7]] },
+  ],
+);
 
 async function step(name, action) {
   try {
@@ -72,18 +88,20 @@ try {
     // The library arrives after the editor; wait for it before reading.
     await page.locator(".library-designator .library-group-title").first().waitFor();
     const titles = await page.locator(".library-designator .library-group-title").allInnerTexts();
-    assert(titles[0].startsWith("A – ") && titles.includes("C – Kondensatoren") && titles.includes("R – Widerstände"), `groups: ${titles.join()}`);
-    assert(titles.at(-1) === "Versorgungssymbole", `power last: ${titles.join()}`);
-    const resistors = page.getByRole("region", { name: "R – Widerstände" });
-    assert(!(await resistors.getByRole("button", { name: "Widerstand", exact: true }).count()), "closed at first");
-    await resistors.getByRole("button", { name: "R – Widerstände" }).click();
+    const c = titles.indexOf("C – Kondensatoren (1)");
+    const r = titles.indexOf("R – Widerstände (1)");
+    assert(c >= 0 && r > c, `groups: ${titles.join()}`);
+    const resistors = page.getByRole("region", { name: /^R – Widerstände/ });
+    assert(!(await resistors.getByRole("button", { name: "R", exact: true }).count()), "closed at first");
+    await resistors.getByRole("button", { expanded: false }).click();
+    await resistors.getByRole("button", { name: "R", exact: true }).waitFor();
     const listed = await resistors.innerText();
-    assert(/Widerstand/.test(listed) && !/Operationsverstärker/.test(listed), `resistors: ${listed}`);
+    assert(!/Kondensator|^C$/m.test(listed), `resistors: ${listed}`);
   });
 
   await step("parts are placed with their own package, no package choice in the schematic", async () => {
     assert((await page.getByLabel("Bauform beim Platzieren").count()) === 0, "the package choice is gone");
-    await page.getByRole("button", { name: "Widerstand", exact: true }).click();
+    await page.getByRole("region", { name: /^R – Widerstände/ }).getByRole("button", { name: "R", exact: true }).click();
     const at = await canvasPoint(0.4, 0.4);
     await page.mouse.click(at.x, at.y);
     await settled();
@@ -95,7 +113,7 @@ try {
     // Placed from the library, a part uses the footprint its symbol brings.
     const assigned = await invoke(page, "assign_parts");
     const packages = assigned.map((part) => part.footprint ?? part.symbolFootprint);
-    assert(packages.length === 2 && packages[0] && packages[0] === packages[1], JSON.stringify(assigned));
+    assert(packages.length === 2 && packages[0] === "lib:R_0805_2012Metric" && packages[0] === packages[1], JSON.stringify(assigned));
     placedPackage = packages[0];
     await page.keyboard.press("Escape");
     await page.screenshot({ path: join(artifacts, "parts-01-library.png") });
@@ -152,24 +170,28 @@ try {
     await swap.waitFor();
     assert((await swap.inputValue()) === placedPackage, `shows ${await swap.inputValue()} instead of ${placedPackage}`);
     const options = await swap.locator("option").allInnerTexts();
-    assert(options.includes("Chip 1206") && options.includes("Axial 0207, 10.16 mm"), options.join());
-    assert(!options.some((name) => name.startsWith("SOIC")), "only parts with two pads");
-    await swap.selectOption("chip:1206");
+    // The resistor's filter allows resistors only: no capacitor, nothing with eight pads.
+    assert(options.includes("R_1206_3216Metric") && options.includes("R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal"), options.join());
+    assert(!options.some((name) => name.startsWith("SOIC") || name.startsWith("C_")), options.join());
+    await swap.selectOption("lib:R_1206_3216Metric");
     await page.waitForFunction(async () => {
       const current = await window.__TAURI_INTERNALS__.invoke("pcb_view");
-      return current.board.footprints.find((f) => f.reference === "R1")?.footprint === "Chip 1206";
+      return current.board.footprints.find((f) => f.reference === "R1")?.footprint === "R_1206_3216Metric";
     });
     const after = (await invoke(page, "pcb_view")).board.footprints.find((f) => f.reference === "R1");
     assert(after.at.x === before.at.x && after.at.y === before.at.y, "kept its place");
-    assert((await components())[0].footprint === "chip:1206", "stored in the schematic");
-    await page.waitForFunction(() => document.querySelector("select:has(optgroup) option:checked")?.textContent === "Chip 1206");
+    assert((await components())[0].footprint === "lib:R_1206_3216Metric", "stored in the schematic");
+    await page.waitForFunction(() => document.querySelector("select:has(optgroup) option:checked")?.textContent === "R_1206_3216Metric");
   });
 
   await step("the realistic view shows the parts as they look", async () => {
     await page.getByLabel("Realistische Ansicht").check();
     await settled();
+    // R1 shows its 3D model from above if the library has it, else nothing:
+    // no body is made up.
     const r1 = (await invoke(page, "pcb_view")).board.footprints.find((f) => f.reference === "R1");
-    assert(r1.bodies.length >= 3, "chip body with two end caps");
+    const in3d = (await invoke(page, "view3d_scene")).parts.find((part) => part.reference === "R1");
+    assert(r1.bodies.length > 0 === Boolean(in3d.model_name), `${r1.bodies.length} pieces, model ${in3d.model_name}`);
     await page.screenshot({ path: join(artifacts, "parts-03-realistic.png") });
     for (const language of ["en-US", "zh-CN", "fr-FR", "de-DE"]) {
       await selectLanguage(page, language);

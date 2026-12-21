@@ -6,8 +6,77 @@
 - Der echte Ablauf im nativen Dateidialog wurde nicht bis zur Dateiauswahl automatisiert getestet.
 - Netzlaufwerke und NAS wurden nicht getestet.
 
-- **Ungeklärt: Sprache sprang einmal zurück.** Im CI-Lauf vom 15.11.2026 (Windows, `e2e/easyeda.mjs`) wurden nacheinander Englisch, Chinesisch, Französisch und Deutsch gewählt. Die Oberfläche zeigte Deutsch. Nach dem Schließen des Importberichts stand sie wieder auf Chinesisch. Der vorige Lauf und fünf Läufe lokal bestanden. Eine Ursache ist im Code nicht gefunden. Zu prüfen ist, ob schnell hintereinander gespeicherte Spracheinstellungen in anderer Reihenfolge ankommen.
+- Behoben am 21.12.2026: Nach mehreren Sprachwechseln hintereinander sprang die Oberfläche auf eine frühere Sprache zurück (zuerst gesehen im CI-Lauf vom 15.11.2026). Der Startvorgang lief nach jedem Wechsel noch einmal und las dabei die alte Einstellung; er öffnete auch die Liste der Wiederherstellung erneut.
 
+
+### Beim Überarbeiten älterer Projekte gefunden (18.12.2026)
+
+- Behoben am 18.12.2026: Die Vorlagen Pi-HAT und Pico-Träger schlossen in jedem neuen Projekt benachbarte Eckpins kurz, beim Pi unter anderem 3V3 und 5V. Projekte, die vorher aus diesen Vorlagen entstanden sind, behalten den Fehler: Anschlüsse an den Ecken des Steckers von Hand prüfen oder das Projekt neu anlegen.
+- Behoben am 21.12.2026: Zwei Symbole `PWR_FLAG` verbanden ihre Netze miteinander. Das Symbol sagt jetzt nur noch, dass sein Netz versorgt ist.
+- In 2815 von 15014 verglichenen Footprints der Basisbibliothek fehlen Pads: Bei mehreren Pads gleicher Nummer blieb nur das größte erhalten. Behoben am 19.12.2026 mit der neu umgewandelten Bibliothek, auch in den Beispielen des Setups. Bestehende Projekte behalten die Footprints, die in ihnen gespeichert sind.
+- Behoben am 21.12.2026: Beim Tauschen von Symbolen bleiben integrierte Schaltungen aufrecht. Nur wo die Verbindungen sonst nicht zu halten sind, wird gedreht.
+
+### Pad-Formen und Bibliotheksformat (18.12.2026)
+
+- Behoben am 21.12.2026: Langlöcher werden mit ihrer ganzen Länge gebohrt (Excellon `G85`), geprüft, umfahren und gezeigt. Bestehende Projekte behalten ihre runden Bohrungen, bis „Bibliotheksteile aktualisieren“ oder „Bauform tauschen“ den Footprint erneuert. Nicht jeder Fertiger nimmt `G85`; die Bohrdaten dort vor der Bestellung ansehen.
+- Behoben am 21.12.2026: Eigene Öffnungen eines Footprints in Lotpaste und Lötstopp, z. B. die geteilte Paste unter einem QFN, stehen in den Fertigungsdaten. Der Footprinteditor zeigt und behält sie, bearbeiten lassen sie sich dort nicht. Nennt das Original für die Wärmefläche selbst keine Paste und auch keine Öffnungen, bekommt sie keine.
+- Der direkte Import einzelner Footprints und Leiterplatten übernimmt zusammengesetzte Pads weiterhin nur mit ihrer Grundform und meldet das. Vollständig sind sie über die umgewandelte Bibliothek.
+- Der Footprinteditor zeigt weitere Flächen eines Pads, bearbeiten lassen sie sich dort nicht.
+
+### Bibliothek als Download (20.12.2026)
+
+- In Betrieb seit 20.12.2026 (Fassung 1). Live gegen GitHub geprüft nur unter Windows, nicht unter Linux oder macOS. Programme ohne eingebaute Adresse (alle Fassungen bis 0.3.0 und die Prüf-Setups vor dem 20.12.2026) suchen nicht.
+- Nach dem ersten Download liegt die Bibliothek unter Windows zweimal auf der Festplatte, je rund 1 GB: Der Programmordner wird nicht verändert.
+- Der freie Platz wird vor dem Laden nicht geprüft. Ist die Platte voll, bricht das Laden ab, und die bisherige Bibliothek bleibt in Gebrauch.
+- Antwortet der Server mitten im Laden nicht mehr, wirkt „Anhalten“ erst nach dessen Wartezeit.
+
+### Datenblätter zuordnen (20.12.2026)
+
+- Eine gescannte erste Seite ohne Text wird nicht erkannt; dann zählt nur der Dateiname.
+- Das Zuordnen in einer Bibliothek hat kein Rückgängig. Das Feld lässt sich im Symboleditor leeren.
+- Ältere Versionen öffnen ein Datenblatt nicht, dessen Verknüpfung als `datasheets/<Datei>` gespeichert ist.
+- Behoben am 20.12.2026: In den Einstellungen konnte eine Bibliotheksquelle auf „Wird eingelesen …“ stehen bleiben, obwohl sie fertig gelesen war. Gefunden in einem Lauf von `e2e/kicad.mjs` unter Last.
+
+### Bibliotheksteile aktualisieren (20.12.2026)
+
+- Schaltplan und Leiterplatte haben getrennte Verläufe: Wer Symbole und Footprints zusammen aktualisiert, macht sie in zwei Schritten rückgängig, je einem im Schaltplan und auf der Leiterplatte.
+- Speichert der Symboleditor ein eigenes Symbol, das das offene Projekt nutzt, übernimmt das Projekt es wie bisher sofort, ohne die Vorschau. Footprints übernimmt es erst mit „Bibliotheksteile aktualisieren“.
+- Ein Symbol, bei dem zwei Pins dieselbe Nummer haben, lässt sich nicht aktualisieren; die Liste nennt es als nicht möglich.
+
+### Bauteilsuche beim ersten Start (19.12.2026)
+
+- Wer suchte, bevor die TronicCAD-Bibliothek eingelesen war, sah „Keine passenden Bauteile“, bis der Suchtext geändert wurde. Behoben: Solange die Bibliothek gelesen wird, steht das da, danach wird von selbst erneut gesucht. Das gilt auch für die Vorlagensuche im Symboleditor.
+
+### Füllung der Symbole (19.12.2026)
+
+- Grundkörper, die im Original nur getönt sind (Verstärker, Gatter), waren voll hell gefüllt und verdeckten Pinnamen und Texte. Behoben im Wandler und im direkten Import; die Bibliothek ist neu umgewandelt, die Beispiele des Setups sind neu erzeugt. Bestehende Projekte behalten die Symbole, die in ihnen gespeichert sind.
+
+### Mehrteilige Symbole (19.12.2026)
+
+- Beim Import fremder Schaltpläne bleiben die Teile seit 21.12.2026 einzeln an ihrem Platz. Ausnahme: Steht ein Teil doppelt oder ist eines mit einer geänderten Kopie des Symbols gezeichnet, fasst der KiCad-Import das Bauteil wie bisher neben dem Blatt zusammen; der EasyEDA-Import lässt die Teile dann eigene Bauteile. Der Bericht nennt beides. Früher importierte Projekte behalten das breite Symbol.
+- Beim Entflechten werden gleichartige Teile nicht automatisch getauscht (geplant); im Schaltplan geht der Tausch von Hand.
+- Die Simulation rechnet nur einzelne Verstärker; Bauteile mit mehreren Verstärkern nennt sie als nicht unterstützt.
+- Eine ältere Programmversion zeichnet an jeder Stelle eines Teils das ganze Symbol und verliert die Angabe beim Speichern.
+
+### Beispielprojekte (18.12.2026)
+
+- Die USB-B-Buchse der Uno-kompatiblen Platine hat kein 3D-Modell; die Bibliothek enthält für `USB_B_OST_USB-B1HSxx_Horizontal` keines. Die 3D-Ansicht zeigt dort nur die Pads.
+- Die Bauformen der Uno-kompatiblen Platine folgen der TronicCAD-Bibliothek und weichen teils vom Original ab (Sicherung 1206 statt 1812). Vor einer Fertigung sind Strombelastbarkeit und Bauteile von einer Person zu prüfen.
+- Die Beispiele werden von einem Erzeuger gebaut und gespeichert; die Platzierung ist von Hand festgelegt, die Leiterbahnen kommen vom Autorouter. Sie sind ERC- und DRC-sauber, aber nicht von einer Person als Layout abgenommen.
+
+### Auftrag vom 14.12.2026
+
+- Ordner `updates/backups` aus 0.2.0 und 0.3.0 bleiben im Datenordner liegen; TronicCAD legt keine neuen an und löscht die alten nicht, weil darin Projektdateien liegen können. Sie lassen sich von Hand löschen.
+- Nach einem Update gibt es keinen Weg mehr zurück zur vorherigen Version aus dem Programm; dafür das Setup der älteren Version von der Release-Seite installieren. Scheitert der Start der neuen Version, legt TronicCAD die alte weiterhin selbst zurück.
+- „Fehler melden“ braucht ein GitHub-Konto und schickt die Meldung öffentlich. Ein eigener Tracker auf troniccad.de ist geplant.
+- „Fehler melden“ nimmt nur Fehlermeldungen mit, die als Fehlerdialog erschienen sind, nicht die, die ein Editor nur in seiner Leiste zeigt.
+- Eine Kupferfläche ist nur an ihrem Rand greifbar. Liegt der Rand unter einer Leiterbahn oder einem Bauteil, gewinnen diese; dann hilft das Ausblenden der anderen Lage oder ein Auswahlrechteck mit dem Häkchen „Kupferflächen“.
+
+### Release 0.3.0 (13.12.2026)
+
+- **Update von 0.2.0 zerstörte die Installation (behoben am 13.12.2026).** Das erste Manifest von 0.3.0 bot das Setup statt der Programmdatei an. Der Updater legte das Setup an die Stelle von `troniccad.exe`; danach fehlte die Programmdatei, und das Zurücklegen scheiterte mit „Datei nicht gefunden“. Das Manifest ist ersetzt (Folge 3, mit der Programmdatei). Wer es vorher versucht hat: TronicCAD schließen und im Programmordner `%LOCALAPPDATA%\TronicCAD` die Datei `troniccad.previous` als `troniccad.exe` kopieren, oder das Setup 0.3.0 installieren. Seit diesem Fix verweigert `tronic-release` Installer, und das Zurücklegen gelingt auch, wenn die fehlgeschlagene Datei schon fehlt (ab der nächsten Version; 0.2.0 und 0.3.0 haben den alten Stand).
+- Nach einem erfolgreichen Update bleibt in 0.2.0 und 0.3.0 die heruntergeladene Datei `updates/update-<version>.bin` (rund 52 MB) im Datenordner liegen. Ab der nächsten Version löscht das Programm beim Start alle Update-Dateien für die laufende oder eine ältere Version, auch solche, die schon länger liegen. Geprüft am 13.12.2026 beim Update von 0.2.0 auf 0.3.0, das danach mit Version 0.3.0 lief.
+- Die Meldung „Diese Version ließ sich hier schon einmal nicht starten“ behauptete in 0.2.0 und 0.3.0 zusätzlich, der vorherige Stand sei wiederhergestellt – auch wenn das Zurücklegen gescheitert war. Ab der nächsten Version entfällt der Satz.
 
 ### Release 0.2.0 (10.12.2026)
 
@@ -21,8 +90,8 @@
 
 ### Symboleditor, Footprinteditor und Zuweisung (10.12.2026)
 
-- Mehrteilige Symbole (Units, De Morgan) fehlen, wie am 10.12.2026 entschieden.
-- Footprinteditor: Pads nur in Schritten von 90°, keine abgerundeten oder trapezförmigen Pads, keine Textrahmen, Bézierkurven, Maßlinien und Sperrzonen.
+- Programme vor 0.4.0 zeigen die neuen Pad-Formen als Rechteck oder Langloch ohne Winkel. Abgeschrägte Ecken einzelner Pads bleiben beim direkten Import Rechtecke und werden als Änderung genannt.
+- Footprinteditor: Zusammengesetzte Pads und eigene Öffnungen lassen sich nur ansehen, nicht zeichnen. Keine Textrahmen, Bézierkurven, Maßlinien und Sperrzonen.
 - Der Symboleditor zeigt keinen Hinweis mehr, dass ein Symbol aus einem geprüften KI-Vorschlag stammt; die Herkunft steht weiter in der Datei.
 - Ein Symbol lässt sich ohne Rückfrage aus der Bibliothek löschen; Projekte behalten ihre Kopie.
 - Die Zuweisung listet KiCad-Footprints ohne Bauteilgruppe, weil sie erst beim Laden gelesen werden.
@@ -30,7 +99,7 @@
 
 ### Leiterplatte, Bibliothek, Router und Schriftfeld (06.12.2026)
 
-- Wird die Referenz eines Bauteils **im Schaltplan** geändert, findet „Aus Schaltplan aktualisieren“ das Bauteil auf der Platine nicht mehr wieder: Es wird entfernt und neu neben die Platine gesetzt (der Abgleich geht nach Referenz). Im Leiterplatteneditor geändert, behält es seinen Platz. Abhilfe für den Schaltplan steht noch aus.
+- Behoben am 21.12.2026: Wird die Referenz eines Bauteils im Schaltplan geändert, behält es bei „Aus Schaltplan aktualisieren“ seinen Platz. In Projekten, die davor zuletzt abgeglichen wurden, gilt das erst nach einem weiteren Abgleich.
 - Der Autorouter rechnet die fünf Strategien gleichzeitig. Das belastet alle Prozessorkerne stärker als vorher; das Zeitlimit von 120 Sekunden gilt je Strategie, nicht zusammen.
 - Die Strategien unterscheiden sich in Kosten, Vorzugsrichtung und Reihenfolge. Auf einfachen Platinen ergeben mehrere dasselbe; dann erscheinen weniger als fünf Vorschläge.
 - Projekte mit dem bisherigen Schriftfeld (180 × 40 mm) behalten es, bis im Dialog „Zeichnungsrahmen“ die Vorlage „ISO 7200“ erneut gewählt wird. Ein in den Einstellungen gespeicherter Rahmen für neue Projekte behält ebenfalls die alte Vorlage, bis er dort neu gewählt wird.
@@ -41,7 +110,7 @@
 
 - Text und Grafiken im Kupfer erscheinen seit 06.12.2026 in der 3D-Ansicht, aber nicht im STEP-Export. Es gibt sie nur auf den Außenlagen und ohne Netz.
 - Im Leiterplatteneditor wird Text mit der Bildschirmschrift gezeigt, in den Fertigungsdaten mit der Strichschrift. Bei Kupfertext prüft die DRC die Strichschrift; knapp gesetzter Text kann auf dem Bildschirm also etwas anders aussehen als das, was geprüft und gefertigt wird. Die Gerber-Ansicht zeigt die echte Form.
-- Der Autorouter umgeht bisher keine Sperrflächen (nur Kupfer-Zeichnungen); das meldet erst die DRC.
+- Behoben am 21.12.2026: Der Autorouter führte Bahnen durch Sperrflächen; erst die DRC meldete es. Jetzt umgeht er sie auf allen Lagen.
 - Ein Projekt mit SVG-Grafik oder Kupfer-Zeichnung lässt sich mit einer TronicCAD-Version vor dem 05.12.2026 nicht öffnen (unbekannte Zeichnungsform bzw. -lage). Die Formatversion wurde nicht erhöht.
 - Aus SVG-Dateien kommen nur Pfade und Linien. Text muss vorher in Pfade umgewandelt sein (z. B. Inkscape: Pfad → Objekt in Pfad umwandeln), Rasterbilder entfallen.
 - Ein Snippet lässt sich nicht drehen oder spiegeln, solange es an der Maus hängt; nach dem Absetzen ist es markiert und kann mit R/M gedreht werden. Snippets gibt es nur im Schaltplan.
@@ -56,9 +125,7 @@
 
 ### Updates, Handbuch und Release-Seite (04.12.2026)
 
-- Updates über troniccad.de sind vorbereitet, aber nicht in Betrieb: Es gibt noch keinen Release-Schlüssel, und keine Fassung enthält eine Update-Adresse. Die Downloadseite `/de/download` bzw. `/en/download` muss auf der Webseite vorhanden sein; geprüft ist nur, dass das Programm genau diese Adressen öffnet. Geplant ist, Updates und Downloads stattdessen über GitHub Releases anzubieten; dafür muss der Updater Weiterleitungen auf https-Adressen folgen.
 - Die Update-Schnittstelle der Webseite (`/api/v1/update`) wird vom Programm nicht genutzt (Schlüssel liegt auf dem Server).
-- Das öffentliche Repository `Tronic3D/TronicCAD` ist auf dem Stand vom 09.11.2026; vor einer Release-Seite ist es zu aktualisieren. Die Vorlage verweist auf Bilder und Dateien in diesem Repository.
 - Handbuch: Videos gibt es noch nicht. Das Kapitel „Erste Schritte“ zeigt Bilder des Beispiels NE555, nicht jedes Zwischenergebnis.
 - Das Menü der Webansicht ist außerhalb von Textfeldern abgeschaltet; damit fehlt dort auch „Kopieren“ für markierten Text (z. B. im Handbuch). Strg+C funktioniert weiterhin.
 
@@ -66,7 +133,7 @@
 
 - Die Gegenseite fehlt: Die Webseite troniccad.de bietet die Schnittstelle noch nicht an. Voreingestellt ist ein Platzhalter, Teilen ist ab Werk aus. Geprüft ist das Programm gegen einen Testserver auf diesem Rechner.
 - Geteilt werden einzelne Bauteile, keine ganzen Bibliotheken. Ob ein 3D-Modell selbst erstellt ist, kann das Programm nicht prüfen; es verlässt sich auf die Bestätigung des Nutzers.
-- Die Übernahme angenommener Teile in die mitgelieferte Bibliothek per Update ist noch nicht gebaut.
+- Angenommene Teile übernimmt das Werkzeug `tronic-accept` in den Quellordner der Bibliothek; zu den Nutzern kommen sie mit der nächsten Fassung der Bibliothek. Erprobt nur mit Testeinreichungen.
 
 ### Schaltplan: Einschränkungen und fehlende Funktionen
 
@@ -75,20 +142,18 @@
 - **Pinbelegungen sind nicht gegen Datenblätter geprüft.** Die Oberfläche weist bei jedem Bauteil darauf hin. Vor einer Fertigung muss das jemand prüfen.
 - Die eingebauten Bauteile bringen keinen Hersteller und keine Teilenummer mit. Beides wird je Bauteil in der Stückliste eingetragen.
 - Ein Block kann nur einmal verwendet werden. Mehrfachinstanzen mit pfadabhängigen Referenzen fehlen.
-- Keine mehrteiligen Bauteile: das LM358 zum Beispiel ist ein Kasten mit allen Pins, keine zwei Verstärker-Symbole.
 - Verschobene Referenzen und Werte kehren beim Drehen oder Spiegeln eines Bauteils an ihren Standardplatz zurück; sie drehen nicht mit. Auf der Leiterplatte lässt sich nur die Referenz verschieben, der Wert steht dort nicht im Bestückungsdruck.
 - Ohne Maßtabelle zeigt das 3D-Schaubild der Prüfliste einen Körper aus den Pads mit typischer Höhe. Mit Tabelle entstehen Footprint und Modell aus den Maßen ([package-dimensions.md](../docs/specs/package-dimensions.md)).
 - Maßtabellen: Gelesen werden nur Tabellen mit Textzeichen und einer Kopfzeile MIN/MAX. Gezeichnete Bemaßungen ohne Tabelle, Bilder und Schriften ohne Zeichenzuordnung (im Microchip-Datenblatt etwa die TQFP-Seite) geben nichts. J-Lead (PLCC, SOJ) und Gehäuse ohne Norm werden nicht berechnet, QFP nur quadratisch. SOT, DFN und BGA kommen nicht über die Prüfliste, weil der Pinbild-Leser nur zwei- und vierseitige Zeichnungen erkennt. Die Maße werden nicht im Footprint gespeichert. „Im Designer bearbeiten“ übernimmt die Maßtabelle nicht. Die DIP-Bohrung folgt einer Faustregel, nicht IPC-7351.
-- Der Symboleditor des Bauteil-Designers kennt keine Bauteile mit mehreren Einheiten (etwa vier Gatter in einem Gehäuse). Ein gespeichertes Symbol lässt sich nicht wieder in den Editor laden.
 - Blöcke lassen sich verschieben und löschen, aber nicht drehen, spiegeln, kopieren oder in der Größe ändern.
 - Leitungen lassen sich nicht an einem Segment ziehen, beim Verschieben entstehen neue Winkelstücke.
-- Kein Druck und kein PDF-Export. ERC-Regeln lassen sich nicht einzeln abschalten.
+- Drucken geht nur über den PDF-Export. ERC-Regeln lassen sich nicht einzeln abschalten.
 - Versorgungseingänge hinter einem Widerstand brauchen ein eigenes Versorgungssymbol, sonst meldet der ERC eine fehlende Versorgung.
 - Herkunftsangaben der Symbole erscheinen in der Oberfläche auf Englisch, weil sie als Datensatz gespeichert sind. Bezeichnungen wie „Conn 1x02“ oder „AND 2“ sind nicht übersetzt.
 - Der Rückgängig-Verlauf gilt nur bis zum Schließen des Projekts und umfasst keine Projektmetadaten.
 - Teile aus Bibliotheksquellen wie KiCad findet man nur über die Suche, ab zwei Zeichen. Nach Bibliotheken durchblättern lassen sie sich nicht. Ihre Treffer stehen unter denen der eingebauten Teile.
 - **Nicht jedes KiCad-Teil bekommt einen Footprint.** Von 22.704 nutzbaren Symbolen aus KiCad 10 bekommen 20.660 beim Platzieren einen. 785 der übrigen haben laut KiCad passende Footprints, deren Pad-Nummern aber nicht zu den Pin-Nummern passen. Das sind vor allem geschirmte Steckverbinder und Steckverbinder mit Befestigungsstift. Sie stehen in den Eigenschaften zur Auswahl, mit dem Zusatz „Pads weichen ab“. Den übrigen 1.259 nennt KiCad keinen Footprint, der dort vorhanden ist.
-- **KiCad-3D-Modelle kommen nicht alle.** Ein KiCad-Footprint bringt sein STEP-Modell beim Abgleich mit der Leiterplatte mit. Für Footprints, die schon ohne Modell auf der Platine liegen, holt „KiCad-Modelle laden“ es nach (ADR 0002). Etwa 4 % der Modelle liest die STEP-Bibliothek falsch, Farben gehen verloren. Bis zum Laden zeigen KiCad-Footprints typische Körper nach Bauform und Höhe; exotische Bauformen erscheinen als grauer Quader über der Fertigungskontur, 1 mm hoch.
+- **KiCad-3D-Modelle kommen nicht alle.** Ein KiCad-Footprint bringt sein STEP-Modell beim Abgleich mit der Leiterplatte mit. Für Footprints, die schon ohne Modell auf der Platine liegen, holt „KiCad-Modelle laden“ es nach (ADR 0002). Etwa 4 % der Modelle liest die STEP-Bibliothek falsch. Bis zum Laden erscheint das Teil nur als Footprint.
 
 - **Fremde Meldungen werden nur im Fehlerdialog übersetzt.** Meldungen, die direkt in einem Bereich stehen, etwa im KI-Assistenten oder in den Cloud-Einstellungen, bleiben im Original. Ohne eingestellten KI-Anbieter wird nichts übersetzt.
 - **Ein vorgeschlagener Footprint ist eine Wahl, keine Vorgabe des Bauteils.** Wo KiCad mehrere Footprints zulässt, etwa DIP-14 oder SO-14 für ein 7400, nimmt TronicCAD die schlichte Grundform nach dem ersten passenden Filter. Bei Chip-Bauteilen ist das 0805, bei Steckverbindern die stehende Stiftleiste im Raster 2,54 mm. Ob das zum Entwurf passt, entscheidet der Anwender in den Eigenschaften. Bereits platzierte Teile behalten ihren bisherigen Eintrag.
@@ -129,7 +194,7 @@
 
 - **Kein externer Penetrationstest und keine fachliche CRA-Prüfung.** Es gibt nur Eigenprüfungen und Vorarbeiten.
 - **Installation nur unter Windows.** macOS und Linux finden Updates, installieren aber nicht.
-- **Kein laufender Update-Server.** Der Ablauf lief nur gegen einen lokalen Testserver und nie mit zwei wirklich verschiedenen Fassungen.
+- Updates kommen seit 0.2.0 von GitHub Releases. Das Update von 0.2.0 auf 0.3.0 lief unter Windows aus dem Programm heraus; unter macOS und Linux ist nur die Suche in der CI geprüft.
 - Der Release-Schlüssel ist eine Datei, kein Hardware-Schlüssel. Ein bekannt gewordener Schlüssel lässt sich nicht sperren, nur durch ein Update ablösen.
 - Keine Windows-Codesignatur.
 - Installiert wird nur nach einem Klick. Ob das den CRA erfüllt, ist offen.
@@ -215,13 +280,13 @@
 
 ### 3D: Einschränkungen und fehlende Funktionen
 
-- **STEP wird ohne Farben gelesen**, und etwa 4 % der KiCad-Modelle erscheinen falsch (ADR 0002).
+- Etwa 4 % der KiCad-Modelle erscheinen falsch (ADR 0002). Farben werden seit 18.12.2026 gelesen.
 - **Der STEP-Export schreibt liegende Körper als Quader**: bedrahtete Widerstände und ihre Drähte gehen als Kasten hinaus, ohne Farbringe. Gehäuse aus einer Maßtabelle (Fase, Gull-Wing, Kugel) gehen als Körper mit ebenen Flächen hinaus; Kugeln sind facettiert.
 - **Gehäuse aus einer Maßtabelle haben keinen Aufdruck und keine gerundeten Kanten.** Eine ältere Programmversion zeigt ihre Beinchen und Kugeln als Quader.
 - **Farbringe gibt es nur für die beiden eingebauten Widerstands-Footprints** (Kohleschicht, Metallschicht). Werte, die die Ringe nicht darstellen können, etwa 4k75 mit 4 Ringen, zeigen den Körper ohne Ringe.
 - **WRL wird nur teilweise gelesen:** Flächenlisten ohne Transformationen. Modelle aus mehreren versetzten Teilen erscheinen falsch, ohne Fehlermeldung.
 - **Die Körper der eingebauten Footprints sind typische Formen**, nicht gegen Herstellerzeichnungen geprüft. Das gilt damit auch für das Ergebnis der Kollisionsprüfung.
-- Ein Modell gilt für alle Bauteile desselben Footprints. Lage und Drehung gegenüber dem Footprint lassen sich nicht einstellen, nur Maßstab und Höhe. Farben werden nicht importiert.
+- Ein Modell gilt für alle Bauteile desselben Footprints. Lage und Drehung stellt man im Footprinteditor ein.
 - Die Kollisionsprüfung vergleicht Quader und kann bei importierten Modellen Kollisionen melden, die es nicht gibt. Gehäuse, Plattenrand, Schrauben und gesteckte Stecker prüft sie nicht.
 - Die Anschlusslänge unter der Platte ist fest (3 mm unter der Montagefläche), auch bei anderer Plattendicke.
 - Die Ansicht aktualisiert sich beim Wechsel des Moduls, nicht während des Bearbeitens. Kein Export der 3D-Szene, kein Auswählen von Bauteilen durch Anklicken im Bild.
@@ -245,7 +310,6 @@
 - Flächen werden im DRC nicht gegen anderes Kupfer geprüft, weil die Berechnung den Abstand herstellt. Einen Fehler dieser Berechnung würde der DRC also nicht finden. Geprüft wird das nur durch Tests der Füllung.
 - Leiterbahnen lassen sich nicht nachträglich schieben und folgen beim Verschieben eines Bauteils nicht. Offene Stellen zeigen Luftlinien und DRC.
 - Logikgatter, Prozessor und Relais haben keinen Standard-Footprint, weil ihre Pinnummern zu keinem Gehäuse passen. Beim Abgleich wird das gemeldet.
-- Footprint-Zuweisung erfolgt je Bauteil, ohne Vorschau und ohne Footprint-Editor.
 - Kupfer auf nicht sichtbaren Lagen wird beim Routen nicht als Hindernis angezeigt. Routing prüft den Abstand nicht live, das macht erst der DRC.
 - Die Zahlen in DRC-Meldungen nutzen immer den Punkt als Dezimaltrennzeichen.
 - `G90` steht in den Bohrdateien nach dem Kopf, wie bei gängigen Programmen üblich. Der fremde Parser meldet das als Warnung.

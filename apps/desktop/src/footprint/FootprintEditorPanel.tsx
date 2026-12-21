@@ -1,5 +1,7 @@
+import { fitForm, fitSlot, PAD_KINDS, padLook, PadLook, slotLength, withLook, withSlot } from "../pcb/padShape";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { icons } from "../components/icons";
 import { backend, FootprintEntry, TightPads, WritableLibraries, WritableLibrary } from "../api/backend";
 import { Modal } from "../components/dialogs";
 import { errorMessage, hasCode } from "../components/format";
@@ -7,9 +9,10 @@ import { BODY_COLORS, PadDef, PadShape, readMm } from "../designer/model";
 import { MM, convertPads, FootprintDrawing, FootprintItem, footprintProblem, nextPadNumber } from "./edit";
 import { FootprintCanvas, LAYERS } from "./FootprintCanvas";
 import { BodyPicture } from "./Pictures";
-import type { BodySpec, FootprintGraphic, FootprintLayer, FootprintListEntry, PackageGroup } from "./types";
+import { ScenePreview } from "../view3d/ScenePreview";
+import { adoptNotice } from "../designer/adopt";
+import type { BodySpec, FootprintGraphic, FootprintLayer, FootprintListEntry, FootprintScene, ModelPlacement, PackageGroup } from "./types";
 
-const SHAPES: PadShape[] = ["rect", "round", "oblong"];
 const EMPTY: FootprintDrawing = { pads: [], graphics: [] };
 type PadKind = "smd" | "tht" | "npth";
 
@@ -43,6 +46,54 @@ function MmField(props: { label: string; value: number; onCommit: (nm: number) =
   );
 }
 
+type Triple = [string, string, string];
+
+/** The model as typed: numbers stay text until they are read. */
+export interface ModelFields {
+  path: string;
+  scale: string;
+  zOffset: string;
+  offset: Triple;
+  rotate: Triple;
+}
+
+const ZEROS: Triple = ["0", "0", "0"];
+const AXES = ["X", "Y", "Z"] as const;
+const tripleText = (values: [number, number, number] | undefined): Triple =>
+  values ? [String(values[0]), String(values[1]), String(values[2])] : [...ZEROS];
+
+export const modelFields = (model: ModelPlacement): ModelFields => ({
+  path: model.path,
+  scale: String(model.scale),
+  zOffset: String(model.zOffset),
+  offset: tripleText(model.offset),
+  rotate: tripleText(model.rotate),
+});
+
+/** The placement the fields give, or null if a number is not one. */
+export function readPlacement(model: ModelFields): ModelPlacement | null {
+  const scale = readMm(model.scale);
+  const zOffset = readMm(model.zOffset);
+  const offset = model.offset.map(readMm);
+  const rotate = model.rotate.map(readMm);
+  const all = [scale, zOffset, ...offset, ...rotate];
+  if (scale === null || scale <= 0 || all.some((value) => value === null || Math.abs(value) > 1000)) return null;
+  return {
+    path: model.path,
+    scale,
+    zOffset: zOffset ?? 0,
+    offset: offset as [number, number, number],
+    rotate: rotate as [number, number, number],
+  };
+}
+
+/** A quarter turn more about Z, kept within 0…360. */
+export function turnedQuarter(model: ModelFields): ModelFields {
+  const z = readMm(model.rotate[2]) ?? 0;
+  const next = (((z + 90) % 360) + 360) % 360;
+  return { ...model, rotate: [model.rotate[0], model.rotate[1], String(next)] };
+}
+
 const padKind = (pad: PadDef): PadKind => (pad.drill === null ? "smd" : pad.plated ? "tht" : "npth");
 
 /**
@@ -50,7 +101,14 @@ const padKind = (pad: PadDef): PadKind => (pad.drill === null ? "smd" : pad.plat
  * grouped by package, the drawing in the middle, properties of the footprint
  * and of the selection, pad table, 3D body or model on the right.
  */
-export function FootprintEditorPanel(props: { start?: string | null; onSaved: () => void }) {
+export function FootprintEditorPanel(props: {
+  start?: string | null;
+  /** The footprint the open project uses, opened as a copy: after saving, the project moves onto the copy. */
+  adopt?: string | null;
+  /** Called when parts of the open project moved onto the saved copy. */
+  onAdopted?: () => void;
+  onSaved: () => void;
+}) {
   const { t } = useTranslation();
   const [list, setList] = useState<FootprintListEntry[]>([]);
   const [others, setOthers] = useState<FootprintEntry[]>([]);
@@ -64,8 +122,10 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
   const [future, setFuture] = useState<FootprintDrawing[]>([]);
   const [selected, setSelected] = useState<FootprintItem | null>(null);
   const [body, setBody] = useState<BodySpec>({ width: 4 * MM, length: 4 * MM, height: MM, color: [32, 32, 36] });
+  const [hasBody, setHasBody] = useState(false);
   const [keepBodyOf, setKeepBodyOf] = useState<string | null>(null);
-  const [model, setModel] = useState<{ path: string; scale: string; zOffset: string } | null>(null);
+  const [model, setModel] = useState<ModelFields | null>(null);
+  const [preview, setPreview] = useState<FootprintScene | null>(null);
   const [group, setGroup] = useState<PackageGroup | null>(null);
   const [tight, setTight] = useState<TightPads[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -117,6 +177,7 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
     setFuture([]);
     setSelected(null);
     setBody({ width: 4 * MM, length: 4 * MM, height: MM, color: [32, 32, 36] });
+    setHasBody(false);
     setKeepBodyOf(null);
     setModel(null);
     setTight([]);
@@ -138,13 +199,14 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
         setLoaded(own && found.library ? { id: found.id, library: found.library } : null);
         setName(own ? found.name : t("designer.copy.name", { name: found.name }));
         setMount(found.mount === "tht" ? "tht" : "smd");
-        setDrawing({ pads: found.pads, graphics: found.graphics });
+        setDrawing({ pads: found.pads, graphics: found.graphics, openings: found.openings });
         setHistory([]);
         setFuture([]);
         setSelected(null);
         setBody(found.body);
+        setHasBody(found.hasBody);
         setKeepBodyOf(found.shapedBody ? found.id : null);
-        setModel(found.model ? { path: found.model.path, scale: String(found.model.scale), zOffset: String(found.model.zOffset) } : null);
+        setModel(found.model ? modelFields(found.model) : null);
         setGroup(found.group);
         setTight([]);
         setDirty(!own);
@@ -155,6 +217,26 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
     },
     [t],
   );
+
+  // The 3D preview follows the drawing, the body and the model, a moment
+  // after the last change. Pads the backend refuses leave the last preview.
+  useEffect(() => {
+    const placement = model ? readPlacement(model) : null;
+    if (model && !placement) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      backend.footprintEditor
+        .preview({ name: name || "preview", pads: drawing.pads, graphics: drawing.graphics, openings: drawing.openings, body, outlineOnly: !hasBody, keepBodyOf: hasBody ? keepBodyOf : null, model: placement })
+        .then((next) => {
+          if (current && next) setPreview(next);
+        })
+        .catch(() => undefined);
+    }, 300);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [drawing, body, hasBody, keepBodyOf, model, name]);
 
   useEffect(() => {
     backend.footprintEditor.list().then(setList).catch((error) => setProblem(errorMessage(t, error)));
@@ -168,10 +250,13 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
       .catch((error) => setProblem(errorMessage(t, error)));
   }, [t]);
 
-  // A footprint asked for by the symbol editor: one's own opens, another as a copy.
+  // A footprint asked for by the symbol editor or the project: one's own opens, another as a copy.
   useEffect(() => {
     if (props.start) void open(props.start, !props.start.startsWith("own:"));
   }, [props.start, open]);
+
+  // The project's footprint this copy replaces once it is saved; only once.
+  const [adoptFrom, setAdoptFrom] = useState<string | null>(props.adopt && !props.adopt.startsWith("own:") ? props.adopt : null);
 
   // The package group follows the pads, as the backend sees it.
   useEffect(() => {
@@ -192,7 +277,7 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
     };
   }, [drawing.pads]);
 
-  const setPad = (index: number, patch: Partial<PadDef>) => change({ ...drawing, pads: drawing.pads.map((pad, i) => (i === index ? { ...pad, ...patch } : pad)) });
+  const setPad = (index: number, patch: Partial<PadDef>) => change({ ...drawing, pads: drawing.pads.map((pad, i) => (i === index ? fitSlot(fitForm({ ...pad, ...patch })) : pad)) });
   const setGraphic = (index: number, next: FootprintGraphic) => change({ ...drawing, graphics: drawing.graphics.map((g, i) => (i === index ? next : g)) });
   const setPadKind = (index: number, kind: PadKind) => {
     const pad = drawing.pads[index];
@@ -212,7 +297,7 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
     try {
       const path = await backend.pickModelFile(t("fileFilter.model"));
       if (path) {
-        setModel({ path, scale: "1", zOffset: "0" });
+        setModel({ path, scale: "1", zOffset: "0", offset: [...ZEROS], rotate: [...ZEROS] });
         setDirty(true);
       }
     } catch (error) {
@@ -231,9 +316,8 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
       setProblem(t(`footprintEditor.problem.${found.code}`, { number: found.detail }));
       return;
     }
-    const scale = model ? readMm(model.scale) : 1;
-    const zOffset = model ? readMm(model.zOffset) : 0;
-    if (model && (scale === null || scale <= 0 || zOffset === null)) {
+    const placement = model ? readPlacement(model) : null;
+    if (model && !placement) {
       setProblem(t("designer.badModel"));
       return;
     }
@@ -243,9 +327,11 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
           name,
           pads: drawing.pads,
           graphics: drawing.graphics,
+          openings: drawing.openings,
           body,
-          keepBodyOf,
-          model: model ? { path: model.path, scale: scale ?? 1, zOffset: zOffset ?? 0 } : null,
+          outlineOnly: !hasBody,
+          keepBodyOf: hasBody ? keepBodyOf : null,
+          model: placement,
         },
         target,
         replace,
@@ -254,7 +340,14 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
       setTight(saved.tight);
       setLoaded({ id: saved.id, library: target });
       setDirty(false);
-      setNotice(t("footprintEditor.saved", { name: name.trim(), library: chosenLibrary ? libraryLabel(chosenLibrary) : "" }));
+      let notice = t("footprintEditor.saved", { name: name.trim(), library: chosenLibrary ? libraryLabel(chosenLibrary) : "" });
+      if (adoptFrom && adoptFrom !== saved.id) {
+        const report = await backend.adopt.footprint(adoptFrom, saved.id);
+        setAdoptFrom(null);
+        if (report.replaced.length > 0) props.onAdopted?.();
+        notice = `${notice} ${adoptNotice(t, report, true)}`;
+      }
+      setNotice(notice);
       props.onSaved();
     } catch (error) {
       if (hasCode(error, "designer.footprintExists")) setConfirmReplace(true);
@@ -408,8 +501,8 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
               </label>
               <label className="field">
                 <span>{t("designer.pads.shape")}</span>
-                <select value={pad.shape} onChange={(event) => setPad(selected.index, { shape: event.target.value as PadShape })}>
-                  {SHAPES.map((shape) => (
+                <select data-testid="pad-look" value={padLook(pad)} onChange={(event) => setPad(selected.index, withLook(pad, event.target.value as PadLook))}>
+                  {PAD_KINDS.map((shape) => (
                     <option key={shape} value={shape}>
                       {t(`designer.shapes.${shape}`)}
                     </option>
@@ -425,7 +518,20 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
               <MmField label={t("designer.pads.width")} value={pad.size.x} positive onCommit={(x) => setPad(selected.index, { size: { ...pad.size, x } })} />
               <MmField label={t("designer.pads.height")} value={pad.size.y} positive onCommit={(y) => setPad(selected.index, { size: { ...pad.size, y } })} />
               {pad.drill !== null && <MmField label={t("designer.pads.drill")} value={pad.drill} positive onCommit={(drill) => setPad(selected.index, { drill })} />}
+              {pad.drill !== null && <MmField label={t("designer.pads.slot")} value={slotLength(pad)} onCommit={(length) => setPad(selected.index, { slot: withSlot(pad, length).slot })} />}
             </div>
+            {pad.shape !== "round" && (
+              <div className="field-pair" data-testid="pad-form">
+                <MmField label={t("designer.pads.angle")} value={(pad.angle ?? 0) * 1000} onCommit={(angle) => setPad(selected.index, { angle: Math.round(angle / 1000) })} />
+                {pad.shape === "rect" && padLook(pad) !== "rect" && <MmField label={t("designer.pads.corner")} value={pad.corner ?? 0} onCommit={(corner) => setPad(selected.index, { corner })} />}
+              </div>
+            )}
+            {padLook(pad) === "trapezoid" && (
+              <div className="field-pair">
+                <MmField label={t("designer.pads.taperX")} value={pad.taper_x ?? 0} onCommit={(taper_x) => setPad(selected.index, { taper_x })} />
+                <MmField label={t("designer.pads.taperY")} value={pad.taper_y ?? 0} onCommit={(taper_y) => setPad(selected.index, { taper_y })} />
+              </div>
+            )}
           </fieldset>
         )}
         {graphic && selected && (
@@ -491,7 +597,14 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
             </thead>
             <tbody>
               {drawing.pads.map((item, index) => (
-                <tr key={index} className={selected?.kind === "pad" && selected.index === index ? "active" : undefined}>
+                <tr
+                  key={index}
+                  className={selected?.kind === "pad" && selected.index === index ? "active" : undefined}
+                  onFocus={(event) => {
+                    // Working in a row selects its pad, so that shape and angle are at hand; not when its button removes it.
+                    if (event.target instanceof HTMLInputElement) setSelected({ kind: "pad", index });
+                  }}
+                >
                   <td>
                     <input className="short-input" aria-label={`${t("designer.pads.number")} ${index + 1}`} value={item.number} onChange={(event) => setPad(index, { number: event.target.value })} />
                   </td>
@@ -539,8 +652,21 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
         </details>
 
         <h3>{t("designer.body.title")}</h3>
-        {keepBodyOf && <p className="muted hint">{t("footprintEditor.shapedBody")}</p>}
-        <div className="designer-params">
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={hasBody}
+            data-testid="footprint-has-body"
+            onChange={(event) => {
+              setHasBody(event.target.checked);
+              setDirty(true);
+            }}
+          />
+          {t("footprintEditor.hasBody")}
+        </label>
+        {!hasBody && <p className="muted hint">{t("footprintEditor.noBody")}</p>}
+        {hasBody && keepBodyOf && <p className="muted hint">{t("footprintEditor.shapedBody")}</p>}
+        {hasBody && <div className="designer-params">
           <MmField label={t("designer.body.width")} value={body.width} positive onCommit={(width) => changeBody({ width })} />
           <MmField label={t("designer.body.length")} value={body.length} positive onCommit={(length) => changeBody({ length })} />
           <MmField label={t("designer.body.height")} value={body.height} positive onCommit={(height) => changeBody({ height })} />
@@ -555,7 +681,7 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
               ))}
             </select>
           </label>
-        </div>
+        </div>}
         <h3>{t("designer.model.title")}</h3>
         <label className="field">
           <span>{t("designer.pending.model")}</span>
@@ -564,7 +690,11 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
             placeholder={t("designer.model.none")}
             data-testid="footprint-model-path"
             onChange={(event) => {
-              setModel(event.target.value.trim() ? { scale: "1", zOffset: "0", ...model, path: event.target.value } : null);
+              setModel(
+                event.target.value.trim()
+                  ? { scale: "1", zOffset: "0", offset: [...ZEROS], rotate: [...ZEROS], ...model, path: event.target.value }
+                  : null,
+              );
               setDirty(true);
             }}
           />
@@ -597,11 +727,59 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
             </label>
           </div>
         )}
+        {model &&
+          (["offset", "rotate"] as const).map((kind) => (
+            <fieldset key={kind} className="model-axes" data-testid={`footprint-model-${kind}`}>
+              <legend>{t(`designer.model.${kind}`)}</legend>
+              {AXES.map((axis, index) => (
+                <input
+                  key={axis}
+                  className="short-input"
+                  inputMode="decimal"
+                  aria-label={t(`designer.model.${kind}Axis`, { axis })}
+                  value={model[kind][index]}
+                  onChange={(event) => {
+                    const values: Triple = [...model[kind]];
+                    values[index] = event.target.value;
+                    setModel({ ...model, [kind]: values });
+                    setDirty(true);
+                  }}
+                />
+              ))}
+              {kind === "rotate" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModel(turnedQuarter(model));
+                    setDirty(true);
+                  }}
+                >
+                  {t("designer.model.turnZ")}
+                </button>
+              )}
+            </fieldset>
+          ))}
         <div className="editor-previews">
           <figure>
-            <BodyPicture pads={drawing.pads} body={body} label={t("designer.preview3d")} />
+            {preview ? (
+              <ScenePreview
+                scene={preview.scene}
+                board={preview.board}
+                label={t("designer.preview3d")}
+                fallback={hasBody ? <BodyPicture pads={drawing.pads} body={body} label={t("designer.preview3d")} /> : undefined}
+              />
+            ) : (
+              hasBody && <BodyPicture pads={drawing.pads} body={body} label={t("designer.preview3d")} />
+            )}
             <figcaption>{t("designer.preview3d")}</figcaption>
           </figure>
+          {preview && <p className="muted hint">{t("designer.model.previewHint")}</p>}
+          {preview?.modelFailed && (
+            <p className="sim-warning" data-testid="footprint-model-failed">
+              {t("designer.model.failed")}
+            </p>
+          )}
+          {model && !readPlacement(model) && <p className="field-error">{t("designer.badModel")}</p>}
         </div>
 
         {tight.length > 0 && (
@@ -619,6 +797,11 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
             {notice}
           </p>
         )}
+        {adoptFrom && (
+          <p className="designer-notice" data-testid="adopt-hint">
+            {t("adopt.hint", { id: adoptFrom })}
+          </p>
+        )}
         <h3>{t("designer.library.title")}</h3>
         <label className="field">
           <span>{t("designer.library.label")}</span>
@@ -633,6 +816,7 @@ export function FootprintEditorPanel(props: { start?: string | null; onSaved: ()
         {chosenLibrary && <p className="muted hint selectable">{chosenLibrary.path}</p>}
         <div className="sim-actions">
           <button type="button" className="primary" disabled={!name.trim() || drawing.pads.length === 0} onClick={() => void save()}>
+            {icons.save}
             {t("footprintEditor.save")}
           </button>
         </div>

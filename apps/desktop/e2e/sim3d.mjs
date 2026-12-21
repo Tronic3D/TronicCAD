@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openProjectPage } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openProjectPage, laterMigration } from "./lib.mjs";
 
 const PORT = 9339;
 const GRID = 1_270_000;
@@ -518,6 +518,7 @@ try {
     await answerDialogsWith(page, projectPath);
     await page.getByRole("button", { name: /Öffnen/ }).first().click();
     await statusIs(page, "Projekt geöffnet");
+    await laterMigration(page);
     const scene = await invoke(page, "view3d_scene");
     assert(scene.parts.find((part) => part.reference === "C1").model_name === "tall.stl", "model after reopening");
     assert(scene.rules.thickness === 1_600_000, "thickness");

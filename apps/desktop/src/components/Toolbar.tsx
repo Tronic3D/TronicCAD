@@ -8,16 +8,20 @@ function ToolButton(props: {
   label: string;
   shortcut?: string;
   disabled?: boolean;
+  /** Added to the tooltip. */
+  hint?: string;
+  className?: string;
   onClick: () => void;
 }) {
+  const name = props.shortcut ? `${props.label} (${props.shortcut})` : props.label;
   return (
     <button
       type="button"
-      className="tool-button"
+      className={props.className ? `tool-button ${props.className}` : "tool-button"}
       disabled={props.disabled}
       onClick={props.onClick}
       aria-label={props.label}
-      title={props.shortcut ? `${props.label} (${props.shortcut})` : props.label}
+      title={props.hint ? `${name} – ${props.hint}` : name}
     >
       {props.icon}
     </button>
@@ -43,6 +47,8 @@ export function Toolbar(props: {
   menu: ReactNode;
   hasProject: boolean;
   canSave: boolean;
+  /** Whether the open project has changes that are not in its file. */
+  unsaved?: boolean;
   onNew: () => void;
   onOpen: () => void;
   onSave: () => void;
@@ -57,8 +63,11 @@ export function Toolbar(props: {
   projectName?: string | null;
   onHelp?: () => void;
   onSettings?: () => void;
+  /** "Fehler melden": between the version and the handbook (decided 14.12.2026). */
+  onReport?: () => void;
 }) {
   const { t } = useTranslation();
+  const state = !props.hasProject ? null : props.unsaved ? "unsaved" : "saved";
   return (
     <header className="toolbar">
       <div className="brand">
@@ -78,6 +87,8 @@ export function Toolbar(props: {
           icon={icons.save}
           label={t("toolbar.save")}
           shortcut="Ctrl+S"
+          hint={state ? t(`toolbar.savedState.${state}`) : undefined}
+          className={state ? `save-${state}` : undefined}
           disabled={!props.canSave}
           onClick={props.onSave}
         />
@@ -100,12 +111,26 @@ export function Toolbar(props: {
           {props.projectName}
         </span>
       )}
+      {state && (
+        <span className={`save-state save-state-${state}`} title={t(`toolbar.savedState.${state}`)} data-testid="save-state">
+          <span className="save-state-mark" aria-hidden="true">
+            {state === "saved" ? "✓" : "●"}
+          </span>
+          <span className="save-state-text">{t(`toolbar.savedState.${state}Short`)}</span>
+        </span>
+      )}
       <span className="toolbar-spacer" />
       <button type="button" className="pill-button pill-donate" aria-label={t("donate.label")} title={`${t("donate.label")}: ${t("donate.hint")}`} onClick={props.onDonate}>
         {icons.donate}
         <span>{t("donate.short")}</span>
       </button>
       {props.badge && <Badge badge={props.badge} onClick={props.onBadge} />}
+      {props.onReport && (
+        <button type="button" className="pill-button pill-report" aria-label={t("report.button")} title={t("report.hint")} data-testid="report-button" onClick={props.onReport}>
+          {icons.bug}
+          <span>{t("report.button")}</span>
+        </button>
+      )}
       {props.onHelp && (
         <button type="button" className="icon-button toolbar-icon" aria-label={t("menu.handbook")} title={`${t("menu.handbook")} (F1)`} onClick={props.onHelp}>
           {icons.help}
@@ -118,7 +143,7 @@ export function Toolbar(props: {
       )}
       <label className="language-picker">
         <span>{t("toolbar.language")}</span>
-        <select value={props.language} onChange={(event) => props.onLanguage(event.target.value)}>
+        <select aria-label={t("toolbar.language")} title={t("toolbar.language")} value={props.language} onChange={(event) => props.onLanguage(event.target.value)}>
           {LANGUAGES.map(({ code, label }) => (
             <option key={code} value={code}>
               {label}

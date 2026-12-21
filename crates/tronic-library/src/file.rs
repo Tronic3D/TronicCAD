@@ -46,17 +46,6 @@ struct Header {
     format_version: u32,
 }
 
-pub fn encode_library(symbols: &[SymbolDef]) -> Result<Vec<u8>, LibraryError> {
-    encode_full(&Library {
-        symbols: symbols.to_vec(),
-        footprints: Vec::new(),
-    })
-}
-
-pub fn decode_library(bytes: &[u8]) -> Result<Vec<SymbolDef>, LibraryError> {
-    Ok(decode_full(bytes)?.symbols)
-}
-
 pub fn encode_full(library: &Library) -> Result<Vec<u8>, LibraryError> {
     let file = LibraryFile {
         format: FORMAT_ID.to_owned(),
@@ -74,13 +63,10 @@ fn check_footprint(footprint: &FootprintDef) -> Result<(), String> {
     if footprint.pads.is_empty() {
         return Err(format!("{}: no pads", footprint.id));
     }
-    let mut numbers = HashSet::new();
+    // Several pads may share a number: they belong to the same pin.
     for pad in &footprint.pads {
-        if pad.size.x <= 0 || pad.size.y <= 0 || pad.drill.is_some_and(|drill| drill <= 0) {
-            return Err(format!("{}: pad {} has no size", footprint.id, pad.number));
-        }
-        if !pad.number.is_empty() && !numbers.insert(pad.number.as_str()) {
-            return Err(format!("{}: pad {} twice", footprint.id, pad.number));
+        if let Some(problem) = pad.problem() {
+            return Err(format!("{}: pad {} {problem}", footprint.id, pad.number));
         }
     }
     Ok(())
@@ -122,6 +108,18 @@ pub fn decode_full(bytes: &[u8]) -> Result<Library, LibraryError> {
 mod tests {
     use super::*;
     use crate::builtin;
+
+    /// A file with symbols only, as the first version wrote it.
+    fn encode_library(symbols: &[SymbolDef]) -> Result<Vec<u8>, LibraryError> {
+        encode_full(&Library {
+            symbols: symbols.to_vec(),
+            footprints: Vec::new(),
+        })
+    }
+
+    fn decode_library(bytes: &[u8]) -> Result<Vec<SymbolDef>, LibraryError> {
+        Ok(decode_full(bytes)?.symbols)
+    }
 
     #[test]
     fn round_trip_keeps_all_symbols() {

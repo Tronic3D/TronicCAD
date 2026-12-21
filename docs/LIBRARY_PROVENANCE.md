@@ -226,3 +226,15 @@ Umriss, Bohrungen und Leistenlage der Vorlagen (`crates/tronic-library/src/templ
 | `arduino_uno_shield` | Uno-R3-Zeichnung in mil von Wayne and Layne (`arduino_uno_drawing.svg`, für Rev3 aktualisiert): Umriss 2700 × 2100 mil, Bohrungen 125 mil; Leistenlage abgeglichen mit dem KiCad-Footprint `Module:Arduino_UNO_R3_WithMountingHoles` und der Pinbelegung des KiCad-Symbols `MCU_Module:Arduino_UNO_R3` | Pinnummern 1–32 wie das KiCad-Symbol; Abstände exakt in mil statt der auf 0,01 mm gerundeten KiCad-Werte |
 | `pico_carrier` | Raspberry-Pi-Pico-Footprint der eigenen Bibliothek | Größe 40 × 64 mm und M3-Bohrungen 3,5 mm vom Rand sind ein Vorschlag von TronicCAD |
 | `eurocard` | Europakarte 160 × 100 mm | M3-Bohrungen 5 mm vom Rand sind ein Vorschlag von TronicCAD; die Norm sieht keine vor |
+
+## Beispielprojekte
+
+Die mitgelieferten Beispiele (`apps/desktop/src-tauri/beispiele/`, erzeugt von `apps/desktop/src-tauri/src/shipped_examples/build.rs`) verwenden nur Symbole, Footprints und 3D-Modelle der TronicCAD-Bibliothek; deren Herkunft steht oben.
+
+| Beispiel | Quelle der Schaltung | Lizenz des Beispiels |
+|---|---|---|
+| `ne555_wechselblinker` | Übliche Grundschaltung des NE555 als astabiler Multivibrator, Werte von TronicCAD | wie TronicCAD (Apache-2.0) |
+| `atmega328_isp` | Grundbeschaltung nach dem Datenblatt des ATmega328P (Quarz, Reset, Abblockung, AVCC/AREF) und der üblichen 6-poligen ISP-Belegung | wie TronicCAD (Apache-2.0) |
+| `uno_kompatibel` | Schaltplan des offenen Referenzdesigns **Arduino UNO Rev3** von Arduino SA, veröffentlicht unter **CC BY-SA 4.0**. Übernommen sind Bauteile, Werte und Verbindungen; Zeichnung, Platzierung und Leiterbahnen sind neu von TronicCAD. | **CC BY-SA 4.0**, Namensnennung: „nach Arduino UNO Rev3, Arduino SA, CC BY-SA 4.0“. Der Name „Arduino“ ist eine Marke und steht nicht im Projektnamen, nur in der Namensnennung. |
+
+Abweichungen der Uno-kompatiblen Platine vom Original: Bauformen aus der TronicCAD-Bibliothek, wo es die des Originals nicht gibt (z. B. Resonator, Sicherung 1206 statt 1812); die USB-B-Buchse hat noch kein 3D-Modell.

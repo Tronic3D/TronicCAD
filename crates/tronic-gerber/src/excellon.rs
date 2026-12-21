@@ -1,6 +1,6 @@
 //! Reader for Excellon drill files: tools with their diameter and the holes
 //! drilled with them. Coordinates may be decimal or integer with the format of
-//! the header. Slots and routing are refused with an error.
+//! the header. Slots are read (G85), routing is refused with an error.
 
 use crate::ReadError;
 use serde::Serialize;
@@ -11,6 +11,9 @@ pub struct Hole {
     /// Board orientation, Y pointing down.
     pub at: Point,
     pub diameter: i64,
+    /// The other end of a slot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<Point>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -35,6 +38,22 @@ impl State {
     fn nm(&self, mm_or_inch: f64) -> i64 {
         let scale = if self.inch { 25_400_000.0 } else { 1_000_000.0 };
         (mm_or_inch * scale).round() as i64
+    }
+
+    /// A position as `X…Y…`, where a part left out stays as in `last`.
+    fn point(&self, text: &str, last: Point, line: usize) -> Result<Point, ReadError> {
+        let part = |letter: char, other: char| {
+            text.find(letter)
+                .map(|start| {
+                    let end = text.find(other).filter(|end| *end > start);
+                    self.coordinate(&text[start + 1..end.unwrap_or(text.len())], line)
+                })
+                .transpose()
+        };
+        Ok(Point::new(
+            part('X', 'Y')?.unwrap_or(last.x),
+            part('Y', 'X')?.map_or(last.y, |y| -y),
+        ))
     }
 
     fn coordinate(&self, text: &str, line: usize) -> Result<i64, ReadError> {
@@ -188,35 +207,25 @@ pub fn read_excellon(text: &str) -> Result<DrillImage, ReadError> {
             continue;
         }
         if command.starts_with('X') || command.starts_with('Y') {
-            if command.contains('G') {
-                // G85 slots and routed paths.
+            let (start, end) = match command.split_once("G85") {
+                Some((start, end)) => (start, Some(end)),
+                None => (command, None),
+            };
+            // Routed paths have other G codes.
+            if start.contains('G') || end.is_some_and(|end| end.contains('G')) {
                 return Err(ReadError::new("unsupported", line).with(command));
             }
-            let x_start = command.find('X');
-            let y_start = command.find('Y');
-            let x = match x_start {
-                Some(start) => {
-                    let end = y_start.filter(|y| *y > start).unwrap_or(command.len());
-                    Some(state.coordinate(&command[start + 1..end], line)?)
-                }
+            let at = state.point(start, state.position, line)?;
+            let to = match end {
+                Some("") => return Err(ReadError::new("badNumber", line).with(command)),
+                Some(end) => Some(state.point(end, at, line)?),
                 None => None,
             };
-            let y = match y_start {
-                Some(start) => {
-                    let end = x_start.filter(|x| *x > start).unwrap_or(command.len());
-                    Some(state.coordinate(&command[start + 1..end], line)?)
-                }
-                None => None,
-            };
-            let at = Point::new(
-                x.unwrap_or(state.position.x),
-                y.map_or(state.position.y, |y| -y),
-            );
             let diameter = state
                 .current
                 .ok_or_else(|| ReadError::new("missingTool", line))?;
-            image.holes.push(Hole { at, diameter });
-            state.position = at;
+            image.holes.push(Hole { at, diameter, to });
+            state.position = to.unwrap_or(at);
             continue;
         }
         return Err(ReadError::new("unknownCommand", line).with(command));

@@ -55,4 +55,6 @@ Insgesamt sind 587 der 622 Modelle (94,4 %) fehlerfrei und maßhaltig. **Einsch�
 - die Einheit aus der Datei,
 - den Hinweis, dass Farben fehlen.
 
+**Nachtrag 15.12.2026:** Farben werden inzwischen gelesen, aus dem Text der Datei neben truck-stepio (`crates/tronic-stepread/src/colors.rs`), siehe [bibliothek-plan.md](../specs/bibliothek-plan.md), Etappe B1.
+
 Nicht erkennbar bleiben die rund 4 % falscher Modelle, die innerhalb des Footprints bleiben. **Entscheidung 20.11.2026:** Der Projektinhaber hat truck-stepio freigegeben. Umgesetzt in `crates/tronic-stepread`: Zeitgrenze 30 s, die Einheit wird aus der Datei gelesen, und Panics werden abgefangen. Eine Warnung erscheint, wenn ein Modell mehr als 2 mm und mehr als die halbe Footprint-Größe übersteht. Die VTK-Ausgabe von truck-meshalgo ist abgeschaltet, damit entfallen `vtkio` und zwei veraltete Pakete. Im Baum bleiben 107 Pakete. Messprogramm und Rohdaten lagen nur im Arbeitsverzeichnis und sind nicht im Repository.

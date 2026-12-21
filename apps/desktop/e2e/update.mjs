@@ -327,7 +327,8 @@ try {
     await page.getByRole("heading", { name: "Version 0.2.0 ist verfügbar" }).waitFor();
     await page.getByTestId("update-kind").filter({ hasText: "Sicherheitsupdate" }).waitFor();
     await page.getByTestId("update-notes").filter({ hasText: "Behebt ein Sicherheitsproblem" }).waitFor();
-    await page.getByText("gesichert").first().waitFor();
+    // Since 14.12.2026 nothing is backed up before an update, and nothing says so.
+    assert((await page.getByText("gesichert").count()) === 0, "no backup hint");
     await page.screenshot({ path: join(artifacts, "update-available.png") });
   });
 
@@ -357,41 +358,35 @@ try {
     await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("project_save", { overwrite: true }));
   });
 
-  await step("the update is installed, restarted and confirmed, with a backup first", async () => {
-    const before = readFileSync(projectPath);
+  await step("the update is installed, restarted and confirmed, and only the new version stays", async () => {
     await page.getByRole("button", { name: "Installieren und neu starten" }).click();
     await reachVersion("0.2.0");
     assert(hash(program) === newHash, "the new program is in place");
-    assert(hash(previous) === original, "the previous program is kept");
+    // The old program ends once it has seen the confirmation; then its file goes.
+    for (let attempt = 0; attempt < 60 && existsSync(previous); attempt++) await wait(500);
+    assert(!existsSync(previous), "the previous program is deleted after the confirmed start");
     const found = await status();
-    assert(found.previous_version === "0.1.0", `previous: ${found.previous_version}`);
-    assert(found.backups.length === 1, `backups: ${found.backups.length}`);
-    assert(found.backups[0].from === "0.1.0" && found.backups[0].to === "0.2.0", "the backup says what it is for");
-    assert(found.backups[0].projects === 1, `projects: ${found.backups[0].projects}`);
-    const backup = found.backups[0].path;
-    assert(existsSync(join(backup, "settings.db")), "the settings are backed up");
-    const copies = readdirSync(join(backup, "projects"));
-    assert(copies.length === 1 && readFileSync(join(backup, "projects", copies[0])).equals(before), "the project is backed up exactly");
-    await wait(1500);
+    assert(!("previous_version" in found) && !("backups" in found), "no way back is offered");
+    assert(!existsSync(join(dataDir, "updates", "backups")), "nothing is backed up before the update");
     assert(!existsSync(join(dataDir, "updates", "pending.json")), "nothing is pending any more");
+    const leftOver = readdirSync(join(dataDir, "updates")).filter((name) => name.endsWith(".bin"));
+    assert(leftOver.length === 0, `the fetched file is removed after the confirmed start: ${leftOver}`);
     await selectLanguage(page, "de-DE");
     await openUpdates();
-    await page.getByRole("button", { name: "Zurück zu Version 0.1.0" }).waitFor();
-    await page.getByTestId("update-backup").waitFor();
+    assert((await page.getByText("Vorherige Version").count()) === 0, "the settings name no previous version");
     await page.screenshot({ path: join(artifacts, "update-installed.png") });
+  });
+
+  await step("a previous program left over by an older update is deleted at the next start", async () => {
+    writeFileSync(previous, "left over by an older update");
+    await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("update_confirm"));
+    for (let attempt = 0; attempt < 20 && existsSync(previous); attempt++) await wait(250);
+    assert(!existsSync(previous), "the left-over previous program is gone");
   });
 
   await step("the same older manifest cannot take the new version back", async () => {
     await refused("update_check", "no error");
     assert((await status()).available === null, "0.2.0 is current now");
-  });
-
-  await step("going back on request restores the previous program", async () => {
-    await page.getByRole("button", { name: "Zurück zu Version 0.1.0" }).click();
-    await reachVersion("0.1.0");
-    assert(hash(program) === original, "the previous program is back");
-    assert(hash(previous) === newHash, "the other one is kept");
-    await selectLanguage(page, "de-DE");
   });
 
   await step("an update that does not start is taken back by itself", async () => {
@@ -405,9 +400,10 @@ try {
     await page.getByRole("button", { name: /Herunterladen und prüfen/ }).click();
     await page.getByRole("button", { name: "Installieren und neu starten" }).click();
     await page.getByRole("alert").filter({ hasText: "startete nicht" }).waitFor({ timeout: 30000 });
-    assert(hash(program) === original, "the working program is back");
+    assert(hash(program) === newHash, "the working program is back");
+    assert(!existsSync(previous), "and no previous program is left beside it");
     const found = await status();
-    assert(found.version === "0.1.0", "and it is still running");
+    assert(found.version === "0.2.0", "and it is still running");
     await page.getByText("schon einmal nicht starten").waitFor();
     await page.screenshot({ path: join(artifacts, "update-failed.png") });
   });
@@ -420,7 +416,7 @@ try {
     assert((await outcome("update_check")) === "no error", "signed correctly");
     assert((await outcome("update_download")) === "no error", "matches what was signed");
     await refused("update_install", "update.startFailed");
-    assert(hash(program) === original, "the working program is back");
+    assert(hash(program) === newHash, "the working program is back");
   });
 
   await step("the module holds in all four languages", async () => {

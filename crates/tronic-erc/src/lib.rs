@@ -3,9 +3,10 @@
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use tronic_schematic::connectivity::{parse_bus_name, SegmentIndex};
+use tronic_schematic::units::parts_in_units;
 use tronic_schematic::{
-    Connectivity, ElementId, LabelKind, Net, PinKind, PinNode, Point, Schematic, Segment,
-    SymbolKind,
+    unit_reference, Component, Connectivity, ElementId, LabelKind, Net, PinKind, PinNode, Point,
+    Schematic, Segment, SymbolKind, SymbolUnit,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -13,6 +14,8 @@ use tronic_schematic::{
 pub enum Severity {
     Error,
     Warning,
+    /// Worth knowing, but nothing is wrong.
+    Note,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -54,8 +57,24 @@ pub fn check(doc: &Schematic) -> Vec<Violation> {
     let connectivity = Connectivity::analyze(doc);
     let mut report = Report(Vec::new());
     check_references(doc, &mut report);
+    check_units(doc, &mut report);
+    let units: HashSet<ElementId> = doc
+        .sheets
+        .iter()
+        .flat_map(|sheet| &sheet.components)
+        .filter(|component| component.unit.is_some())
+        .map(|component| component.id)
+        .collect();
     for net in &connectivity.nets {
-        check_net(net, &mut report);
+        // A pin that several units of a part show is one pin.
+        let mut seen = HashSet::new();
+        let mut repeated = |pin: &PinNode| {
+            units.contains(&pin.component)
+                && !seen.insert((pin.reference.clone(), pin.number.clone()))
+        };
+        let mut once = net.clone();
+        once.pins.retain(|pin| !repeated(pin));
+        check_net(&once, &mut report);
     }
     check_shorted_components(doc, &connectivity, &mut report);
     check_sheets(doc, &connectivity, &mut report);
@@ -71,8 +90,84 @@ pub fn check(doc: &Schematic) -> Vec<Violation> {
     report.0
 }
 
+/// Units of a part that are missing in the drawing, and units the symbol does
+/// not have.
+fn check_units(doc: &Schematic, report: &mut Report) {
+    for part in parts_in_units(doc) {
+        let Some(symbol) = doc.symbols.get(&part.symbol) else {
+            continue;
+        };
+        let place = |id: ElementId| {
+            doc.sheets
+                .iter()
+                .flat_map(|sheet| &sheet.components)
+                .find(|component| component.id == id)
+                .map(|component| component.at)
+                .unwrap_or_default()
+        };
+        for placed in &part.placed {
+            if symbol.unit(&placed.unit).is_none() {
+                report.add(
+                    "unit_unknown",
+                    Severity::Error,
+                    placed.sheet,
+                    place(placed.id),
+                    vec![placed.id],
+                    &[
+                        ("reference", part.reference.clone()),
+                        ("unit", placed.unit.clone()),
+                    ],
+                );
+            }
+        }
+        // Parts without a number yet cannot be told apart.
+        let (Some(first), false) = (part.placed.first(), part.reference.contains('?')) else {
+            continue;
+        };
+        let (missing, drawn): (Vec<&SymbolUnit>, Vec<&SymbolUnit>) = symbol
+            .units
+            .iter()
+            .partition(|unit| part.placed.iter().all(|placed| placed.unit != unit.name));
+        let have: HashSet<&str> = drawn
+            .iter()
+            .flat_map(|unit| &unit.pins)
+            .map(|pin| pin.number.as_str())
+            .collect();
+        let supplies = |unit: &SymbolUnit| {
+            unit.pins
+                .iter()
+                .any(|pin| pin.kind == PinKind::PowerIn && !have.contains(pin.number.as_str()))
+        };
+        let (supply, others): (Vec<&SymbolUnit>, Vec<&SymbolUnit>) =
+            missing.into_iter().partition(|unit| supplies(unit));
+        for (code, severity, units) in [
+            ("unit_supply_missing", Severity::Error, supply),
+            ("units_unplaced", Severity::Note, others),
+        ] {
+            if units.is_empty() {
+                continue;
+            }
+            let names: Vec<String> = units
+                .iter()
+                .map(|unit| unit_reference(&part.reference, Some(&unit.name)))
+                .collect();
+            report.add(
+                code,
+                severity,
+                first.sheet,
+                place(first.id),
+                part.placed.iter().map(|placed| placed.id).collect(),
+                &[
+                    ("reference", part.reference.clone()),
+                    ("units", names.join(", ")),
+                ],
+            );
+        }
+    }
+}
+
 fn check_references(doc: &Schematic, report: &mut Report) {
-    let mut seen: HashMap<&str, Vec<(ElementId, ElementId, Point)>> = HashMap::new();
+    let mut seen: HashMap<&str, Vec<(ElementId, &Component, Point)>> = HashMap::new();
     for sheet in &doc.sheets {
         for component in &sheet.components {
             let is_supply = doc
@@ -89,27 +184,37 @@ fn check_references(doc: &Schematic, report: &mut Report) {
                     sheet.id,
                     component.at,
                     vec![component.id],
-                    &[("reference", component.reference.clone())],
+                    &[("reference", component.shown_reference())],
                 );
             } else {
                 seen.entry(&component.reference).or_default().push((
                     sheet.id,
-                    component.id,
+                    component,
                     component.at,
                 ));
             }
         }
     }
     for (reference, places) in seen {
-        if places.len() > 1 {
-            for (sheet, id, at) in places {
+        // Different units of one symbol are one part.
+        let mut units = HashSet::new();
+        let one_part = places.iter().all(|(_, component, _)| {
+            component.symbol == places[0].1.symbol
+                && component.unit.is_some()
+                && units.insert(component.unit.as_deref())
+        });
+        if places.len() > 1 && !one_part {
+            for (sheet, component, at) in places {
                 report.add(
                     "duplicate_reference",
                     Severity::Error,
                     sheet,
                     at,
-                    vec![id],
-                    &[("reference", reference.to_owned())],
+                    vec![component.id],
+                    &[(
+                        "reference",
+                        unit_reference(reference, component.unit.as_deref()),
+                    )],
                 );
             }
         }
@@ -363,7 +468,7 @@ fn check_shorted_components(doc: &Schematic, connectivity: &Connectivity, report
             let Some(symbol) = doc.symbols.get(&component.symbol) else {
                 continue;
             };
-            if symbol.kind == SymbolKind::SupplyPort || symbol.pins.len() < 2 {
+            if symbol.kind == SymbolKind::SupplyPort || symbol.pins_of(component).len() < 2 {
                 continue;
             }
             if let Some((count, nets)) = pins_on_net.get(&component.id) {
@@ -374,7 +479,7 @@ fn check_shorted_components(doc: &Schematic, connectivity: &Connectivity, report
                         sheet.id,
                         component.at,
                         vec![component.id],
-                        &[("reference", component.reference.clone())],
+                        &[("reference", component.shown_reference())],
                     );
                 }
             }

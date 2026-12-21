@@ -15,6 +15,7 @@ const SWITCHES = [
   "TRONICCAD_TEST_APP_VERSION",
   "TRONICCAD_TEST_UPDATE_URL",
   "TRONICCAD_TEST_UPDATE_KEYS",
+  "TRONICCAD_TEST_LIBRARY_URL",
 ];
 const problems = SWITCHES.filter(has).map((name) => `the development switch ${name} is in the program`);
 
@@ -25,6 +26,7 @@ for (const marker of ["update.badSignature"]) {
 for (const [name, value] of Object.entries({
   TRONICCAD_BETA_LABEL: process.env.TRONICCAD_BETA_LABEL,
   TRONICCAD_UPDATE_URL: process.env.TRONICCAD_UPDATE_URL,
+  TRONICCAD_LIBRARY_URL: process.env.TRONICCAD_LIBRARY_URL,
   TRONICCAD_UPDATE_PUBLIC_KEYS: process.env.TRONICCAD_UPDATE_PUBLIC_KEYS,
 })) {
   if (!value) console.log(`note: ${name} is not set here, so its presence was not checked`);

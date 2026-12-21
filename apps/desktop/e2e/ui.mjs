@@ -115,11 +115,62 @@ try {
     assert((await outline()).length === 4, "redone through the menu");
   });
 
+  // The toolbar says in words, by a mark and in colour whether all is saved.
+  const saveState = () =>
+    page.evaluate(() => ({
+      text: document.querySelector("[data-testid=save-state]")?.textContent,
+      button: document.querySelector(".tool-button.save-unsaved, .tool-button.save-saved")?.className,
+    }));
+  await step("the toolbar shows unsaved changes, and icons are coloured", async () => {
+    const state = await saveState();
+    assert(state.text === "●Nicht gespeichert" && state.button?.includes("save-unsaved"), JSON.stringify(state));
+    const colours = await page.evaluate(() => new Set([...document.querySelectorAll(".icon-tool:not(:disabled) .icon")].map((icon) => getComputedStyle(icon).color)).size);
+    assert(colours >= 4, `${colours} icon colours`);
+    const height = await page.evaluate(() => document.querySelector(".toolbar").getBoundingClientRect().height);
+    assert(height < 50, `the toolbar wraps: ${height} px high`);
+    await page.screenshot({ path: join(artifacts, "ui-02b-unsaved.png") });
+  });
+
+  // Were the bar to wrap when the first change is made, the drawing would jump
+  // under the pointer, and the next click would miss its place.
+  await step("the toolbar stays one row at every width and in every language", async () => {
+    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    const wrong = [];
+    for (const width of [960, 1160, 1161, 1240, 1241, 1280, 1360, 1361, 1500, 1501]) {
+      await page.setViewportSize({ width, height: size.height });
+      for (const language of ["fr-FR", "en-US", "zh-CN", "de-DE"]) {
+        await selectLanguage(page, language);
+        await settled();
+        const bar = await page.evaluate(() => {
+          const tab = document.querySelector(".project-tab");
+          const badge = document.querySelector("[data-testid=version-badge]");
+          const [name, version] = [tab.textContent, badge.textContent];
+          tab.textContent = "Ein langer Projektname für die Leiste";
+          badge.textContent = "Mise à jour v10.10.10";
+          const toolbar = document.querySelector(".toolbar");
+          const found = {
+            height: toolbar.getBoundingClientRect().height,
+            over: Math.max(...[...toolbar.children].map((e) => e.getBoundingClientRect().right)) - innerWidth,
+          };
+          [tab.textContent, badge.textContent] = [name, version];
+          return found;
+        });
+        if (bar.height > 45 || bar.over > 0) wrong.push(`${width} ${language}: ${JSON.stringify(bar)}`);
+      }
+    }
+    await page.setViewportSize(size);
+    await settled();
+    assert(wrong.length === 0, wrong.join(" | "));
+  });
+
   await step("leaving the editor saves automatically", async () => {
     const before = readFileSync(projectPath);
     await openModule("Schaltplan");
     await statusIs(page, "Gespeichert");
     assert(!readFileSync(projectPath).equals(before), "the file was not written");
+    const state = await saveState();
+    assert(state.text === "✓Gespeichert" && state.button?.includes("save-saved"), JSON.stringify(state));
+    await page.screenshot({ path: join(artifacts, "ui-02c-saved.png") });
   });
 
   await step("with 'ask' a question comes, and 'later' keeps the changes unsaved", async () => {
@@ -182,19 +233,33 @@ try {
     assert(!started.can_undo, "the outline of a new project is no step to undo");
   });
 
-  await step("the NE555 example starts with its circuit, ready for the board", async () => {
-    await page.getByRole("button", { name: "Schließen", exact: true }).click();
-    await page.getByRole("button", { name: /Beispiel: NE555-Blinker/ }).click();
-    const dialog = page.getByRole("dialog");
-    assert((await dialog.getByLabel("Projektname").inputValue()) === "NE555-Blinker", "name filled in");
-    await dialog.getByRole("button", { name: "Anlegen" }).click();
-    await statusIs(page, "Projekt angelegt");
-    const sheet = (await invoke(page, "schematic_view", { sheet: 1 })).sheet;
-    assert(sheet.components.length === 9, `parts ${sheet.components.length}`);
-    const synced = await invoke(page, "pcb_sync");
-    assert(synced.report.added.length === 7, JSON.stringify(synced.report.added));
-    const outline = synced.view.board.outline.map((p) => [p.x / 1e6, p.y / 1e6]);
-    assert(JSON.stringify(outline) === "[[0,0],[50,0],[50,40],[0,40]]", JSON.stringify(outline));
+  await step("the shipped examples are finished projects, placed and routed", async () => {
+    const examples = [
+      ["Beispiel: NE555-Wechselblinker", "NE555-Wechselblinker", 2],
+      ["Beispiel: ATmega328 mit ISP", "ATmega328-Grundschaltung", 2],
+      ["Beispiel: Uno-kompatible Platine", "Uno-kompatibel", 4],
+    ];
+    for (const [title, name, layers] of examples) {
+      await page.getByRole("button", { name: "Schließen", exact: true }).click();
+      await page.getByRole("button", { name: title }).click();
+      const dialog = page.getByRole("dialog");
+      assert((await dialog.getByLabel("Projektname").inputValue()) === name, `${name}: name filled in`);
+      assert((await dialog.getByLabel("Leiterplatte", { exact: true }).count()) === 0, `${name}: brings its own board`);
+      await dialog.getByRole("button", { name: "Anlegen" }).click();
+      await statusIs(page, "Projekt angelegt");
+      const view = await invoke(page, "pcb_view");
+      const board = view.board;
+      assert(board.copper_layers === layers, `${name}: ${board.copper_layers} layers`);
+      assert(board.tracks.length > 0 && board.zones.length === layers, `${name}: routed with areas`);
+      assert(board.airwires.length === 0, `${name}: ${board.airwires.length} open`);
+      // Nothing to bring from the schematic: board and schematic agree.
+      const synced = await invoke(page, "pcb_sync");
+      assert(synced.report.added.length === 0 && synced.report.removed.length === 0, JSON.stringify(synced.report));
+    }
+    await page.getByRole("button", { name: "Leiterplatte" }).click();
+    await page.locator(".editor-canvas").waitFor();
+    await settled();
+    await page.screenshot({ path: join(artifacts, "ui-uno-example.png") });
   });
 
   await step("the Pi HAT template brings outline, holes and a locked header", async () => {
@@ -239,6 +304,10 @@ try {
     await menu("Werkzeuge", "Einstellungen …");
     await page.getByRole("radio", { name: "Dunkel" }).click();
     await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+    await openModule("Leiterplatte");
+    await page.locator(".editor-canvas").waitFor();
+    await settled();
+    await page.screenshot({ path: join(artifacts, "ui-06-dark.png") });
   });
 
   await step("the application reported no errors", () => {

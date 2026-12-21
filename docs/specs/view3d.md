@@ -36,7 +36,7 @@ Hat die Leiterplatte noch keinen Umriss, zeigt die Ansicht eine vorläufige Plat
 | STL | Binär und Text |
 | OBJ | Flächen beliebiger Eckenzahl, alle Indexformen, ohne Materialien |
 | WRL (VRML 2) | `IndexedFaceSet`. **Transformationen und andere Geometrieknoten werden nicht ausgewertet**, Modelle aus mehreren versetzten Teilen erscheinen daher falsch |
-| STEP, STP | Lesen über `tronic-stepread` (truck, ADR 0002): ohne Farben, Einheit aus der Datei, Zeitgrenze 30 s, Warnung bei einem Modell weit außerhalb des Footprints. KiCad-Footprints aus einer Bibliotheksquelle bringen ihr Modell beim Abgleich mit; „3D-Modelle aus KiCad laden“ holt es für Bauteile nach, die schon auf der Platine liegen. Schreiben der ganzen Platine: `tronic-step`, siehe `docs/specs/next-version.md`, N6 |
+| STEP, STP | Lesen über `tronic-stepread` (truck, ADR 0002): ohne Farben, Einheit aus der Datei, Zeitgrenze 30 s, Warnung bei einem Modell weit außerhalb des Footprints. KiCad-Footprints aus einer Bibliotheksquelle bringen ihr Modell beim Abgleich mit; „3D-Modelle der Bibliothek laden“ holt es für Bauteile nach, die schon auf der Platine liegen. Schreiben der ganzen Platine: `tronic-step`, siehe `docs/specs/next-version.md`, N6 |
 
 Ein Modell gilt für alle Bauteile mit demselben Footprint und liegt in der Projektdatei. Grenzen: 200 000 Dreiecke, Datei höchstens 256 MB. Maßstab und Höhe gibt der Benutzer an, die Lage in der Platte folgt dem Ursprung des Modells. Farben und Texturen werden nicht übernommen. Die Rechte an importierten Modellen liegen beim Benutzer, die Oberfläche weist darauf hin.
 
@@ -51,7 +51,9 @@ Regeln je Platine (Reiter „Mechanik“): Plattendicke, Mindestabstand zwischen
 | `collision` | Zwei Bauteile durchdringen oder berühren sich |
 | `too_close` | Abstand kleiner als gefordert, mit Ist- und Sollwert |
 | `too_high` | Höher als die Grenze der Seite |
-| `no_model` | Kein 3D-Körper, ein Block von 1 mm über dem Courtyard ersetzt ihn |
+| `no_model` | Kein 3D-Modell: Höhe und Abstand werden nicht geprüft. Bohrungen und Testpunkte (nur eine Padnummer) werden nicht gemeldet |
+
+**Ohne 3D-Modell erscheint nichts** (seit 18.12.2026): kein Block, kein aus der Bauform abgeleiteter Körper, weder in der 3D-Ansicht noch in der realistischen Ansicht, der Footprint-Zuweisung oder der STEP-Ausgabe. Abgeleitete Körper, die ältere Projekte für Footprints der Bibliothek und aus Importen gespeichert haben, werden übergangen (`FootprintDef::solids`). Eigene Körper haben nur die eingebauten Footprints, Footprints aus einer Maßtabelle und solche, für die im Footprinteditor „Einfachen 3D-Körper anlegen“ gewählt ist.
 
 **Verglichen werden achsparallele Quader.** Für eingebaute Körper in 90-Grad-Schritten ist das exakt, nur Zylinder zählen mit ihrem umschließenden Quader. Importierte Modelle zählen mit dem umschließenden Quader, was eine Kollision melden kann, die es nicht gibt. Echte Kollisionen werden dadurch nicht übersehen, solange das Modell korrekt skaliert ist.
 

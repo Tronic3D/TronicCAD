@@ -21,6 +21,7 @@ fn provenance() -> Provenance {
 
 fn chip() -> FootprintDef {
     let pad = |number: &str, x: i64| PadDef {
+        slot: None,
         number: number.to_owned(),
         at: Point::new(x, 0),
         size: Point::new(MM, 1_300_000),
@@ -29,8 +30,11 @@ fn chip() -> FootprintDef {
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     };
     FootprintDef {
+        openings: Vec::new(),
         id: "chip".to_owned(),
         name: "Chip 0805".to_owned(),
         pads: vec![pad("1", -950_000), pad("2", 950_000)],
@@ -45,6 +49,7 @@ fn chip() -> FootprintDef {
 
 fn header() -> FootprintDef {
     let pad = |number: &str, y: i64, shape| PadDef {
+        slot: None,
         number: number.to_owned(),
         at: Point::new(0, y),
         size: Point::new(1_700_000, 1_700_000),
@@ -53,8 +58,11 @@ fn header() -> FootprintDef {
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     };
     FootprintDef {
+        openings: Vec::new(),
         id: "header".to_owned(),
         name: "Header 1x02".to_owned(),
         pads: vec![
@@ -72,9 +80,11 @@ fn header() -> FootprintDef {
 
 fn hole() -> FootprintDef {
     FootprintDef {
+        openings: Vec::new(),
         id: "hole".to_owned(),
         name: "Hole M3".to_owned(),
         pads: vec![PadDef {
+            slot: None,
             number: String::new(),
             at: p(0, 0),
             size: Point::new(3_200_000, 3_200_000),
@@ -83,6 +93,8 @@ fn hole() -> FootprintDef {
             plated: false,
             back: false,
             paste: true,
+            form: Default::default(),
+            extra: Vec::new(),
         }],
         silk: Vec::new(),
         courtyard: [p(-3, -3), p(3, 3)],
@@ -99,6 +111,7 @@ pub fn sample_board(layers: u8) -> Board {
     let instance =
         |id, reference: &str, value: &str, footprint: &str, at, bottom, nets: &[(&str, &str)]| {
             FootprintInstance {
+                source: None,
                 reference_at: None,
                 id,
                 reference: reference.to_owned(),

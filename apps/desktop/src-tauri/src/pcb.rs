@@ -6,9 +6,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
 use tronic_drc::Violation;
-use tronic_library::{
-    alternatives, chip_size, footprints, mount_of, package_choices, Mount, PackageChoice,
-};
+use tronic_library::{alternatives, chip_size, mount_of, package_choices, Mount, PackageChoice};
 use tronic_pcb::{board_view, compare_with_netlist, BoardView, Deviation, PcbCommand, SyncReport};
 use tronic_project::{store, ProjectSession};
 use tronic_router::{route_proposals, Proposal, RouteOptions};
@@ -374,12 +372,35 @@ fn entry(footprint: &tronic_pcb::FootprintDef) -> FootprintEntry {
     }
 }
 
+/// The footprints to choose from by name: the user's own and those of the
+/// TronicCAD library (the base library that comes with the program). The
+/// generated built-in footprints are no longer offered; projects that use
+/// them keep their copies.
 #[tauri::command(async)]
 pub fn library_footprints(state: State<'_, AppState>) -> Vec<FootprintEntry> {
     let own = crate::own_library::load(&state)
         .map(|library| library.footprints)
         .unwrap_or_default();
-    footprints().iter().chain(own.iter()).map(entry).collect()
+    let mut list: Vec<FootprintEntry> = own.iter().map(entry).collect();
+    if let Some(base) = crate::base_library::index(&state) {
+        list.extend(base.index.footprints().map(base_entry));
+    }
+    list
+}
+
+/// A footprint of the base library in a list, from its index entry.
+fn base_entry(footprint: &tronic_kicad::FootprintEntry) -> FootprintEntry {
+    FootprintEntry {
+        id: crate::base_library::id(&footprint.name),
+        name: footprint.name.clone(),
+        mount: match footprint.mount() {
+            Some(tronic_kicad::Mount::Smd) => Mount::Smd,
+            Some(tronic_kicad::Mount::Tht) => Mount::Tht,
+            _ => Mount::Mechanical,
+        },
+        size: None,
+        pads: footprint.pads.len(),
+    }
 }
 
 /// The chip sizes and the through-hole package a symbol can be placed in.
@@ -395,6 +416,7 @@ pub fn pcb_footprint_alternatives(
     reference: String,
 ) -> Result<Vec<FootprintEntry>, CommandError> {
     let own = crate::own_library::load(&state)?.footprints;
+    let base = crate::base_library::index(&state);
     state.with_session(|session| {
         let (_, _, symbol) = session
             .component_by_reference(&reference)
@@ -408,12 +430,33 @@ pub fn pcb_footprint_alternatives(
         let Some(current) = session.board().footprint_defs.get(&instance.footprint) else {
             return Ok(Vec::new());
         };
-        let mut library = footprints();
-        library.extend(own.iter().cloned());
-        Ok(alternatives(symbol, current, &library)
+        // Own footprints first, then those of the TronicCAD library.
+        let mut list: Vec<FootprintEntry> = alternatives(symbol, current, &own)
             .into_iter()
             .map(entry)
-            .collect())
+            .collect();
+        if let Some(base) = &base {
+            // Pad numbers each once, unnumbered pads such as holes left out, as
+            // the index counts them.
+            let pads = current
+                .pads
+                .iter()
+                .map(|pad| pad.number.as_str())
+                .filter(|number| !number.is_empty())
+                .collect::<std::collections::BTreeSet<_>>()
+                .len();
+            list.extend(
+                crate::base_library::alternatives(base, symbol, &current.id, pads)
+                    .into_iter()
+                    .map(base_entry),
+            );
+        }
+        // The current footprint is always there, also one that is no longer
+        // offered (a built-in footprint of an older project).
+        if !list.iter().any(|choice| choice.id == current.id) {
+            list.insert(0, entry(current));
+        }
+        Ok(list)
     })
 }
 

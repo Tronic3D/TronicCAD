@@ -2,8 +2,10 @@
 //!
 //! The files are only read. Sub-sheets used more than once become a sheet of
 //! their own for each use, with the references of that use. Parts of several
-//! units become one symbol where the first unit was; the pins of the other
-//! units are joined to their wires by labels, so that no connection is lost.
+//! units keep them where they are. Where the units of a part do not fit
+//! together, such as with a changed copy of the symbol for one of them, the
+//! part becomes one symbol beside the sheet, its pins joined to their wires by
+//! labels, so that no connection is lost.
 //! What is left out or changed is counted in the notes.
 
 use std::collections::{BTreeMap, HashMap};
@@ -11,12 +13,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tronic_schematic::{
-    geometry::place, Component, ElementId, Label, LabelKind, Marker, PinKind, Point, Rotation,
-    Schematic, Segment, Sheet, SheetInstance, SheetPort, SymbolKind,
+    geometry::place, Component, ElementId, Label, LabelKind, Marker, PinDef, PinKind, Point,
+    Rotation, Schematic, Segment, Sheet, SheetInstance, SheetPort, SymbolKind,
 };
 
 use crate::sexpr::Sexpr;
-use crate::symbols::{import_library, ImportedSymbol, SymbolSource};
+use crate::symbols::{import_library, Doubled, ImportedSymbol, SymbolSource};
 use crate::KicadError;
 
 /// Deepest sheet nesting followed; deeper means a loop in the files.
@@ -183,6 +185,8 @@ struct UnitUse {
     /// from changed copies of its symbol, each with its own drawing.
     symbol: String,
     unit: u32,
+    /// Drawn in the De Morgan form.
+    second: bool,
     at: Point,
     rotation: Rotation,
     mirror: bool,
@@ -211,7 +215,7 @@ impl Builder {
             let mut points: Vec<Point> = sheet.labels.iter().map(|label| label.at).collect();
             for component in &sheet.components {
                 if let Some(symbol) = symbols.get(&component.symbol) {
-                    points.extend(symbol.pins.iter().map(|pin| {
+                    points.extend(symbol.pins_of(component).iter().map(|pin| {
                         place(pin.at, component.at, component.rotation, component.mirror)
                     }));
                 }
@@ -847,6 +851,11 @@ impl Builder {
                     .map(|u| u as u32)
             })
             .unwrap_or(1);
+        let second = ["body_style", "convert"]
+            .iter()
+            .find_map(|name| item.child(name))
+            .and_then(|style| style.number(0))
+            == Some(2.0);
         let symbol_id = imported.symbol.id.clone();
         let value = property("Value")
             .unwrap_or(&imported.symbol.default_value)
@@ -872,6 +881,7 @@ impl Builder {
                 sheet,
                 symbol: lib_id.to_owned(),
                 unit,
+                second,
                 at: position,
                 rotation: turn,
                 mirror,
@@ -898,9 +908,13 @@ impl Builder {
             .symbols
             .entry(symbol_id.clone())
             .or_insert_with(|| Arc::new(imported.symbol.clone()));
+        // A symbol of one unit with a second drawing.
+        let drawn = imported.symbol.units.first().filter(|_| second);
         let component = Component {
             reference_at: None,
             value_at: None,
+            unit: drawn.map(|unit| unit.name.clone()),
+            alternate: drawn.is_some(),
             id,
             symbol: symbol_id,
             reference,
@@ -914,32 +928,56 @@ impl Builder {
             part_number: None,
         };
         let reference = component.reference.clone();
+        let pins = imported.symbol.pins_of(&component).to_vec();
         self.sheet_mut(sheet).components.push(component);
+        if drawn.is_some() {
+            self.hidden_power_labels(sheet, &imported, &pins, position, turn, mirror);
+            for single in &imported.singles {
+                self.join_doubled(
+                    sheet,
+                    &reference,
+                    &single.doubled_alternate,
+                    position,
+                    turn,
+                    mirror,
+                );
+            }
+            return;
+        }
         // A power symbol names its net by its value alone. Its own invisible
         // pin keeps the library's name, such as "+1V8" on a symbol set to
         // "+12V": a label of that name would join two supplies.
         if imported.symbol.kind != SymbolKind::SupplyPort {
-            self.hidden_power_labels(sheet, &imported, position, turn, mirror);
+            self.hidden_power_labels(sheet, &imported, &pins, position, turn, mirror);
         }
-        for stacked in &imported.stacked {
-            let Some(kept) = imported
-                .symbol
-                .pins
-                .iter()
-                .find(|pin| pin.number == stacked.number)
-            else {
-                continue;
-            };
-            if kept.at == stacked.at {
-                continue;
-            }
-            let name = format!("{reference}_{}", stacked.number);
-            for at in [kept.at, stacked.at] {
+        let doubled: Doubled = imported
+            .stacked
+            .iter()
+            .filter_map(|stacked| {
+                let kept = pins.iter().find(|pin| pin.number == stacked.number)?;
+                (kept.at != stacked.at).then(|| (stacked.number.clone(), kept.at, stacked.at))
+            })
+            .collect();
+        self.join_doubled(sheet, &reference, &doubled, position, turn, mirror);
+    }
+
+    /// Two places of one pin number are one pad: a pair of labels joins them.
+    fn join_doubled(
+        &mut self,
+        sheet: ElementId,
+        reference: &str,
+        doubled: &Doubled,
+        position: Point,
+        turn: Rotation,
+        mirror: bool,
+    ) {
+        for (number, kept, again) in doubled {
+            for at in [*kept, *again] {
                 let id = self.next_id();
                 self.sheet_mut(sheet).labels.push(Label {
                     id,
                     at: place(at, position, turn, mirror),
-                    name: name.clone(),
+                    name: format!("{reference}_{number}"),
                     kind: LabelKind::Local,
                     rotation: Rotation::R0,
                 });
@@ -954,17 +992,13 @@ impl Builder {
         &mut self,
         sheet: ElementId,
         imported: &ImportedSymbol,
+        pins: &[PinDef],
         at: Point,
         turn: Rotation,
         mirror: bool,
     ) {
         for (number, name) in &imported.hidden_power {
-            let Some(pin) = imported
-                .symbol
-                .pins
-                .iter()
-                .find(|pin| &pin.number == number)
-            else {
+            let Some(pin) = pins.iter().find(|pin| &pin.number == number) else {
                 continue;
             };
             self.notes.add("hiddenPowerPin");
@@ -1152,7 +1186,86 @@ impl Builder {
         )
     }
 
-    /// Parts of several units are drawn once, unturned, in a free area to the
+    /// Places the units of a part one by one, where they are in KiCad. False,
+    /// with nothing changed, if they do not make up one part here: a unit
+    /// placed twice, or drawn with another copy of the symbol.
+    fn place_units(
+        &mut self,
+        reference: &str,
+        value: &str,
+        footprint: Option<&String>,
+        imported: &ImportedSymbol,
+        placed: &[UnitUse],
+    ) -> bool {
+        let mut taken = std::collections::HashSet::new();
+        let mut found = Vec::new();
+        for use_ in placed {
+            let same = self
+                .symbols
+                .get(&use_.symbol)
+                .is_some_and(|s| s.symbol.id == imported.symbol.id);
+            let Some(index) = imported.singles.iter().position(|s| s.unit == use_.unit) else {
+                return false;
+            };
+            let Some(unit) = imported.symbol.units.get(index) else {
+                return false;
+            };
+            if !same || !taken.insert(use_.unit) || (use_.second && unit.alternate.is_none()) {
+                return false;
+            }
+            found.push((use_, unit, &imported.singles[index]));
+        }
+        self.doc
+            .symbols
+            .entry(imported.symbol.id.clone())
+            .or_insert_with(|| Arc::new(imported.symbol.clone()));
+        for (use_, unit, single) in found {
+            let id = self.next_id();
+            let component = Component {
+                reference_at: None,
+                value_at: None,
+                unit: Some(unit.name.clone()),
+                alternate: use_.second,
+                id,
+                symbol: imported.symbol.id.clone(),
+                reference: reference.to_owned(),
+                value: value.to_owned(),
+                at: use_.at,
+                rotation: use_.rotation,
+                mirror: use_.mirror,
+                footprint: footprint.cloned(),
+                datasheet: None,
+                manufacturer: None,
+                part_number: None,
+            };
+            let pins = imported.symbol.pins_of(&component);
+            self.sheet_mut(use_.sheet).components.push(component);
+            self.hidden_power_labels(
+                use_.sheet,
+                imported,
+                pins,
+                use_.at,
+                use_.rotation,
+                use_.mirror,
+            );
+            let doubled = if use_.second {
+                &single.doubled_alternate
+            } else {
+                &single.doubled
+            };
+            self.join_doubled(
+                use_.sheet,
+                reference,
+                doubled,
+                use_.at,
+                use_.rotation,
+                use_.mirror,
+            );
+        }
+        true
+    }
+
+    /// Other parts of several units are drawn once, unturned, in a free area to the
     /// right of the sheet. Every pin of every unit is joined to its place in
     /// the KiCad drawing by a pair of labels: nothing can touch a wrong wire.
     fn join_units(&mut self) {
@@ -1171,6 +1284,9 @@ impl Builder {
                 continue;
             };
             placed.sort_by_key(|use_| use_.unit);
+            if self.place_units(&reference, &value, footprint.as_ref(), &imported, &placed) {
+                continue;
+            }
             let Some(carrier_sheet) = placed.first().map(|use_| use_.sheet) else {
                 continue;
             };
@@ -1201,6 +1317,8 @@ impl Builder {
             self.sheet_mut(carrier_sheet).components.push(Component {
                 reference_at: None,
                 value_at: None,
+                unit: None,
+                alternate: false,
                 id,
                 symbol: symbol_id.clone(),
                 reference: reference.clone(),
@@ -1214,7 +1332,14 @@ impl Builder {
                 part_number: None,
             });
             self.notes.add("unitsParked");
-            self.hidden_power_labels(carrier_sheet, &imported, at, Rotation::R0, false);
+            self.hidden_power_labels(
+                carrier_sheet,
+                &imported,
+                &imported.symbol.pins,
+                at,
+                Rotation::R0,
+                false,
+            );
             let kind = if placed.iter().all(|use_| use_.sheet == carrier_sheet) {
                 LabelKind::Local
             } else {

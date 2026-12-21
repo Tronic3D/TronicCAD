@@ -63,3 +63,19 @@
    - **Eingereicht** wird Bauteil für Bauteil.
    - **Ausgeliefert** wird nicht einzeln: Alle angenommenen Teile kommen zusammen als eine Bibliothek mit dem Update. Sie gehen in die mitgelieferte, schreibgeschützte **TronicCAD-Bibliothek**, nicht in eine eigene Gruppe. Lizenz (CC BY-SA 4.0) und Nennung stehen je Bauteil in seiner Herkunft und in der Anzeige des Bauteils.
    (Entscheidungen des Nutzers vom 30.11.2026.)
+
+## Auslieferung angenommener Bauteile (D4)
+
+**Umgesetzt 20.12.2026.** Code: `crates/tronic-share/src/accept.rs`, Werkzeug `tronic-accept`.
+
+- Nach der Annahme auf der Webseite übernimmt `tronic-accept --library <Ordner> --date <JJJJ-MM-TT> <einreichung.json> ...` das Paket einmalig in den Quellordner der TronicCAD-Bibliothek. Von dort kommt es in jedes folgende Setup und in die nächste Fassung des Bibliotheks-Downloads ([library-download.md](library-download.md)); der Download holt nur die Pakete mit dem neuen Teil.
+- Das Werkzeug prüft selbst noch einmal und schreibt dann nichts:
+  - Format, Version und Lizenz des Pakets (`tronic-shared-part`, 1, `CC-BY-SA-4.0`);
+  - Symbol und Footprint mit Herkunft `Own library`;
+  - Name für die Nennung höchstens 80 Zeichen ohne Steuerzeichen;
+  - kein Symbol- oder Footprintname, den die Bibliothek schon hat (ohne Unterschied von Groß- und Kleinschreibung);
+  - ein 3D-Modell nur als STEP, WRL, STL oder OBJ mit gültigem Inhalt.
+- Die Herkunft jedes Teils lautet dann „Einreichung Gemeinschaft:<Name>, angenommen <Datum>“, Urheber ist der Name für die Nennung oder „TronicCAD-Gemeinschaft“, Lizenz „CC BY-SA 4.0“. Als geprüft gilt das Teil, weil die Prüfer es gegen das Datenblatt geprüft haben. Die Eigenschaften eines Bauteils zeigen Herkunft, Urheber und Lizenz.
+- Alle übernommenen Teile stehen mit Urheber und Datum in `LIZENZEN/EINREICHUNGEN.md` der Bibliothek.
+- Die Kontakt-E-Mail wird nirgends gespeichert. Ein lokaler Datenblatt-Pfad fällt weg, ein Web-Link bleibt.
+- Noch offen: Die Annahmeseite der Webseite fehlt, angenommen ist noch keine Einreichung. Vor der ersten Übernahme ist die Lizenzfrage in `IP_COMPLIANCE.md` zu klären.

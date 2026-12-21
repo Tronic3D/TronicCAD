@@ -14,7 +14,10 @@ pub struct FootprintView {
     pub id: ElementId,
     pub reference: String,
     pub value: String,
+    /// The footprint's name, for showing.
     pub footprint: String,
+    /// Its id (`lib:…`, `own:…`), for opening it in the footprint editor.
+    pub footprint_id: String,
     pub at: Point,
     pub rotation: Rotation,
     pub bottom: bool,
@@ -30,12 +33,15 @@ pub struct FootprintView {
     pub bodies: Vec<BodyView>,
 }
 
-/// A body seen from above: four corners of a box, or the centre of a
-/// standing cylinder with its radius.
+/// A body seen from above: four corners of a box, the centre of a
+/// standing cylinder with its radius, or the outline of a piece of a 3D
+/// model with its holes.
 #[derive(Debug, Serialize)]
 pub struct BodyView {
     pub corners: Vec<Point>,
     pub radius: Option<i64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub holes: Vec<Vec<Point>>,
     pub color: [u8; 3],
     /// Height of its top above the board, for the drawing order.
     pub top: i64,
@@ -43,8 +49,31 @@ pub struct BodyView {
 
 fn body_views(definition: &FootprintDef, instance: &FootprintInstance) -> Vec<BodyView> {
     let place = |p: Point| place_on_board(p, instance.at, instance.rotation, instance.bottom);
+    // A 3D model shows as it looks from above, in its own colours.
+    if let Some(model) = &definition.model {
+        let view = crate::model_view::cached_top_view(model);
+        if !view.is_empty() {
+            return view
+                .iter()
+                .flat_map(|piece| piece.shapes.iter().map(move |shape| (piece, shape)))
+                .filter_map(|(piece, shape)| {
+                    let (outline, holes) = shape.split_first()?;
+                    Some(BodyView {
+                        corners: outline.iter().map(|p| place(*p)).collect(),
+                        radius: None,
+                        holes: holes
+                            .iter()
+                            .map(|hole| hole.iter().map(|p| place(*p)).collect())
+                            .collect(),
+                        color: piece.color,
+                        top: piece.top,
+                    })
+                })
+                .collect();
+        }
+    }
     let mut bodies: Vec<BodyView> = definition
-        .body
+        .solids()
         .iter()
         .filter(|part| part.z + part.height > 0)
         .map(|part| {
@@ -54,6 +83,7 @@ fn body_views(definition: &FootprintDef, instance: &FootprintInstance) -> Vec<Bo
                 BodyKind::Cylinder => BodyView {
                     corners: vec![place(c)],
                     radius: Some(hx),
+                    holes: Vec::new(),
                     color: part.color,
                     top: part.z + part.height,
                 },
@@ -63,6 +93,7 @@ fn body_views(definition: &FootprintDef, instance: &FootprintInstance) -> Vec<Bo
                         .map(|(dx, dy)| place(Point::new(c.x + dx, c.y + dy)))
                         .collect(),
                     radius: None,
+                    holes: Vec::new(),
                     color: part.color,
                     top: part.z + part.height,
                 },
@@ -73,6 +104,14 @@ fn body_views(definition: &FootprintDef, instance: &FootprintInstance) -> Vec<Bo
     bodies
 }
 
+/// An opening with the drawing layer it shows on.
+#[derive(Debug, Serialize)]
+pub struct OpeningView {
+    pub on: DrawLayer,
+    #[serde(flatten)]
+    pub area: ResolvedPad,
+}
+
 #[derive(Debug, Serialize)]
 pub struct BoardView {
     pub copper_layers: u8,
@@ -80,6 +119,8 @@ pub struct BoardView {
     pub outline: Vec<Point>,
     pub footprints: Vec<FootprintView>,
     pub pads: Vec<ResolvedPad>,
+    /// Openings in solder mask and paste the parts bring along.
+    pub openings: Vec<OpeningView>,
     pub tracks: Vec<Track>,
     pub vias: Vec<Via>,
     pub zones: Vec<Zone>,
@@ -104,13 +145,14 @@ pub fn board_view(board: &Board) -> BoardView {
                 reference: instance.reference.clone(),
                 value: instance.value.clone(),
                 footprint: definition.name.clone(),
+                footprint_id: instance.footprint.clone(),
                 at: instance.at,
                 rotation: instance.rotation,
                 bottom: instance.bottom,
                 locked: instance.locked,
                 reference_at: instance.reference_at,
                 silk: definition
-                    .silk
+                    .silk_strokes()
                     .iter()
                     .map(|stroke| {
                         stroke.map(|p| {
@@ -134,6 +176,19 @@ pub fn board_view(board: &Board) -> BoardView {
         outline: board.outline.clone(),
         footprints,
         pads,
+        openings: board
+            .resolved_openings()
+            .into_iter()
+            .map(|(layer, area)| OpeningView {
+                on: match (layer, area.bottom) {
+                    (OpeningLayer::Mask, false) => DrawLayer::MaskTop,
+                    (OpeningLayer::Mask, true) => DrawLayer::MaskBottom,
+                    (OpeningLayer::Paste, false) => DrawLayer::PasteTop,
+                    (OpeningLayer::Paste, true) => DrawLayer::PasteBottom,
+                },
+                area,
+            })
+            .collect(),
         tracks: (*board.tracks).clone(),
         vias: (*board.vias).clone(),
         zones: (*board.zones).clone(),

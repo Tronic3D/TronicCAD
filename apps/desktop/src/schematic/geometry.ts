@@ -3,15 +3,14 @@
 import {
   Clip,
   Component,
-  CustomPartSpec,
   Graphic,
-  PinKind,
   Point,
   Rotation,
   Segment,
   Sheet,
   SymbolDef,
 } from "./types";
+import { symbolOf } from "./units";
 
 export const GRID = 1_270_000;
 
@@ -97,7 +96,7 @@ export function pinAt(
 ): { component: Component; pin: SymbolDef["pins"][number] } | null {
   let best: { component: Component; pin: SymbolDef["pins"][number]; distance: number } | null = null;
   for (const component of components) {
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     if (!symbol) continue;
     for (const pin of symbol.pins) {
       const end = place(pin.at, component.at, component.rotation, component.mirror);
@@ -239,7 +238,7 @@ export function hitTest(
   }
   for (let i = sheet.components.length - 1; i >= 0; i--) {
     const component = sheet.components[i] as Component;
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     if (symbol && contains(componentBounds(symbol, component), p)) return component.id;
   }
   for (const block of sheet.instances) {
@@ -265,7 +264,7 @@ export function elementsInRect(sheet: Sheet, symbols: Record<string, SymbolDef>,
   const inside = (points: Point[]) => points.every((p) => contains(rect, p));
   const ids: number[] = [];
   for (const component of sheet.components) {
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     if (!symbol) continue;
     const bounds = componentBounds(symbol, component);
     if (
@@ -307,7 +306,7 @@ export function allElementIds(sheet: Sheet): number[] {
 export function sheetBounds(sheet: Sheet, symbols: Record<string, SymbolDef>): Rect | null {
   const points: Point[] = [];
   for (const component of sheet.components) {
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     if (symbol) {
       const bounds = componentBounds(symbol, component);
       points.push({ x: bounds.minX, y: bounds.minY }, { x: bounds.maxX, y: bounds.maxY });
@@ -364,7 +363,7 @@ export function snapToConnection(
     }
   };
   for (const component of sheet.components) {
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     if (symbol) pinPoints(symbol, component).forEach(consider);
   }
   for (const wire of sheet.wires) {
@@ -378,7 +377,7 @@ export function snapToConnection(
 export function isConnectionPoint(sheet: Sheet, symbols: Record<string, SymbolDef>, p: Point): boolean {
   if (sheet.wires.some((wire) => segmentContains(wire, p))) return true;
   return sheet.components.some((component) => {
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     return symbol ? pinPoints(symbol, component).some((pin) => pin.x === p.x && pin.y === p.y) : false;
   });
 }
@@ -410,46 +409,6 @@ export function clipOrigin(clip: Clip): Point | null {
   return { x: bounds.minX, y: bounds.minY };
 }
 
-const PIN_KINDS: PinKind[] = [
-  "input",
-  "output",
-  "bidirectional",
-  "tri_state",
-  "passive",
-  "power_in",
-  "power_out",
-  "open_collector",
-  "open_emitter",
-  "not_connected",
-];
-
-export type ParsedPins =
-  | { ok: true; pins: CustomPartSpec["pins"] }
-  | { ok: false; line: number };
-
-/**
- * Parses the pin list of a custom part. One pin per line:
- * `number name [kind] [left|right]`. Kind defaults to passive, side to left.
- */
-export function parsePinList(text: string): ParsedPins {
-  const pins: CustomPartSpec["pins"] = [];
-  const lines = text.split(/\r?\n/);
-  for (const [index, raw] of lines.entries()) {
-    const fields = raw.trim().split(/\s+/).filter(Boolean);
-    if (fields.length === 0) continue;
-    const [number, name, ...rest] = fields;
-    let kind: PinKind = "passive";
-    let side: "left" | "right" = "left";
-    if (!number || !name || rest.length > 2) return { ok: false, line: index + 1 };
-    for (const field of rest) {
-      if (field === "left" || field === "right") side = field;
-      else if ((PIN_KINDS as string[]).includes(field)) kind = field as PinKind;
-      else return { ok: false, line: index + 1 };
-    }
-    pins.push({ number, name, kind, side });
-  }
-  return pins.length ? { ok: true, pins } : { ok: false, line: 1 };
-}
 
 /** Bounds of everything in a clip, with the parts' symbols; null for an empty clip. */
 export function clipBounds(clip: Clip, symbols: Record<string, SymbolDef>): Rect | null {
@@ -459,7 +418,7 @@ export function clipBounds(clip: Clip, symbols: Record<string, SymbolDef>): Rect
   ];
   const points = [
     ...clip.components.flatMap((item) => {
-      const symbol = symbols[item.symbol];
+      const symbol = symbolOf(symbols, item);
       return symbol ? corners(componentBounds(symbol, item)) : [item.at];
     }),
     ...clip.wires.flatMap((item) => [item.a, item.b]),

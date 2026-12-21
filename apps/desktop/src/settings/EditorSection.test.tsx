@@ -62,6 +62,22 @@ describe("the editor settings", () => {
     expect(screen.getByText(/Pins neben dem Raster/)).toBeTruthy();
   });
 
+  it("keeps a size chosen while the new unit is still being saved", async () => {
+    // Reported by the end-to-end test: mm clicked, 0,1 mm chosen at once, and the
+    // late nearest size (1 mm) overwrote the choice.
+    let release: () => void = () => {};
+    api.setSetting.mockImplementation((key) => (key === "schematic_grid_unit" ? new Promise<void>((done) => (release = done)) : Promise.resolve()));
+    render(<EditorSection editor="schematic" view={schematic} onChanged={vi.fn()} onFailure={vi.fn()} />);
+    await userEvent.click(screen.getByLabelText("Millimeter"));
+    await userEvent.selectOptions(screen.getByLabelText("Rastergröße"), "100000");
+    release();
+    await waitFor(() => expect(api.setSetting).toHaveBeenCalledWith("schematic_grid_unit", "mm"));
+    await new Promise((done) => setTimeout(done, 0));
+    const grids = api.setSetting.mock.calls.filter(([key]) => key === "schematic_grid").map(([, value]) => value);
+    expect(grids.at(-1)).toBe("100000");
+    expect(screen.getByLabelText("Rastergröße")).toHaveValue("100000");
+  });
+
   it("chooses the frame for new projects, or none", async () => {
     render(<EditorSection editor="schematic" view={schematic} onChanged={vi.fn()} onFailure={vi.fn()} />);
     const choice = await screen.findByLabelText("Zeichnungsrahmen");

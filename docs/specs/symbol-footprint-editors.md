@@ -14,7 +14,7 @@ Entscheidungen vom 10.12.2026:
 - Ein Footprint ist nur **SMD** oder **THT**. Die Bauteilgruppe ergibt sich aus der Anordnung der Pads.
 - Die Gehäusevorlagen (Chip, SOIC, QFN …) entfallen in der Oberfläche. Footprints entstehen durch Zeichnen oder aus dem Datenblatt.
 - Die **Footprint-Zuweisung** hat drei Spalten. Sie ist ein eigener Menüpunkt direkt unter „Schaltplan“.
-- Mehrteilige Symbole (Units, De Morgan) sind **geplant** und noch nicht Teil dieses Auftrags.
+- Mehrteilige Symbole (Units, De Morgan) kamen später dazu: [multi-part-symbols.md](multi-part-symbols.md).
 
 ## Datenmodell (Erweiterungen, ohne Datenmigration)
 
@@ -61,6 +61,7 @@ Aufbau:
   - Nach Name gruppieren: eine Änderung in der Gruppenzeile gilt für alle Pins dieses Namens.
   - Die Tabelle prüft doppelte Nummern und Pins außerhalb des Rasters, wie die Symbolprüfung.
 - **Kopien**: Ein Symbol der TronicCAD-Bibliothek oder ein eigenes Symbol lässt sich als Kopie laden und unter neuem Namen speichern.
+- **Als eigenes bearbeiten** (Etappe C3, [bibliothek-plan.md](bibliothek-plan.md)): Aus dem Schaltplan (Rechtsklick auf ein Bauteil), den Eigenschaften eines Bauteils auf der Leiterplatte und der Zuweisung öffnet sich das Symbol oder der Footprint eines Projektteils als Kopie. Nach dem Speichern in einer eigenen Bibliothek nutzen alle Teile mit dem Original die Kopie, in einem Rückgängig-Schritt; Teile, deren Pins oder Verbindungen nicht passen, behalten das Original.
 - **Datenblatt-Import** (bleibt wie bisher):
   - Nach dem Import zeigt die Vorschau rechts Symbol, Footprint und 3D-Modell.
   - Footprint und Modell bekommen als Pfad die Dateien, die beim Speichern in der Zielbibliothek entstehen (`footprints/<Name>.tronicfp`, `3dmodels/<Name>.<ext>`). Beide Pfade lassen sich vor dem Speichern ändern, also einen vorhandenen Footprint wählen oder eine andere Modelldatei.
@@ -70,6 +71,8 @@ Aufbau:
   - Dreieck innen für Takt.
   - Fähnchen für aktiv-low.
   - Kreuz für nicht-logisch.
+
+**Teile eines Symbols:** Über der Zeichenfläche steht die Leiste der Teile. **In Teile aufteilen** macht aus der Zeichnung Teil A und legt Teil B an. Teile lassen sich hinzufügen, kopieren (mit den nächsten freien Pinnummern), umbenennen und entfernen; bleibt eines ohne zweite Form übrig, ist es wieder ein einfaches Symbol. **Zweite Form anlegen** kopiert die Zeichnung als De-Morgan-Form; sie braucht dieselben Pinnummern. Rückgängig gilt je Teil und beginnt nach einem Wechsel neu. `symbol_editor_save` nimmt `units` entgegen und erzeugt daraus die breite Zeichnung ([multi-part-symbols.md](multi-part-symbols.md)).
 
 ## Footprinteditor (Werkzeuge > Footprinteditor)
 
@@ -83,7 +86,7 @@ Aufbau:
 - **Rechts**:
   - Footprint-Eigenschaften: Name, Montage SMD/THT, erkannte Bauteilgruppe (nur Anzeige).
   - Eigenschaften der Auswahl:
-    - Pad: Nummer, Art SMD/THT/Bohrung ohne Kupfer, Form Rechteck/Rund/Langloch, X, Y, Breite, Höhe, Bohrung.
+    - Pad: Nummer, Art SMD/THT/Bohrung ohne Kupfer, Form Rechteck/Rund/Langloch, X, Y, Breite, Höhe, Bohrung und bei Bohrungen die Länge eines Langlochs (0 oder kleiner als die Bohrung: rund).
     - Zeichnung: Lage, Strichbreite, gefüllt, Text und Texthöhe.
   - Die Pad-Tabelle.
   - Der 3D-Körper (Breite, Länge, Höhe, Farbe) oder ein 3D-Modell mit Pfad, Maßstab und Höhenversatz.
@@ -110,7 +113,9 @@ Aufbau:
   - Enge Pads (< 0,2 mm) werden angezeigt.
 - Speichern geht nur in eigene Bibliotheken. Ein Footprint, den ein Symbol derselben Bibliothek benutzt, lässt sich nicht löschen.
 
-Geplant und nicht Teil dieses Auftrags: Pad-Drehung um beliebige Winkel, abgerundete und trapezförmige Pads, Textrahmen, Bézierkurven, Maßlinien und Sperrzonen.
+Pad-Formen mit Eckenradius, Trapez und beliebigem Winkel kamen mit Etappe C2 dazu ([bibliothek-plan.md](bibliothek-plan.md)).
+
+Geplant und nicht Teil dieses Auftrags: zusammengesetzte Pads, Textrahmen, Bézierkurven, Maßlinien und Sperrzonen.
 
 ## Footprint-Zuweisung (Menüpunkt unter „Schaltplan“)
 
@@ -121,9 +126,13 @@ Drei Spalten:
   - Versorgungssymbole fehlen, sie bekommen keinen Footprint.
 - **Rechts** die passenden Footprints. Filter, einzeln an- und abschaltbar und kombinierbar:
   - Footprint-Filter des Symbols.
+  - Kategorie des Kennbuchstabens (Auftrag vom 15.12.2026): gilt, wenn das Symbol keine eigenen Filter nennt (etwa die eingebauten Symbole älterer Projekte). Der Kennbuchstabe der Referenz (C1 → C, IC → U, unbekannte Kombination → erster Buchstabe, etwa JV → J) wählt die Herkunftsbibliotheken der TronicCAD-Bibliothek: C → Capacitor_*, R → Resistor_*, D → Diode_*, LED_*, Package_TO_SOT_*, Q → Transistorgehäuse, J/P/X → Connector*, TerminalBlock* usw. (`assign/logic.ts`, `CATEGORY_LIBRARIES`). Eigene Footprints haben keine Kategorie und bleiben sichtbar. Vorher sah ein C1 ohne Filter alle 2 799 Footprints mit zwei Pads, alphabetisch ab Steckverbindern.
   - Pinzahl = Padzahl.
   - Nur gewählte Bibliothek.
-  - Text.
+  - Montage (Auftrag vom 15.12.2026, zweiter Teil): SMD und THT, nur SMD oder nur THT. THT heißt: ein nummeriertes Pad ist eine durchkontaktierte Bohrung; der Index der Bibliothek speichert das beim Lesen (`FootprintEntry::through_hole`, Indexversion 4 bzw. 3 für die TronicCAD-Bibliothek). Ältere Indizes ohne die Angabe fallen auf den Namen zurück (`_SMD`, `_THT`).
+  - Text: jedes Wort muss im Namen, in der Kennung, in der Herkunftsbibliothek (etwa „THT“, „Capacitor_SMD“) oder – bei Footprints der Kategorie – im Kategorienamen (Deutsch, Englisch und Oberflächensprache, etwa „Kondensator“) vorkommen.
+  - Sortierung: eigene Footprints zuerst, dann nach Namen, Zahlen nach ihrem Wert (C_Disc_D3 vor C_Disc_D10).
+  - Die Liste lädt neu, wenn die TronicCAD-Bibliothek nach dem Start fertig gelesen ist (`sources-changed`); vorher war sie leer, bis man das Modul neu öffnete.
 - **Unten** zwei Vorschauen nebeneinander, je in 2D und 3D, damit der Unterschied sichtbar ist:
   - links der Footprint, den das Bauteil schon hat (eigener oder der des Symbols),
   - rechts der zuletzt angeklickte passende Footprint, auch wenn es derselbe ist (dann mit „schon zugewiesen“ und ohne Zuweisen-Knopf).
@@ -132,8 +141,17 @@ Drei Spalten:
 
 Bedienung:
 - Doppelklick auf einen Footprint weist ihn dem gewählten Bauteil zu. Danach springt die Auswahl zum nächsten Bauteil ohne Footprint.
-- „Automatisch zuweisen“ füllt nur Bauteile ohne Footprint, und zwar mit dem Footprint, den das Symbol vorgibt, sonst mit dem einzigen passenden Treffer der Filter. Vorhandene Zuweisungen bleiben.
-- „Zuweisung entfernen“ nimmt die Zuweisung eines Bauteils zurück.
+- „Automatisch zuweisen“:
+  - ersetzt eingebaute Footprints (eigene oder vom Symbol: chip, axial, radial, soic, dip, sot, to, header, hole …) durch dieselbe Bauform der TronicCAD-Bibliothek (`libraryEquivalent`): chip:0805 eines C → C_0805_2012Metric, eines R → R_0805_2012Metric; soic:8 → SOIC-8_3.9x4.9mm_P1.27mm; sot:23 → SOT-23; to:220_vertical → TO-220-3_Vertical; header:1x03 → PinHeader_1x03_P2.54mm_Vertical. Padzahl muss der Pinzahl entsprechen.
+  - Dioden und LEDs der eingebauten Symbole (Pin 1 = Anode) bleiben unverändert, weil die Bibliothek die Kathode auf Pad 1 hat; ein Tausch würde die Polarität drehen.
+  - Bauteile ohne Footprint bekommen den des Symbols, wenn es ihn gibt, sonst den einzigen passenden Treffer der Filter. Ein Symbol-Footprint, den keine Bibliothek kennt (etwa „smd:sma“ eines Symbols aus einem anderen Projekt), wird nicht zugewiesen; vorher brach „Übernehmen“ daran ab.
+  - Eigene Footprints, solche nur im Projekt und Footprints der Bibliothek bleiben.
+  - Geprüft mit einer Kopie des Projekts „Lueftersteuerung“: 92 von 177 Bauteilen gehen auf die Bibliothek, alle 92 mit 3D-Modell; 10 Dioden/LEDs bleiben auf chip:0805, 75 projekteigene Footprints bleiben.
+- Mehrfachauswahl: Kästchen vor jedem Bauteil, im Tabellenkopf eines für alle. „Zuweisungen entfernen (n)“ nimmt die Zuweisungen aller angekreuzten Bauteile zurück, ohne Kreuz die des gewählten Bauteils. Ein zugewiesener Footprint gilt ebenso für alle angekreuzten Bauteile.
+- Auswahl wie in einer Dateiliste: Strg+Klick nimmt ein Bauteil dazu oder heraus, Umschalt+Klick alle bis dorthin, ein einfacher Klick beginnt neu. Haben die Bauteile verschiedene Pinzahlen, steht das über der rechten Liste; sie richtet sich dann nach einem davon.
+- Tastatur in der Bauteilliste: Pfeile, Bild auf/ab, Pos1 und Ende bewegen (Kreuze bleiben), mit Umschalt wird erweitert, Leertaste kreuzt an, Strg+A alle, Esc keines, Entf entfernt die Zuweisungen, Enter oder Pfeil rechts geht zu den Footprints.
+- Tastatur in der Footprint-Liste: dieselben Tasten wählen einen Footprint und halten ihn im Blick, Enter weist zu, Pfeil links oder Esc geht zurück. Aus dem Suchfeld führt Pfeil ab in die Liste. Die Liste rollt für sich, die Filter bleiben stehen.
+- Die Footprint-Spalte zeigt Footprints der Bibliothek ohne „lib:“ und bricht lange Namen um; der Tabellenkopf deckt beim Blättern keine Zeilen mehr halb ab.
 - Die Änderungen sammeln sich, bis „Übernehmen“ sie als **ein** Rückgängig-Schritt in den Schaltplan schreibt. „Verwerfen“ lässt alles, wie es war.
 - Beim Verlassen mit offenen Änderungen fragt das Programm nach.
 - Die Leiterplatte übernimmt die Footprints beim nächsten Abgleich wie bisher.
@@ -155,8 +173,11 @@ Bedienung:
 | `assign_footprints(library)` | Footprints einer Bibliothek mit Padzahl, Montage, Gruppe |
 | `assign_parts` | Bauteile des Schaltplans mit Symbol, Pinzahl, Filtern und Footprint |
 | `assign_apply(assignments)` | Schreibt alle Zuweisungen als ein Rückgängig-Schritt (`EditCommand::AssignFootprints`) |
+| `adopt_symbol(from, to)` | Stellt alle Teile des offenen Projekts mit Symbol `from` auf die eigene Kopie `to` um (`EditCommand::ReplaceSymbols`, ein Rückgängig-Schritt); Bericht `replaced`, `kept` (Grund `pins` oder `connections`) |
+| `adopt_footprint(from, to)` | Stellt alle Teile mit Footprint `from` (gewählt oder vom Symbol) auf die eigene Kopie `to` um (`EditCommand::AssignFootprints`) |
 
 Neue Fehlercodes:
+- `adopt.notOwn` (Parameter `id`): Die Kopie ist kein eigenes Teil oder gleich dem Original.
 - `designer.footprintInUse` (Parameter `symbols`).
 - `designer.unknownFootprint` (Parameter `id`).
 - `designer.badKeywords`.
@@ -182,7 +203,7 @@ Eine Zuweisung an ein Bauteil, das es nicht mehr gibt, lehnt `assign_apply` mit 
   - Unbekannte Referenz wird verweigert.
 - Oberfläche (vitest):
   - Pin-Tabelle mit Gruppieren und Prüfung.
-  - Filter der Zuweisung (Wildcards, Pinzahl, Bibliothek, Text).
+  - Filter der Zuweisung (Wildcards, Pinzahl, Bibliothek, Text, Kategorie des Kennbuchstabens, Sortierung); Panel: Kondensator eines älteren Projekts sieht nur Kondensatoren, Suche nach „0805“ und „kondensator tht“, Nachladen nach dem Lesen der Bibliothek.
   - Sprung zum nächsten Bauteil ohne Footprint.
   - Automatisch zuweisen.
   - Footprinteditor: Werkzeuge und Pad-Eigenschaften.

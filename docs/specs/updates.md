@@ -48,12 +48,13 @@ Die Größe begrenzt das Lesen: Mehr als signiert wird nicht geladen. Weiterleit
 ## Installation
 
 1. **Unsaved Arbeit** verhindert die Installation (`update.saveFirst`).
-2. **Sicherung** vor einem größeren Schritt, also bei neuer Haupt- oder Nebenversion: Kopie der Einstellungen und aller bekannten Projektdateien, höchstens 2 GB. Schlägt sie fehl, wird nichts installiert. Die letzten drei bleiben erhalten.
-3. **Austausch:** Das laufende Programm wird umbenannt in `troniccad.previous`, das neue tritt an seine Stelle.
-4. **Probe:** Das alte Programm startet das neue und wartet bis zu 60 Sekunden, ob dessen Oberfläche sich meldet. Es beendet sich erst danach.
-5. **Rücknahme:** Beendet sich das neue vorher oder meldet sich nicht, stellt das alte Programm sich selbst wieder her und merkt sich die fehlgeschlagene Version.
+2. **Austausch:** Das laufende Programm wird umbenannt in `troniccad.previous`, das neue tritt an seine Stelle.
+3. **Probe:** Das alte Programm startet das neue und wartet bis zu 60 Sekunden, ob dessen Oberfläche sich meldet. Es beendet sich erst danach.
+4. **Rücknahme:** Beendet sich das neue vorher oder meldet sich nicht, stellt das alte Programm sich selbst wieder her und merkt sich die fehlgeschlagene Version.
+5. **Alte Fassung löschen:** Hat sich das neue Programm gemeldet, löscht es `troniccad.previous`, sobald das alte Programm beendet ist (es wartet bis zu zwei Minuten darauf). Danach ist nur die neueste Version installiert (entschieden am 14.12.2026). Ein `troniccad.previous`, das ein früheres Update hinterlassen hat, löscht der nächste Start, solange kein Austausch läuft.
+6. **Aufräumen:** Bei jedem Start löscht das Programm im Ordner `updates` alle heruntergeladenen Dateien `update-<version>.bin` für die laufende oder eine ältere Version sowie ein abgebrochenes `download.part`. Dateien für neuere Versionen bleiben.
 
-**Zurück auf Wunsch:** Die vorherige Fassung bleibt auf dem Rechner, und die Anwendung kann zu ihr wechseln. Das ist der einzige Weg zurück, und er braucht keinen Server.
+Einen Weg zurück zur vorherigen Version gibt es nach einem gelungenen Start nicht mehr; wer zurück will, installiert das ältere Setup von der Release-Seite. Sicherungen vor Updates entfallen ebenfalls: Projekte älterer Versionen werden erst nach Rückfrage im neuen Format gespeichert (siehe [project-file-format.md](project-file-format.md)). Sicherungsordner früherer Versionen unter `updates/backups` bleiben unangetastet und können von Hand gelöscht werden.
 
 ## Einstellungen und Datenschutz
 
@@ -63,7 +64,7 @@ Die automatische Suche ist **eingeschaltet und abschaltbar**. Sie ruft einmal t�
 
 - Die Probe erkennt, dass die Oberfläche startet, nicht ob die Fassung sonst fehlerfrei ist.
 - Fällt der Strom nach dem Austausch und vor der Probe aus, gibt es keine automatische Rücknahme. Die alte Fassung liegt dann als `.previous` neben dem Programm.
-- Die Rücknahme stellt das Programm wieder her, nicht die Daten. Die Sicherung liegt im Ordner und wird von Hand zurückgeholt. **Gezielt nicht geprüft** ist, wie eine ältere Fassung Einstellungen und Projektdateien einer neueren behandelt, weil es erst eine Fassung gibt.
+- Die Rücknahme stellt das Programm wieder her, nicht die Daten. **Gezielt nicht geprüft** ist, wie eine ältere Fassung Einstellungen und Projektdateien einer neueren behandelt, weil es erst eine Fassung gibt.
 - Der Installer legt das Programm für den angemeldeten Benutzer ab, dort geht der Austausch ohne Administratorrechte (`e2e/installer.mjs`). Wer es von Hand in einen geschützten Ordner wie `C:\Program Files` legt, bekommt `update.notWritable`.
 - Es gibt keine Windows-Codesignatur, das System warnt deshalb.
 - Wer auf dem Rechner mit denselben Rechten läuft, kann das Programm ohnehin ersetzen. Dagegen hilft das Verfahren nicht.
@@ -77,7 +78,7 @@ Die automatische Suche ist **eingeschaltet und abschaltbar**. Sie ruft einmal t�
 | Manipulierte Updates werden abgelehnt | Erfüllt | `crates/tronic-update`, `apps/desktop/e2e/update.mjs` |
 | Falsch signierte Updates werden abgelehnt | Erfüllt | ebenda |
 | Ältere Updates werden abgelehnt | Erfüllt, auch mit gültiger Signatur und beim erneuten Einspielen | ebenda |
-| Sicherung vor größeren Updates | Erfüllt | `e2e/update.mjs` vergleicht die Kopie Byte für Byte |
+| Sicherung vor größeren Updates | Entfallen (14.12.2026) | Ersetzt durch die Rückfrage vor dem Umstellen älterer Projekte |
 | Schlüsselverwaltung dokumentiert | Erfüllt als Dokument | [RELEASE.md](../RELEASE.md). Kein Hardware-Schlüssel eingerichtet |
 | Externer Penetrationstest | **Nicht erfüllt** | Nur extern möglich. Vorbereitet: [PENTEST_SCOPE.md](../PENTEST_SCOPE.md) |
 | CRA-Anwendbarkeit fachlich geprüft | **Nicht erfüllt** | Nur extern möglich. Vorarbeit: [CRA_ASSESSMENT.md](../CRA_ASSESSMENT.md) |

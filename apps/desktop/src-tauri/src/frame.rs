@@ -478,12 +478,15 @@ mod tests {
     }
 
     #[test]
-    fn an_example_lands_inside_the_frame_above_the_title_block() {
+    fn a_template_lands_inside_the_frame_above_the_title_block() {
         let frame = DrawingFrame::new(PaperFormat {
             size: tronic_schematic::PaperSize::A4,
             orientation: tronic_schematic::Orientation::Landscape,
         });
-        let mut example = tronic_library::example("ne555_blinker").unwrap().unwrap();
+        let mut example = tronic_library::template("arduino_uno_shield")
+            .unwrap()
+            .unwrap()
+            .schematic;
         example.frame = Some(frame.clone());
         let before = example.clone();
         let placed = into_frame(example).unwrap();

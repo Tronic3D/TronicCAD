@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { icons } from "./icons";
 
-export type Module = "project" | "schematic" | "pcb" | "view3d" | "simulation" | "ai" | "cloud" | "team" | "settings" | "designer" | "footprint" | "assign" | "extensions" | "help";
+export type Module = "project" | "details" | "schematic" | "pcb" | "view3d" | "simulation" | "ai" | "cloud" | "team" | "settings" | "designer" | "footprint" | "assign" | "extensions" | "help";
 
 /** Work on the design, then help and working together; a line between the groups. */
 const PROJECT_GROUPS = [
@@ -26,6 +26,18 @@ export function ModuleRail(props: {
       >
         {icons.home}
         <span className="rail-text">{t("modules.project")}</span>
+      </button>
+      {/* "Projekte" leads to the start page; the open project's data are one below. */}
+      <button
+        type="button"
+        className={`rail-item${props.active === "details" ? " rail-item-active" : ""}`}
+        aria-current={props.active === "details" ? "page" : undefined}
+        disabled={!props.hasProject}
+        title={props.hasProject ? undefined : t("modules.needsProject")}
+        onClick={() => props.onSelect("details")}
+      >
+        {icons.project}
+        <span className="rail-text">{t("modules.details")}</span>
       </button>
       <hr className="rail-separator" />
       {PROJECT_GROUPS.map((group, index) => (

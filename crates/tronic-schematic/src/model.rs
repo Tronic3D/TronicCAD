@@ -180,6 +180,32 @@ pub struct SymbolDef {
     #[serde(default)]
     pub part: PartInfo,
     pub provenance: Provenance,
+    /// The parts of the symbol, such as the four gates and the supply of a
+    /// logic chip, each drawn on its own. `graphics` and `pins` above hold
+    /// the whole symbol beside each other, as parts of older projects show it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub units: Vec<SymbolUnit>,
+}
+
+/// One part of a symbol: a small symbol about its own origin.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SymbolUnit {
+    /// "A", "B" and so on; stands behind the reference, as in U1A.
+    pub name: String,
+    /// Units of the same group can stand in for each other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swap_group: Option<u32>,
+    pub graphics: Vec<Graphic>,
+    pub pins: Vec<PinDef>,
+    /// The De Morgan drawing of the same unit, with the same pins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alternate: Option<UnitDrawing>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitDrawing {
+    pub graphics: Vec<Graphic>,
+    pub pins: Vec<PinDef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -212,6 +238,47 @@ pub struct Component {
     /// Where the value starts when the user moved it, from `at`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value_at: Option<Point>,
+    /// The unit of the symbol this component draws, as "B" of U1B. None
+    /// draws the whole symbol. Units with the same reference and symbol are
+    /// one part (`crate::units`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+    /// Draws the unit in its second form (De Morgan), if it has one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub alternate: bool,
+}
+
+impl Component {
+    /// The reference as drawn, with the unit: U1B.
+    pub fn shown_reference(&self) -> String {
+        crate::units::unit_reference(&self.reference, self.unit.as_deref())
+    }
+}
+
+impl SymbolDef {
+    /// Whether the symbol gives its net the name in its value. A supply
+    /// symbol does; a power flag, whose pin is an output, only says that its
+    /// net is supplied.
+    pub fn names_net(&self) -> bool {
+        self.kind == SymbolKind::SupplyPort
+            && self.pins.iter().all(|pin| pin.kind != PinKind::PowerOut)
+    }
+
+    pub fn unit(&self, name: &str) -> Option<&SymbolUnit> {
+        self.units.iter().find(|unit| unit.name == name)
+    }
+
+    /// The pins a component draws: those of its unit, or all. A unit the
+    /// symbol does not know draws all; the rule check reports it.
+    pub fn pins_of(&self, component: &Component) -> &[PinDef] {
+        match component.unit.as_deref().and_then(|name| self.unit(name)) {
+            Some(unit) => match &unit.alternate {
+                Some(alternate) if component.alternate => &alternate.pins,
+                _ => &unit.pins,
+            },
+            None => &self.pins,
+        }
+    }
 }
 
 /// An orthogonal wire or bus segment.
@@ -333,19 +400,21 @@ impl Schematic {
         self.sheets.iter().find(|sheet| sheet.id == id)
     }
 
-    /// Connection points of a component's pins, in symbol order.
-    /// Empty if the symbol is unknown, which [`Schematic::validate`] rejects.
-    pub fn pin_points(&self, component: &Component) -> Vec<Point> {
+    /// The pins a component draws; empty if its symbol is unknown.
+    pub fn pins_of(&self, component: &Component) -> &[PinDef] {
         self.symbols
             .get(&component.symbol)
-            .map(|symbol| {
-                symbol
-                    .pins
-                    .iter()
-                    .map(|pin| place(pin.at, component.at, component.rotation, component.mirror))
-                    .collect()
-            })
-            .unwrap_or_default()
+            .map_or(&[], |symbol| symbol.pins_of(component))
+    }
+
+    /// Connection points of a component's pins, in the order of
+    /// [`Schematic::pins_of`].
+    /// Empty if the symbol is unknown, which [`Schematic::validate`] rejects.
+    pub fn pin_points(&self, component: &Component) -> Vec<Point> {
+        self.pins_of(component)
+            .iter()
+            .map(|pin| place(pin.at, component.at, component.rotation, component.mirror))
+            .collect()
     }
 
     /// Sheets ordered as a tree: every sheet directly before its children.
@@ -496,6 +565,42 @@ pub fn validate_symbol(symbol: &SymbolDef) -> Result<(), String> {
         if !numbers.insert(&pin.number) {
             return Err(format!("symbol {} repeats pin {}", symbol.id, pin.number));
         }
+    }
+    check_units(symbol, &numbers).map_err(|why| format!("symbol {}: {why}", symbol.id))
+}
+
+/// The units together have exactly the pins of the symbol. Two units may
+/// share a pin, such as a common supply.
+fn check_units(symbol: &SymbolDef, numbers: &HashSet<&String>) -> Result<(), String> {
+    if symbol.units.is_empty() {
+        return Ok(());
+    }
+    let distinct = |pins: &'_ [PinDef]| -> Option<HashSet<String>> {
+        let set: HashSet<String> = pins.iter().map(|pin| pin.number.clone()).collect();
+        (set.len() == pins.len()).then_some(set)
+    };
+    let mut names = HashSet::new();
+    let mut all = HashSet::new();
+    for unit in &symbol.units {
+        let name = unit.name.trim();
+        if name.is_empty() || name.chars().count() > 16 || !names.insert(name) {
+            return Err(format!(
+                "unit name {:?} missing, too long or twice",
+                unit.name
+            ));
+        }
+        let pins = distinct(&unit.pins).ok_or_else(|| format!("unit {name} repeats a pin"))?;
+        if let Some(alternate) = &unit.alternate {
+            if distinct(&alternate.pins).as_ref() != Some(&pins) {
+                return Err(format!(
+                    "unit {name} has other pins in its alternate drawing"
+                ));
+            }
+        }
+        all.extend(pins);
+    }
+    if all.len() != numbers.len() || !numbers.iter().all(|number| all.contains(*number)) {
+        return Err("the units do not have the pins of the symbol".to_owned());
     }
     Ok(())
 }

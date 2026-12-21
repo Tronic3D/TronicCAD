@@ -24,17 +24,12 @@ pub const CHIP_SIZES: [&str; 5] = ["1206", "0805", "0603", "0402", "0201"];
 
 /// How a footprint is mounted, and its chip size if it is a chip part.
 pub fn mount_of(footprint: &FootprintDef) -> Mount {
-    let numbered = footprint.pads.iter().filter(|pad| !pad.number.is_empty());
-    let mut drilled = false;
-    let mut any = false;
-    for pad in numbered {
-        any = true;
-        drilled |= pad.drill.is_some();
-    }
-    match (any, drilled) {
-        (false, _) => Mount::Mechanical,
-        (true, true) => Mount::Tht,
-        (true, false) => Mount::Smd,
+    if footprint.pads.iter().all(|pad| pad.number.is_empty()) {
+        Mount::Mechanical
+    } else if footprint.is_through_hole() {
+        Mount::Tht
+    } else {
+        Mount::Smd
     }
 }
 

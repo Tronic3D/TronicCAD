@@ -84,9 +84,28 @@ fn copper_layer(board: &Board, layer: u8, pads: &[ResolvedPad], fills: &[ZoneFil
         );
     }
     for pad in pads.iter().filter(|pad| pad_on_layer(pad, layer)) {
-        out.flash(pad.at, pad.shape, pad.size);
+        draw_pad(&mut out, pad, 0);
     }
     out.finish()
+}
+
+/// All copper of a pad, its edge moved outwards by `margin`.
+fn draw_pad(out: &mut Gerber, pad: &ResolvedPad, margin: i64) {
+    out.flash_pad(pad.at, pad.shape, pad.size, pad.form, margin);
+    for polygon in pad.extra_on_board() {
+        out.area(&polygon, margin);
+    }
+}
+
+/// Openings the parts bring along beside those of their pads, exactly as drawn.
+fn draw_openings(out: &mut Gerber, board: &Board, layer: OpeningLayer, bottom: bool) {
+    for (_, opening) in board
+        .resolved_openings()
+        .iter()
+        .filter(|(on, opening)| *on == layer && opening.bottom == bottom)
+    {
+        draw_pad(out, opening, 0);
+    }
 }
 
 fn area_key(contour: &[Point]) -> i128 {
@@ -176,14 +195,14 @@ fn mask_layer(board: &Board, bottom: bool, pads: &[ResolvedPad]) -> String {
     let side = if bottom { "Bot" } else { "Top" };
     // Negative: what is drawn here stays free of solder mask.
     let mut out = Gerber::new(&format!("Soldermask,{side}"), Polarity::Negative);
-    let margin = 2 * board.rules.mask_margin;
+    let margin = board.rules.mask_margin;
     for pad in pads {
         let on_side = pad.drill.is_some() || pad.bottom == bottom;
         if on_side {
-            let size = Point::new(pad.size.x + margin, pad.size.y + margin);
-            out.flash(pad.at, pad.shape, size);
+            draw_pad(&mut out, pad, margin);
         }
     }
+    draw_openings(&mut out, board, OpeningLayer::Mask, bottom);
     let layer = if bottom {
         DrawLayer::MaskBottom
     } else {
@@ -214,8 +233,9 @@ fn paste_layer(board: &Board, bottom: bool, pads: &[ResolvedPad]) -> String {
         .iter()
         .filter(|p| p.drill.is_none() && p.paste && p.bottom == bottom)
     {
-        out.flash(pad.at, pad.shape, pad.size);
+        draw_pad(&mut out, pad, 0);
     }
+    draw_openings(&mut out, board, OpeningLayer::Paste, bottom);
     let layer = if bottom {
         DrawLayer::PasteBottom
     } else {
@@ -232,7 +252,7 @@ fn silk_layer(board: &Board, bottom: bool) -> String {
         let Some(definition) = board.footprint_defs.get(&instance.footprint) else {
             continue;
         };
-        for stroke in &definition.silk {
+        for stroke in &definition.silk_strokes() {
             let a = place_on_board(stroke[0], instance.at, instance.rotation, instance.bottom);
             let b = place_on_board(stroke[1], instance.at, instance.rotation, instance.bottom);
             out.stroke(a, b, SILK_WIDTH);
@@ -277,10 +297,13 @@ fn drill_coordinate(p: Point) -> String {
     )
 }
 
-fn drill_file(holes: &[(Point, i64)], plated: bool, layers: u8) -> String {
-    let mut tools: BTreeMap<i64, Vec<Point>> = BTreeMap::new();
-    for (at, drill) in holes {
-        tools.entry(*drill).or_default().push(*at);
+/// A hole from `a` to `b`, the same point for a round one, and its drill.
+type Hole = (Point, Point, i64);
+
+fn drill_file(holes: &[Hole], plated: bool, layers: u8) -> String {
+    let mut tools: BTreeMap<i64, Vec<(Point, Point)>> = BTreeMap::new();
+    for (a, b, drill) in holes {
+        tools.entry(*drill).or_default().push((*a, *b));
     }
     let kind = if plated { "Plated" } else { "NonPlated" };
     let tag = if plated { "PTH" } else { "NPTH" };
@@ -294,8 +317,13 @@ fn drill_file(holes: &[(Point, i64)], plated: bool, layers: u8) -> String {
     out.push_str("%\nG90\nG05\n");
     for (index, points) in tools.values().enumerate() {
         let _ = writeln!(out, "T{}", index + 1);
-        for point in points {
-            let _ = writeln!(out, "{}", drill_coordinate(*point));
+        for (a, b) in points {
+            out.push_str(&drill_coordinate(*a));
+            if a != b {
+                // A slot: drilled from here to there.
+                let _ = write!(out, "G85{}", drill_coordinate(*b));
+            }
+            out.push('\n');
         }
     }
     out.push_str("T0\nM30\n");
@@ -421,14 +449,14 @@ pub fn generate(board: &Board, project: &str) -> Vec<FabFile> {
         add("documentation.gbr", content);
     }
 
-    let mut plated: Vec<(Point, i64)> = board.vias.iter().map(|v| (v.at, v.drill)).collect();
+    let mut plated: Vec<Hole> = board.vias.iter().map(|v| (v.at, v.at, v.drill)).collect();
     let mut bare = Vec::new();
     for pad in &pads {
-        if let Some(drill) = pad.drill {
+        if let (Some(drill), Some((a, b))) = (pad.drill, pad.hole_ends()) {
             if pad.plated {
-                plated.push((pad.at, drill));
+                plated.push((a, b, drill));
             } else {
-                bare.push((pad.at, drill));
+                bare.push((a, b, drill));
             }
         }
     }

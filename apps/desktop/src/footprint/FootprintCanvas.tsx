@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { IconTool } from "../components/IconTool";
 import { icons } from "../components/icons";
 import type { Point } from "../pcb/types";
-import { drawPad, drawShape, fitView, FootprintView, fromScreen, LAYER_COLORS, toScreen } from "./draw";
+import { drawOpening, drawPad, drawShape, fitView, FootprintView, fromScreen, LAYER_COLORS, toScreen } from "./draw";
 import { DEFAULT_WIDTH, FootprintDrawing, FootprintItem, GRIDS_MM, hitItem, measure, MM, mirrorItems, moveItem, moveOrigin, newPad, removeItem, rotateItem, snap } from "./edit";
 import type { FootprintGraphic, FootprintLayer, FootprintShape } from "./types";
 
@@ -167,6 +167,7 @@ export function FootprintCanvas(props: {
     byLayer("courtyard");
     byLayer("fab");
     value.pads.forEach((pad, i) => drawPad(ctx, view, pad, selected?.kind === "pad" && selected.index === i, numbers));
+    value.openings?.forEach((opening) => drawOpening(ctx, view, opening));
     byLayer("silk");
     const shape = preview();
     if (shape) drawShape(ctx, view, { layer, width: DEFAULT_WIDTH[layer], shape }, PREVIEW);

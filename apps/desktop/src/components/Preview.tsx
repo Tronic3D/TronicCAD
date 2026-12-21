@@ -1,6 +1,7 @@
 // Small pictures of a part: its symbol while choosing it, its footprint in the properties.
 import { useEffect, useRef } from "react";
 import { FootprintPreview as FootprintShape } from "../api/backend";
+import { padBounds, traceHole, tracePad } from "../pcb/padShape";
 import { clipBounds, GRID, symbolBounds } from "../schematic/geometry";
 import { drawClipPreview, drawSymbol } from "../schematic/render";
 import { Clip, SymbolDef } from "../schematic/types";
@@ -29,8 +30,9 @@ export function footprintBox(footprint: FootprintShape): Box {
   const xs = [footprint.courtyard[0].x, footprint.courtyard[1].x];
   const ys = [footprint.courtyard[0].y, footprint.courtyard[1].y];
   for (const pad of footprint.pads) {
-    xs.push(pad.at.x - pad.size.x / 2, pad.at.x + pad.size.x / 2);
-    ys.push(pad.at.y - pad.size.y / 2, pad.at.y + pad.size.y / 2);
+    const box = padBounds(pad);
+    xs.push(box.minX, box.maxX);
+    ys.push(box.minY, box.maxY);
   }
   for (const [a, b] of footprint.silk) {
     xs.push(a.x, b.x);
@@ -123,20 +125,16 @@ export function FootprintPreview(props: { footprint: FootprintShape; label: stri
     ctx.strokeRect(x(a.x), y(a.y), (b.x - a.x) * scale, (b.y - a.y) * scale);
     ctx.setLineDash([]);
     for (const pad of footprint.pads) {
-      const w = pad.size.x * scale;
-      const h = pad.size.y * scale;
       const cx = x(pad.at.x);
       const cy = y(pad.at.y);
       ctx.fillStyle = PAD;
       ctx.beginPath();
-      if (pad.shape === "rect") ctx.rect(cx - w / 2, cy - h / 2, w, h);
-      else if (pad.shape === "round") ctx.arc(cx, cy, w / 2, 0, Math.PI * 2);
-      else ctx.roundRect(cx - w / 2, cy - h / 2, w, h, Math.min(w, h) / 2);
+      tracePad(ctx, pad, cx, cy, scale);
       ctx.fill();
       if (pad.drill) {
         ctx.fillStyle = HOLE;
         ctx.beginPath();
-        ctx.arc(cx, cy, (pad.drill * scale) / 2, 0, Math.PI * 2);
+        traceHole(ctx, pad, cx, cy, scale);
         ctx.fill();
       }
     }

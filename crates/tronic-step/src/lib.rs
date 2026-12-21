@@ -14,18 +14,18 @@ mod solids;
 
 use std::collections::BTreeSet;
 
-use tronic_3d::scene::{fallback_box, world_box, WorldBox};
+use tronic_3d::scene::{world_box, WorldBox};
+use tronic_pcb::geom::Shape;
 use tronic_pcb::{Board, BodyKind, MM};
 
 use crate::entities::Writer;
-use crate::solids::{Circle, Solid};
+use crate::solids::{Circle, Hole, Solid};
 
 pub use crate::entities::encode_string;
 
 /// The board color in the file: a solder mask green.
 const BOARD_COLOR: [u8; 3] = [32, 96, 48];
 const MODEL_COLOR: [u8; 3] = [170, 170, 180];
-const FALLBACK_COLOR: [u8; 3] = [150, 150, 150];
 /// Holes closer than this to each other or to the outline make no valid solid.
 const MIN_WEB: f64 = 0.001;
 
@@ -61,8 +61,8 @@ pub struct Summary {
     pub parts: usize,
     /// Parts written as the bounding box of their imported model.
     pub model_boxes: usize,
-    /// Parts without a body or model, written as a block over the courtyard.
-    pub fallback_boxes: usize,
+    /// Parts without a body or model; they are not in the file.
+    pub without_model: usize,
 }
 
 fn mm(nm: i64) -> f64 {
@@ -70,37 +70,31 @@ fn mm(nm: i64) -> f64 {
 }
 
 /// The through holes of the board: pad drills and vias, each place once.
-fn holes(board: &Board) -> Vec<Circle> {
+fn holes(board: &Board) -> Vec<Hole> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
     let pads = board
         .resolved_pads()
         .into_iter()
-        .filter_map(|pad| pad.drill.map(|drill| (pad.at, drill)));
-    let vias = board.vias.iter().map(|via| (via.at, via.drill));
-    for (at, drill) in pads.chain(vias) {
-        if drill <= 0 || !seen.insert((at.x, at.y, drill)) {
+        .filter_map(|pad| Some((pad.hole_ends()?, pad.drill?)));
+    let vias = board.vias.iter().map(|via| ((via.at, via.at), via.drill));
+    for ((a, b), drill) in pads.chain(vias) {
+        if drill <= 0 || !seen.insert((a.x, a.y, b.x, b.y, drill)) {
             continue;
         }
-        out.push(Circle {
-            x: mm(at.x),
-            y: -mm(at.y),
+        out.push(Hole {
+            a: (mm(a.x), -mm(a.y)),
+            b: (mm(b.x), -mm(b.y)),
             r: mm(drill) / 2.0,
         });
     }
     out
 }
 
-fn distance_to_segment(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let len2 = dx * dx + dy * dy;
-    let t = if len2 == 0.0 {
-        0.0
-    } else {
-        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / len2).clamp(0.0, 1.0)
-    };
-    let (qx, qy) = (a.0 + t * dx, a.1 + t * dy);
-    ((p.0 - qx).powi(2) + (p.1 - qy).powi(2)).sqrt()
+/// The web between two lines, or from one to the holes around them.
+fn gap(a: ((f64, f64), (f64, f64)), b: ((f64, f64), (f64, f64))) -> f64 {
+    let line = |(a, b)| Shape::Capsule { a, b, r: 0.0 };
+    line(a).gap(&line(b))
 }
 
 fn inside(p: (f64, f64), polygon: &[(f64, f64)]) -> bool {
@@ -118,30 +112,28 @@ fn inside(p: (f64, f64), polygon: &[(f64, f64)]) -> bool {
 
 /// Holes must lie inside the outline and apart from each other; otherwise
 /// the board is no valid solid. Holes outside the board are left out.
-fn check_holes(outline: &[(f64, f64)], holes: Vec<Circle>) -> Result<Vec<Circle>, StepError> {
-    let overlap = |c: &Circle| StepError::HoleOverlap {
-        x: format!("{:.3}", c.x),
-        y: format!("{:.3}", -c.y),
+fn check_holes(outline: &[(f64, f64)], holes: Vec<Hole>) -> Result<Vec<Hole>, StepError> {
+    let overlap = |hole: &Hole| StepError::HoleOverlap {
+        x: format!("{:.3}", hole.middle().0),
+        y: format!("{:.3}", -hole.middle().1),
     };
-    let mut kept: Vec<Circle> = Vec::with_capacity(holes.len());
+    let mut kept: Vec<Hole> = Vec::with_capacity(holes.len());
     for hole in holes {
-        let centre = (hole.x, hole.y);
+        let way = (hole.a, hole.b);
         let edge = (0..outline.len())
-            .map(|i| distance_to_segment(centre, outline[i], outline[(i + 1) % outline.len()]))
+            .map(|i| gap(way, (outline[i], outline[(i + 1) % outline.len()])))
             .fold(f64::INFINITY, f64::min);
-        if !inside(centre, outline) {
+        if !inside(hole.a, outline) {
             if edge < hole.r {
                 return Err(overlap(&hole));
             }
             continue;
         }
-        if edge < hole.r + MIN_WEB {
-            return Err(overlap(&hole));
-        }
-        if kept.iter().any(|other| {
-            ((other.x - hole.x).powi(2) + (other.y - hole.y).powi(2)).sqrt()
-                < other.r + hole.r + MIN_WEB
-        }) {
+        if edge < hole.r + MIN_WEB
+            || kept
+                .iter()
+                .any(|other| gap(way, (other.a, other.b)) < other.r + hole.r + MIN_WEB)
+        {
             return Err(overlap(&hole));
         }
         kept.push(hole);
@@ -196,7 +188,7 @@ pub fn write(board: &Board, name: &str, timestamp: &str) -> Result<(Vec<u8>, Sum
         holes: holes.len(),
         parts: 0,
         model_boxes: 0,
-        fallback_boxes: 0,
+        without_model: 0,
     };
     let mut solids = vec![Solid::Prism {
         name: "Board".to_owned(),
@@ -232,22 +224,16 @@ pub fn write(board: &Board, name: &str, timestamp: &str) -> Result<(Vec<u8>, Sum
                 ));
                 summary.model_boxes += 1;
             }
-        } else if definition.body.is_empty() {
-            if let Some(world) = fallback_box(board, instance, thickness).filter(usable) {
-                solids.push(box_solid(
-                    format!("{reference} (block)"),
-                    FALLBACK_COLOR,
-                    &world,
-                ));
-                summary.fallback_boxes += 1;
-            }
+        } else if !definition.has_3d() {
+            summary.without_model += 1;
         } else {
-            for (index, body) in definition.body.iter().enumerate() {
+            let bodies = definition.solids();
+            for (index, body) in bodies.iter().enumerate() {
                 let world = world_box(instance, thickness, body);
                 if !usable(&world) {
                     continue;
                 }
-                let name = if definition.body.len() == 1 {
+                let name = if bodies.len() == 1 {
                     reference.clone()
                 } else {
                     format!("{reference}.{}", index + 1)

@@ -13,6 +13,7 @@ fn p(x: i64, y: i64) -> Point {
 
 fn def(id: &str, pads: Vec<PadDef>) -> FootprintDef {
     FootprintDef {
+        openings: Vec::new(),
         id: id.to_owned(),
         name: id.to_owned(),
         pads,
@@ -33,6 +34,7 @@ fn def(id: &str, pads: Vec<PadDef>) -> FootprintDef {
 
 fn smd(number: &str, x: i64) -> PadDef {
     PadDef {
+        slot: None,
         number: number.to_owned(),
         at: p(x, 0),
         size: p(1, 1),
@@ -41,11 +43,14 @@ fn smd(number: &str, x: i64) -> PadDef {
         plated: true,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     }
 }
 
 fn library(id: &str) -> Option<FootprintDef> {
     let hole = |number: &str, drill: i64, plated: bool| PadDef {
+        slot: None,
         number: number.to_owned(),
         at: p(0, 0),
         size: p(2, 2),
@@ -54,6 +59,8 @@ fn library(id: &str) -> Option<FootprintDef> {
         plated,
         back: false,
         paste: true,
+        form: Default::default(),
+        extra: Vec::new(),
     };
     match id {
         "chip" => Some(def("chip", vec![smd("1", -1), smd("2", 1)])),
@@ -73,7 +80,9 @@ fn netlist(parts: &[(&str, &str)], nets: &[(&str, &[(&str, &str)])]) -> Netlist 
     Netlist {
         components: parts
             .iter()
-            .map(|(reference, footprint)| NetlistComponent {
+            .zip(1..)
+            .map(|((reference, footprint), id)| NetlistComponent {
+                id,
                 reference: (*reference).to_owned(),
                 value: "v".to_owned(),
                 symbol: "s".to_owned(),
@@ -510,6 +519,7 @@ fn with_mounting_hole(at: Point) -> Board {
     let id = board.next_id;
     board.next_id += 1;
     Arc::make_mut(&mut board.footprints).push(FootprintInstance {
+        source: None,
         reference_at: None,
         id,
         reference: "H1".to_owned(),
@@ -714,4 +724,148 @@ fn a_copper_graphic_over_the_edge_is_reported_once() {
         .filter(|v| v.elements.contains(&logo))
         .collect();
     assert_eq!(edge.len(), 1, "{edge:?}");
+}
+
+#[test]
+fn the_form_of_a_pad_counts_for_clearance_and_ring() {
+    let gap = |form: PadForm| {
+        let mut pad = smd("1", 0);
+        pad.form = form;
+        pad.area()
+            .gap(&Shape::circle(Point::new(700_000, 700_000), 200_000))
+    };
+    // A rounded corner is further from a via at the diagonal, a turned one nearer.
+    let square = gap(PadForm::default());
+    assert!(
+        gap(PadForm {
+            corner: 250_000,
+            ..PadForm::default()
+        }) > square + 50_000.0
+    );
+    assert!(
+        gap(PadForm {
+            taper_x: 400_000,
+            ..PadForm::default()
+        }) < square
+    );
+
+    // The ring is measured to the nearest edge, here the sloping side.
+    let ring = |taper_x: i64, extra: Vec<Vec<Point>>| {
+        let mut hole = smd("1", 0);
+        hole.drill = Some(500_000);
+        hole.size = Point::new(800_000, 1_000_000);
+        hole.form.taper_x = taper_x;
+        hole.extra = extra;
+        let mut editor = PcbEditor::default();
+        editor
+            .apply(PcbCommand::SetOutline {
+                points: vec![p(0, 0), p(40, 0), p(40, 30), p(0, 30)],
+            })
+            .unwrap();
+        editor.sync(
+            &netlist(&[("J1", "hole")], &[("A", &[("J1", "1")])]),
+            &|id: &str| (id == "hole").then(|| def("hole", vec![hole.clone()])),
+        );
+        let found = check(editor.board());
+        found.iter().any(|v| v.code == "annular_ring")
+    };
+    assert!(!ring(0, vec![]));
+    assert!(ring(1_400_000, vec![]));
+    // A larger area around the hole makes up for it.
+    assert!(!ring(
+        1_400_000,
+        vec![vec![p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)]]
+    ));
+}
+
+#[test]
+fn further_copper_of_a_pad_is_checked_once_with_its_nearest_piece() {
+    // Pad 2 of R1 reaches towards R2 with a tongue of several pieces.
+    let reach = |to: i64| {
+        let mut editor = PcbEditor::default();
+        editor
+            .apply(PcbCommand::SetOutline {
+                points: vec![p(0, 0), p(40, 0), p(40, 30), p(0, 30)],
+            })
+            .unwrap();
+        let mut tongue = smd("2", 1);
+        tongue.extra = vec![vec![
+            Point::new(0, -200_000),
+            Point::new(to, -200_000),
+            Point::new(to, 200_000),
+            Point::new(to / 2, 100_000),
+            Point::new(0, 200_000),
+        ]];
+        editor.sync(
+            &netlist(
+                &[("R1", "long"), ("R2", "chip")],
+                &[("A", &[("R1", "2")]), ("B", &[("R2", "1")])],
+            ),
+            &|id: &str| match id {
+                "long" => Some(def("long", vec![smd("1", -1), tongue.clone()])),
+                _ => library(id),
+            },
+        );
+        let mut bench = Bench(editor);
+        bench.place("R1", p(10, 10));
+        bench.place("R2", p(20, 10));
+        check(bench.0.board())
+            .into_iter()
+            .filter(|v| v.code == "short" || v.code == "clearance")
+            .map(|v| v.code)
+            .collect::<Vec<_>>()
+    };
+    // R2's first pad begins at 18.5 mm, pad 2 of R1 lies at 11 mm.
+    assert_eq!(reach(5 * MM), Vec::<&str>::new());
+    assert_eq!(reach(7_450_000), ["clearance"]);
+    assert_eq!(reach(8 * MM), ["short"]);
+}
+
+#[test]
+fn slots_count_with_their_whole_length() {
+    let slotted = |size: Point, slot: Point| {
+        let mut b = Bench::new().routed();
+        b.add_part("H1", "thin_ring", p(30, 5));
+        let mut board = b.0.board().clone();
+        let id = &board
+            .footprints
+            .iter()
+            .find(|f| f.reference == "H1")
+            .unwrap()
+            .footprint;
+        let definition = Arc::make_mut(board.footprint_defs.get_mut(id).unwrap());
+        definition.pads.truncate(1);
+        let pad = &mut definition.pads[0];
+        pad.at = p(0, 0);
+        pad.size = size;
+        pad.shape = PadShape::Oblong;
+        pad.drill = Some(MM);
+        pad.slot = Some(Slot {
+            size: slot,
+            angle: 0,
+        });
+        Arc::make_mut(&mut board.vias).push(Via {
+            id: 9_000,
+            net: "A".to_owned(),
+            at: p(33, 5),
+            drill: 300_000,
+            diameter: 600_000,
+        });
+        check(&board)
+            .into_iter()
+            .map(|v| v.code)
+            .collect::<Vec<_>>()
+    };
+    let (wide, long) = (Point::new(4 * MM, 2 * MM), Point::new(3 * MM, MM));
+    let fine = slotted(wide, long);
+    assert!(
+        !fine.contains(&"annular_ring") && !fine.contains(&"hole_spacing"),
+        "{fine:?}"
+    );
+    // The slot reaches to the end of the pad.
+    assert!(slotted(Point::new(3 * MM, 2 * MM), long).contains(&"annular_ring"));
+    // The end of the slot comes close to the via, its middle does not.
+    assert!(
+        slotted(Point::new(6 * MM, 2 * MM), Point::new(5_600_000, MM)).contains(&"hole_spacing")
+    );
 }

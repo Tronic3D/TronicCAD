@@ -183,11 +183,13 @@ jobs:
         run: python -m pip install --no-deps gerbonara click
       - name: End-to-end board editor
         run: node e2e/pcb.mjs
-      - run: node e2e/parts.mjs
-      - run: node e2e/designer.mjs
-      - run: node e2e/kicad.mjs
         env:
           TRONICCAD_VERIFY_PYTHON: python
+      - run: node e2e/parts.mjs
+      - run: node e2e/designer.mjs
+      - run: node e2e/units.mjs
+      - run: node e2e/kicad.mjs
+      - run: node e2e/base_library.mjs
       - run: node e2e/router.mjs
       - run: node e2e/easyeda.mjs
       - run: node e2e/datasheet.mjs
@@ -197,6 +199,7 @@ jobs:
       - run: node e2e/cloud.mjs
       - run: node e2e/team.mjs
       - run: node e2e/update.mjs
+      - run: node e2e/library_download.mjs
       - run: node e2e/extensions.mjs
       - run: node e2e/installer.mjs
       # Last, because it builds the program again with a higher version.

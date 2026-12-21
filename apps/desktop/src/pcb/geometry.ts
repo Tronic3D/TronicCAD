@@ -2,6 +2,7 @@ import { DrawLayer, drawingPoints } from "./drawings";
 // Pure geometry of the board editor. Lengths in nanometres, the camera in
 // pixels per millimetre.
 import { BoardView, PadView, Point } from "./types";
+import { onPad } from "./padShape";
 
 export const MM = 1_000_000;
 
@@ -60,10 +61,7 @@ export function pointInPolygon(p: Point, polygon: Point[]): boolean {
 }
 
 export function padContains(pad: PadView, p: Point, tolerance = 0): boolean {
-  return (
-    Math.abs(p.x - pad.at.x) <= pad.size.x / 2 + tolerance &&
-    Math.abs(p.y - pad.at.y) <= pad.size.y / 2 + tolerance
-  );
+  return onPad(pad, p, tolerance);
 }
 
 /** Copper under a point that could start or end a track, with its net. */
@@ -112,14 +110,17 @@ export function padShown(pad: { layer: number | null }, copper: ReadonlySet<numb
   return pad.layer === null ? copper.size > 0 : copper.has(pad.layer);
 }
 
-/** The element under a point. Small things win over large ones. Hidden layers are not picked. */
+/**
+ * The via, track or part under a point. Small things win over large ones.
+ * Hidden layers are not picked. Copper zones are taken only at their edge, see
+ * `zoneEdgeAt`.
+ */
 export function hitElement(
   board: BoardView,
   p: Point,
   tolerance: number,
   visibleLayers: ReadonlySet<number>,
   drawShown?: ReadonlySet<DrawLayer>,
-  zones = true,
 ): number | null {
   if (visibleLayers.size > 0) {
     for (const via of board.vias) {
@@ -136,7 +137,7 @@ export function hitElement(
     const [min, max] = footprint.courtyard;
     if (p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y) return footprint.id;
   }
-  return zones ? zoneAt(board, p, visibleLayers) : null;
+  return null;
 }
 
 /** Area of a polygon, without sign. */
@@ -150,13 +151,26 @@ export function polygonArea(points: Point[]): number {
   return Math.abs(sum) / 2;
 }
 
+/** Whether a point lies on the edge of a closed polygon, within the tolerance. */
+export function onPolygonEdge(p: Point, points: Point[], tolerance: number): boolean {
+  return points.some((a, i) => distanceToSegment(p, a, points[(i + 1) % points.length] as Point) <= tolerance);
+}
+
 /**
- * The copper zone under a point. Zones may lie over each other, on one layer
- * or on several: the one on the active layer comes first, then the smallest,
- * then the newest, so that every zone can be reached.
+ * The copper zone whose edge lies under a point. A click inside a zone takes
+ * nothing, so it starts a selection box there (decided 14.12.2026). Zones may
+ * lie over each other, on one layer or on several: the one on the active layer
+ * comes first, then the smallest, then the newest, so that every zone can be
+ * reached.
  */
-export function zoneAt(board: BoardView, p: Point, visibleLayers: ReadonlySet<number>, activeLayer?: number): number | null {
-  const hits = board.zones.filter((zone) => visibleLayers.has(zone.layer) && pointInPolygon(p, zone.outline));
+export function zoneEdgeAt(
+  board: BoardView,
+  p: Point,
+  tolerance: number,
+  visibleLayers: ReadonlySet<number>,
+  activeLayer?: number,
+): number | null {
+  const hits = board.zones.filter((zone) => visibleLayers.has(zone.layer) && onPolygonEdge(p, zone.outline, tolerance));
   hits.sort(
     (a, b) =>
       Number(b.layer === activeLayer) - Number(a.layer === activeLayer) ||
@@ -166,16 +180,34 @@ export function zoneAt(board: BoardView, p: Point, visibleLayers: ReadonlySet<nu
   return hits[0]?.id ?? null;
 }
 
-/** Everything lying completely in the box, leaving out what is hidden. */
-export function elementsInBox(board: BoardView, min: Point, max: Point, shown?: LayersShown): number[] {
+/** The kinds of element a selection box can take, in the order the panel lists them. */
+export type ElementKind = "footprints" | "tracks" | "vias" | "zones" | "drawings";
+export const ELEMENT_KINDS: readonly ElementKind[] = ["footprints", "tracks", "vias", "zones", "drawings"];
+/** A selection box leaves copper zones out until they are ticked (decided 14.12.2026). */
+export const BOX_KINDS: ReadonlySet<ElementKind> = new Set(["footprints", "tracks", "vias", "drawings"]);
+
+/** What kind of element an id names, or null if it is none of the board's. */
+export function kindOf(board: BoardView, id: number): ElementKind | null {
+  return ELEMENT_KINDS.find((kind) => board[kind].some((element) => element.id === id)) ?? null;
+}
+
+/** Everything of the given kinds lying completely in the box, leaving out what is hidden. */
+export function elementsInBox(
+  board: BoardView,
+  min: Point,
+  max: Point,
+  shown?: LayersShown,
+  kinds: ReadonlySet<ElementKind> = BOX_KINDS,
+): number[] {
   const inside = (p: Point) => p.x >= min.x && p.x <= max.x && p.y >= min.y && p.y <= max.y;
   const copper = (layer: number) => !shown || shown.copper.has(layer);
+  const of = <T,>(kind: ElementKind, items: T[]) => (kinds.has(kind) ? items : []);
   return [
-    ...board.footprints.filter((f) => footprintShown(f, shown?.draw) && f.courtyard.every(inside)),
-    ...board.tracks.filter((t) => copper(t.layer) && inside(t.a) && inside(t.b)),
-    ...board.vias.filter((v) => (!shown || shown.copper.size > 0) && inside(v.at)),
-    ...board.zones.filter((z) => copper(z.layer) && z.outline.every(inside)),
-    ...board.drawings.filter((d) => (!shown?.draw || shown.draw.has(d.layer)) && drawingPoints(d).every(inside)),
+    ...of("footprints", board.footprints).filter((f) => footprintShown(f, shown?.draw) && f.courtyard.every(inside)),
+    ...of("tracks", board.tracks).filter((t) => copper(t.layer) && inside(t.a) && inside(t.b)),
+    ...of("vias", board.vias).filter((v) => (!shown || shown.copper.size > 0) && inside(v.at)),
+    ...of("zones", board.zones).filter((z) => copper(z.layer) && z.outline.every(inside)),
+    ...of("drawings", board.drawings).filter((d) => (!shown?.draw || shown.draw.has(d.layer)) && drawingPoints(d).every(inside)),
   ].map((element) => element.id);
 }
 

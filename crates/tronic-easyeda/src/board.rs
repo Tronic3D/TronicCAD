@@ -11,8 +11,8 @@ use serde_json::Value;
 use tronic_pcb::geom::{clean_polygon, polygon_is_invalid};
 use tronic_pcb::model::place_on_board;
 use tronic_pcb::{
-    Board, BodyKind, BodyPart, DesignRules, FootprintDef, FootprintInstance, PadDef, PadShape,
-    Track, Via, Zone, ALLOWED_LAYER_COUNTS,
+    Board, DesignRules, FootprintDef, FootprintInstance, PadDef, PadForm, PadShape, Slot, Track,
+    Via, Zone, ALLOWED_LAYER_COUNTS,
 };
 use tronic_schematic::{Point, Provenance, Rotation};
 
@@ -125,22 +125,6 @@ fn unplace(p: Point, at: Point, rotation: Rotation, bottom: bool) -> Point {
         Point::new(-local.x, local.y)
     } else {
         local
-    }
-}
-
-/// The size of a rectangle turned by an angle, as the box around it.
-fn turned_size(w: f64, h: f64, degrees: f64) -> (f64, f64, bool) {
-    let a = degrees.to_radians();
-    let (s, c) = (a.sin().abs(), a.cos().abs());
-    let quarter = right_angle(degrees);
-    if quarter {
-        if ((degrees / 90.0).round() as i64).rem_euclid(2) == 1 {
-            (h, w, true)
-        } else {
-            (w, h, true)
-        }
-    } else {
-        (w * c + h * s, w * s + h * c, false)
     }
 }
 
@@ -398,33 +382,50 @@ impl Builder<'_> {
                     }
                 }
             };
-            let (w, h, exact) = if pad.shape == "POLYGON" {
-                (w, h, true)
-            } else {
-                turned_size(w, h, relative)
+            // The box of a polygon pad is already in the part's frame. The
+            // angle counts counter-clockwise, TronicCAD's clockwise.
+            let angled = PadForm {
+                angle: if pad.shape == "POLYGON" || shape == PadShape::Round {
+                    0
+                } else {
+                    (-relative * 1000.0).round() as i64 % 360_000
+                },
+                ..PadForm::default()
             };
-            if !exact {
-                changes.push("padAngle".to_owned());
-            }
+            let (size, form) =
+                angled.upright(Point::new(self.units.length(w), self.units.length(h)));
             let through = pad.layer == MULTI;
             let drill = (pad.hole_radius > 0.0).then(|| self.units.length(pad.hole_radius * 2.0));
             if through && drill.is_none() {
                 self.notes.add("padWithoutDrill");
             }
-            if pad.slot > 0.0 {
-                changes.push("slot".to_owned());
-                self.notes.add("padSlot");
-            }
+            // The slot lies along the longer side of the pad, turned with it.
+            let slot = drill
+                .filter(|_| through && pad.slot > pad.hole_radius * 2.0)
+                .map(|drill| {
+                    let length = self.units.length(pad.slot);
+                    Slot {
+                        size: if pad.width >= pad.height {
+                            Point::new(length, drill)
+                        } else {
+                            Point::new(drill, length)
+                        },
+                        angle: (-relative * 1000.0).round() as i64 % 360_000,
+                    }
+                });
             let def = PadDef {
+                slot,
                 number: pad.number.clone(),
                 at: local(pad.centre),
-                size: Point::new(self.units.length(w), self.units.length(h)),
+                size,
                 shape,
                 drill: if through { drill } else { None },
                 plated: pad.plated,
                 // A surface pad on the other side than the part.
                 back: !through && (pad.layer == BOTTOM) != bottom,
                 paste: !through,
+                form,
+                extra: Vec::new(),
             };
             let layers: Vec<u8> = if through {
                 (0..self.board.copper_layers).collect()
@@ -493,28 +494,12 @@ impl Builder<'_> {
             Point::new(pad_area[0].x - MARGIN, pad_area[0].y - MARGIN),
             Point::new(pad_area[1].x + MARGIN, pad_area[1].y + MARGIN),
         ];
-        // A plain body for the 3D view, within the print or over the pads.
-        let body_area = bounds(silk.iter().flatten().copied()).unwrap_or(pad_area);
-        let body = vec![BodyPart {
-            shape: None,
-            kind: BodyKind::Box,
-            center: Point::new(
-                (body_area[0].x + body_area[1].x) / 2,
-                (body_area[0].y + body_area[1].y) / 2,
-            ),
-            size: Point::new(
-                (body_area[1].x - body_area[0].x).max(100_000),
-                (body_area[1].y - body_area[0].y).max(100_000),
-            ),
-            z: 0,
-            height: 1_000_000,
-            color: [60, 60, 66],
-        }];
         changes.push("model".to_owned());
         changes.sort();
         changes.dedup();
         let base = format!("easyeda:{package}");
         let definition = FootprintDef {
+            openings: Vec::new(),
             id: base.clone(),
             name: package,
             pads: defs,
@@ -527,12 +512,13 @@ impl Builder<'_> {
                 reviewed: false,
                 changes,
             },
-            body,
+            body: Vec::new(),
             model: None,
             graphics: Vec::new(),
         };
         let id = self.define(base, definition);
         let instance = FootprintInstance {
+            source: None,
             reference_at: None,
             id: self.id(),
             reference,
@@ -565,6 +551,7 @@ impl Builder<'_> {
                     self.board.footprint_defs.insert(
                         id.clone(),
                         Arc::new(FootprintDef {
+                            openings: Vec::new(),
                             id: id.clone(),
                             ..definition
                         }),
@@ -735,6 +722,7 @@ impl Builder<'_> {
             return;
         }
         let pad = PadDef {
+            slot: None,
             number: String::new(),
             at: Point::new(0, 0),
             size: Point::new(drill, drill),
@@ -743,9 +731,12 @@ impl Builder<'_> {
             plated: false,
             back: false,
             paste: false,
+            form: Default::default(),
+            extra: Vec::new(),
         };
         let half = drill / 2 + MARGIN;
         let definition = FootprintDef {
+            openings: Vec::new(),
             id: String::new(),
             name: format!("Hole {:.2} mm", drill as f64 / 1e6),
             pads: vec![pad],
@@ -765,6 +756,7 @@ impl Builder<'_> {
         let id = self.define(format!("easyeda:hole:{drill}"), definition);
         self.holes += 1;
         let instance = FootprintInstance {
+            source: None,
             reference_at: None,
             id: self.id(),
             reference: format!("H{}", self.holes),

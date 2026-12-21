@@ -385,6 +385,8 @@ mod tests {
                 part_number: None,
                 reference_at: None,
                 value_at: None,
+                unit: None,
+                alternate: false,
             }],
             wires: vec![Segment {
                 id: 8,

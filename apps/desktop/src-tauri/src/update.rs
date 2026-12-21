@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_opener::OpenerExt;
 use tronic_project::store;
 use tronic_storage::{checked_base, get_following, StorageError};
 use tronic_update::{
@@ -26,7 +25,6 @@ use crate::{locked, AppState};
 const CHANNEL_KEY: &str = "update.channel";
 const AUTO_KEY: &str = "update.auto";
 const FAILED_KEY: &str = "update.failed";
-const PREVIOUS_KEY: &str = "update.previous_version";
 const CHECKED_KEY: &str = "update.last_check";
 const BUILD_URL: Option<&str> = option_env!("TRONICCAD_UPDATE_URL");
 /// Comma separated: the current key and the next one.
@@ -34,12 +32,12 @@ const BUILD_KEYS: Option<&str> = option_env!("TRONICCAD_UPDATE_PUBLIC_KEYS");
 /// GitHub answers release downloads with a redirect to its file servers.
 /// Only these hosts (and the update address itself) are followed, over https;
 /// the signed manifest and the hash of the file are checked anyway.
-const TRUSTED_REDIRECTS: &[&str] = &["github.com", "githubusercontent.com"];
+pub const TRUSTED_REDIRECTS: &[&str] = &["github.com", "githubusercontent.com"];
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(30);
 const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 3600);
-const KEEP_BACKUPS: usize = 3;
-const MAX_BACKUP_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// How long the old program may take to end after the new one confirmed its start.
+const PREVIOUS_EXIT_WAIT: Duration = Duration::from_secs(120);
 const PROGRESS_STEP: u64 = 4 * 1024 * 1024;
 const COPY_BUFFER: usize = 64 * 1024;
 
@@ -64,7 +62,7 @@ fn development(_name: &str) -> Option<String> {
     None
 }
 
-fn current_version() -> Result<Version, CommandError> {
+pub fn current_version() -> Result<Version, CommandError> {
     let text =
         development(test_names::VERSION).unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
     Version::parse(&text).map_err(error_of)
@@ -88,7 +86,7 @@ fn update_url() -> Option<String> {
     development(test_names::URL).or_else(|| BUILD_URL.map(str::to_owned))
 }
 
-fn trusted_keys() -> Vec<String> {
+pub fn trusted_keys() -> Vec<String> {
     development(test_names::KEYS)
         .or_else(|| BUILD_KEYS.map(str::to_owned))
         .unwrap_or_default()
@@ -99,7 +97,7 @@ fn trusted_keys() -> Vec<String> {
         .collect()
 }
 
-fn error_of(error: UpdateError) -> CommandError {
+pub fn error_of(error: UpdateError) -> CommandError {
     match error {
         UpdateError::Malformed | UpdateError::UnknownFormat(_) | UpdateError::BadKey => {
             CommandError::new("update.unreadable")
@@ -152,7 +150,7 @@ fn sequence_key(channel: Channel) -> String {
     format!("update.sequence.{}", channel.name())
 }
 
-fn now() -> i64 {
+pub fn now() -> i64 {
     time::OffsetDateTime::now_utc().unix_timestamp()
 }
 
@@ -162,7 +160,6 @@ pub struct AvailableView {
     kind: UpdateKind,
     notes: BTreeMap<String, String>,
     size: u64,
-    backup_first: bool,
     downloaded: bool,
     failed_before: bool,
 }
@@ -176,16 +173,6 @@ pub struct NoticeView {
 }
 
 #[derive(Serialize)]
-pub struct BackupView {
-    path: String,
-    from: String,
-    to: String,
-    created: i64,
-    projects: usize,
-    skipped: usize,
-}
-
-#[derive(Serialize)]
 pub struct UpdateStatus {
     version: String,
     channel: Channel,
@@ -196,46 +183,15 @@ pub struct UpdateStatus {
     available: Option<AvailableView>,
     notice: Option<NoticeView>,
     last_error: Option<CommandError>,
-    previous_version: Option<String>,
-    backups: Vec<BackupView>,
-}
-
-fn backups_dir(state: &AppState) -> Result<PathBuf, CommandError> {
-    let directory = updates_dir(state)?.join("backups");
-    std::fs::create_dir_all(&directory).map_err(|error| io_failure("update.io", error))?;
-    Ok(directory)
-}
-
-fn list_backups(state: &AppState) -> Result<Vec<BackupView>, CommandError> {
-    let mut found = Vec::new();
-    let entries =
-        std::fs::read_dir(backups_dir(state)?).map_err(|error| io_failure("update.io", error))?;
-    for entry in entries.flatten() {
-        let text = std::fs::read_to_string(entry.path().join("backup.json")).unwrap_or_default();
-        let Ok(index) = serde_json::from_str::<serde_json::Value>(&text) else {
-            continue;
-        };
-        found.push(BackupView {
-            path: entry.path().display().to_string(),
-            from: index["from"].as_str().unwrap_or_default().to_owned(),
-            to: index["to"].as_str().unwrap_or_default().to_owned(),
-            created: index["created"].as_i64().unwrap_or(0),
-            projects: index["projects"].as_array().map_or(0, Vec::len),
-            skipped: index["skipped"].as_array().map_or(0, Vec::len),
-        });
-    }
-    found.sort_by_key(|backup| std::cmp::Reverse(backup.created));
-    Ok(found)
 }
 
 #[tauri::command(async)]
 pub fn update_status(state: State<'_, AppState>) -> Result<UpdateStatus, CommandError> {
-    let (last_check, previous_version, failed) = {
+    let (last_check, failed) = {
         let data = locked(&state.data)?;
         (
             data.setting(CHECKED_KEY)?
                 .and_then(|text| text.parse().ok()),
-            data.setting(PREVIOUS_KEY)?,
             data.setting(FAILED_KEY)?,
         )
     };
@@ -247,7 +203,6 @@ pub fn update_status(state: State<'_, AppState>) -> Result<UpdateStatus, Command
             kind: offer.kind,
             notes: offer.notes.clone(),
             size: offer.artifact.size,
-            backup_first: offer.backup_first,
             downloaded: staged,
             failed_before: failed.as_deref() == Some(offer.version.to_string().as_str()),
         });
@@ -258,7 +213,6 @@ pub fn update_status(state: State<'_, AppState>) -> Result<UpdateStatus, Command
             kind: notice.kind,
             notes: notice.notes.clone(),
         });
-    let previous_exists = previous_path().is_ok_and(|path| path.exists());
     Ok(UpdateStatus {
         version: current_version()?.to_string(),
         channel: channel(&state)?,
@@ -269,8 +223,6 @@ pub fn update_status(state: State<'_, AppState>) -> Result<UpdateStatus, Command
         available,
         notice,
         last_error: locked(&state.update.last_error)?.clone(),
-        previous_version: previous_version.filter(|_| previous_exists),
-        backups: list_backups(&state).unwrap_or_default(),
     })
 }
 
@@ -302,7 +254,7 @@ fn discard_staged(state: &AppState) -> Result<(), CommandError> {
     Ok(())
 }
 
-fn unreachable(error: StorageError) -> CommandError {
+pub fn unreachable(error: StorageError) -> CommandError {
     CommandError::new("update.unreachable").with("detail", error.to_string())
 }
 
@@ -381,6 +333,10 @@ pub fn update_check(state: State<'_, AppState>) -> Result<(), CommandError> {
         *locked(&state.update.available)? = None;
         *locked(&state.update.notice)? = None;
         discard_staged(&state)?;
+    }
+    if crate::library_download::configured() {
+        // Its own outcome is shown with the libraries.
+        let _ = crate::library_download::check(&state);
     }
     result
 }
@@ -463,77 +419,6 @@ pub fn update_download(app: AppHandle, state: State<'_, AppState>) -> Result<(),
     Ok(())
 }
 
-fn copy_with_limit(from: &Path, to: &Path, used: &mut u64) -> Result<bool, CommandError> {
-    let size = std::fs::metadata(from)
-        .map_err(|error| io_failure("update.backupFailed", error))?
-        .len();
-    if *used + size > MAX_BACKUP_BYTES {
-        return Ok(false);
-    }
-    std::fs::copy(from, to).map_err(|error| io_failure("update.backupFailed", error))?;
-    *used += size;
-    Ok(true)
-}
-
-/// Settings and all known project files, before a larger step. If this fails, nothing
-/// gets installed.
-fn make_backup(state: &AppState, from: &Version, to: &Version) -> Result<PathBuf, CommandError> {
-    let directory = backups_dir(state)?.join(format!("{from}-to-{to}-{}", now()));
-    let projects_dir = directory.join("projects");
-    std::fs::create_dir_all(&projects_dir)
-        .map_err(|error| io_failure("update.backupFailed", error))?;
-    let settings = directory.join("settings.db");
-    let mut paths: Vec<PathBuf> = {
-        let data = locked(&state.data)?;
-        data.snapshot(&settings)
-            .map_err(|error| io_failure("update.backupFailed", error))?;
-        data.recent()?
-            .into_iter()
-            .map(|recent| PathBuf::from(recent.path))
-            .collect()
-    };
-    if let Some(session) = locked(&state.session)?.as_ref() {
-        if !paths.iter().any(|path| path == session.path()) {
-            paths.push(session.path().to_path_buf());
-        }
-    }
-    let mut used = 0;
-    let (mut copied, mut skipped) = (Vec::new(), Vec::new());
-    for (index, path) in paths.iter().enumerate() {
-        if !path.is_file() {
-            continue;
-        }
-        let name = path.file_name().map_or_else(
-            || "project".into(),
-            |name| name.to_string_lossy().into_owned(),
-        );
-        let target = projects_dir.join(format!("{index}-{name}"));
-        if copy_with_limit(path, &target, &mut used)? {
-            copied.push(serde_json::json!({"from": path.display().to_string(), "copy": target.display().to_string()}));
-        } else {
-            skipped.push(path.display().to_string());
-        }
-    }
-    let index = serde_json::json!({
-        "from": from.to_string(),
-        "to": to.to_string(),
-        "created": now(),
-        "projects": copied,
-        "skipped": skipped,
-    });
-    store::replace_atomic(&directory.join("backup.json"), index.to_string().as_bytes())
-        .map_err(|error| io_failure("update.backupFailed", error))?;
-    prune_backups(state)?;
-    Ok(directory)
-}
-
-fn prune_backups(state: &AppState) -> Result<(), CommandError> {
-    for old in list_backups(state)?.into_iter().skip(KEEP_BACKUPS) {
-        let _ = std::fs::remove_dir_all(old.path);
-    }
-    Ok(())
-}
-
 fn program_path() -> Result<PathBuf, CommandError> {
     std::env::current_exe().map_err(|error| io_failure("update.io", error))
 }
@@ -583,14 +468,24 @@ fn exchange(new_file: &Path) -> Result<(), CommandError> {
 
 /// Puts the previous program back after a failed start.
 fn take_back(failed: &Path) -> Result<(), CommandError> {
-    let program = program_path()?;
-    let previous = previous_path()?;
+    put_back(&program_path()?, &previous_path()?, failed)
+        .map_err(|error| io_failure("update.takeBackFailed", error))
+}
+
+/// Moves the failed program aside and the previous one into its place. A failed
+/// program that is already gone is no reason to stop: the previous one goes back all
+/// the same (an installer offered as the update once removed it by itself).
+fn put_back(program: &Path, previous: &Path, failed: &Path) -> std::io::Result<()> {
     let _ = std::fs::remove_file(failed);
     // The failed program may still be shutting down.
     let mut last = None;
     for _ in 0..50 {
-        match std::fs::rename(&program, failed) {
+        match std::fs::rename(program, failed) {
             Ok(()) => {
+                last = None;
+                break;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 last = None;
                 break;
             }
@@ -601,10 +496,9 @@ fn take_back(failed: &Path) -> Result<(), CommandError> {
         }
     }
     if let Some(error) = last {
-        return Err(io_failure("update.takeBackFailed", error));
+        return Err(error);
     }
-    std::fs::rename(&previous, &program)
-        .map_err(|error| io_failure("update.takeBackFailed", error))?;
+    std::fs::rename(previous, program)?;
     let _ = std::fs::remove_file(failed);
     Ok(())
 }
@@ -663,8 +557,8 @@ fn run_exchange(app: &AppHandle, state: &AppState, to: &Version) -> Result<(), C
     Err(CommandError::new("update.startFailed").with("version", to))
 }
 
-/// Installs what was fetched and checked. Asks for unsaved work to be saved first and
-/// makes a backup before a larger step. The fetched file is checked once more.
+/// Installs what was fetched and checked. Asks for unsaved work to be saved first. The
+/// fetched file is checked once more.
 #[tauri::command(async)]
 pub fn update_install(app: AppHandle, state: State<'_, AppState>) -> Result<(), CommandError> {
     if !cfg!(windows) {
@@ -684,9 +578,6 @@ pub fn update_install(app: AppHandle, state: State<'_, AppState>) -> Result<(), 
         .collect();
     check_artifact(&offer.artifact, bytes.len() as u64, &digest).map_err(error_of)?;
     let from = current_version()?;
-    if offer.backup_first {
-        make_backup(&state, &from, &offer.version)?;
-    }
     let pending = serde_json::json!({"from": from.to_string(), "to": offer.version.to_string()});
     store::replace_atomic(&pending_path(&state)?, pending.to_string().as_bytes())
         .map_err(|error| io_failure("update.io", error))?;
@@ -739,73 +630,83 @@ fn list_version_in_windows(version: &Version) {
 #[cfg(not(windows))]
 fn list_version_in_windows(_version: &Version) {}
 
+/// Removes fetched update files for `current` or an older version, and an unfinished
+/// download. Runs at start, before anything can be fetched. Failures are left alone:
+/// the files only take room.
+fn remove_outdated_downloads(directory: &Path, current: &Version) {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let outdated = name == "download.part"
+            || name
+                .strip_prefix("update-")
+                .and_then(|rest| rest.strip_suffix(".bin"))
+                .and_then(|version| Version::parse(version).ok())
+                .is_some_and(|version| version <= *current);
+        if outdated {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Removes `path`, trying again while something still holds it, for at most `wait`.
+/// Whether it is gone in the end.
+fn remove_when_free(path: &Path, wait: Duration, pause: Duration) -> bool {
+    let started = Instant::now();
+    loop {
+        match std::fs::remove_file(path) {
+            Ok(()) => return true,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return true,
+            Err(_) if started.elapsed() < wait => std::thread::sleep(pause),
+            Err(_) => return false,
+        }
+    }
+}
+
+/// Removes the program kept from before an update, so that only the newest version
+/// stays installed (decided 14.12.2026). The old program runs from that file until it
+/// has seen the confirmation and ended, so this waits for it in the background.
+fn remove_previous_program() {
+    let Ok(previous) = previous_path() else {
+        return;
+    };
+    if !previous.exists() {
+        return;
+    }
+    std::thread::spawn(move || {
+        remove_when_free(&previous, PREVIOUS_EXIT_WAIT, Duration::from_millis(500));
+    });
+}
+
 /// The window of this program came up: called by the interface once it is running.
-/// This is what the previous program waits for.
+/// This is what the previous program waits for. Afterwards nothing needs the previous
+/// program any more: only a start that never confirms is taken back.
 #[tauri::command(async)]
 pub fn update_confirm(state: State<'_, AppState>) -> Result<(), CommandError> {
+    // A file fetched for this version or an older one is no longer needed: offers
+    // are only ever newer. Left over after every update before this cleanup.
+    if let Ok(directory) = updates_dir(&state) {
+        remove_outdated_downloads(&directory, &current_version()?);
+    }
     let path = pending_path(&state)?;
     let Ok(text) = std::fs::read_to_string(&path) else {
+        // No exchange under way: a previous program still here is left over from an
+        // update by a version that kept it.
+        remove_previous_program();
         return Ok(());
     };
     let pending: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     if pending["to"].as_str() != Some(current_version()?.to_string().as_str()) {
+        // Not the program that was waited for: the one waiting may still need to go back.
         return Ok(());
-    }
-    if let Some(from) = pending["from"].as_str() {
-        locked(&state.data)?.set_setting(PREVIOUS_KEY, from)?;
     }
     list_version_in_windows(&current_version()?);
     store::replace_atomic(&confirmed_path(&state)?, b"ok")
-        .map_err(|error| io_failure("update.io", error))
-}
-
-/// Back to the program kept from before the last update, on request. This is the one
-/// way to go back, and it uses only what is on this computer.
-#[tauri::command(async)]
-pub fn update_rollback(app: AppHandle, state: State<'_, AppState>) -> Result<(), CommandError> {
-    if !cfg!(windows) {
-        return Err(CommandError::new("update.installUnsupported"));
-    }
-    refuse_with_unsaved_work(&state)?;
-    let from = current_version()?;
-    let previous_version = locked(&state.data)?
-        .setting(PREVIOUS_KEY)?
-        .ok_or_else(|| CommandError::new("update.noPrevious"))?;
-    let previous_version = Version::parse(&previous_version).map_err(error_of)?;
-    let previous = previous_path()?;
-    if !previous.exists() {
-        return Err(CommandError::new("update.noPrevious"));
-    }
-    let holding = program_path()?.with_extension("holding");
-    std::fs::copy(&previous, &holding).map_err(|error| io_failure("update.notWritable", error))?;
-    let pending = serde_json::json!({"from": from.to_string(), "to": previous_version.to_string()});
-    store::replace_atomic(&pending_path(&state)?, pending.to_string().as_bytes())
         .map_err(|error| io_failure("update.io", error))?;
-    let exchanged = exchange(&holding);
-    let _ = std::fs::remove_file(&holding);
-    if let Err(error) = exchanged {
-        let _ = std::fs::remove_file(pending_path(&state)?);
-        return Err(error);
-    }
-    run_exchange(&app, &state, &previous_version)
-}
-
-#[tauri::command(async)]
-pub fn update_open_backup(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    path: String,
-) -> Result<(), CommandError> {
-    // Only what is listed as a backup, whatever the interface asks for.
-    if !list_backups(&state)?
-        .iter()
-        .any(|backup| backup.path == path)
-    {
-        return Err(CommandError::new("update.io").with("detail", path));
-    }
-    app.opener()
-        .open_path(path, None::<&str>)
-        .map_err(|error| io_failure("update.io", error))
+    remove_previous_program();
+    Ok(())
 }
 
 /// Looks once a day when that is switched on and a server is built in.
@@ -814,10 +715,16 @@ pub fn start_checking(app: AppHandle) {
         std::thread::sleep(FIRST_CHECK_AFTER);
         loop {
             let state = app.state::<AppState>();
-            if update_url().is_some() && automatic(&state).unwrap_or(false) {
-                let result = check_now(&state);
-                if let Ok(mut slot) = locked(&state.update.last_error) {
-                    *slot = result.err();
+            if automatic(&state).unwrap_or(false) {
+                if update_url().is_some() {
+                    let result = check_now(&state);
+                    if let Ok(mut slot) = locked(&state.update.last_error) {
+                        *slot = result.err();
+                    }
+                }
+                if crate::library_download::configured() {
+                    // How it went is kept for the settings.
+                    let _ = crate::library_download::check(&state);
                 }
                 let _ = app.emit("update-changed", ());
             }
@@ -829,6 +736,166 @@ pub fn start_checking(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Reads the manifest that is really published, with the real keys, on the system
+    /// this runs on. Not part of the normal run: it needs the network and knows the
+    /// newest version only from outside. Started by `.github/workflows/update-live.yml`
+    /// on Linux and macOS:
+    /// `TRONICCAD_LIVE_UPDATE_LATEST=0.3.0 TRONICCAD_LIVE_UPDATE_KEYS=<keys>
+    ///  cargo test -p troniccad-desktop published_manifest -- --ignored`
+    #[test]
+    #[ignore = "needs the network and the published release"]
+    #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    fn the_published_manifest_is_read_and_judged_on_this_system() {
+        let variable = |name: &str| std::env::var(name).unwrap_or_default();
+        let base = Some(variable("TRONICCAD_LIVE_UPDATE_URL"))
+            .filter(|url| !url.is_empty())
+            .unwrap_or_else(|| {
+                "https://github.com/Tronic3D/TronicCAD/releases/latest/download".to_owned()
+            });
+        let keys: Vec<String> = variable("TRONICCAD_LIVE_UPDATE_KEYS")
+            .split(',')
+            .map(str::trim)
+            .filter(|key| !key.is_empty())
+            .map(str::to_owned)
+            .collect();
+        assert!(!keys.is_empty(), "TRONICCAD_LIVE_UPDATE_KEYS is not set");
+        let latest = Version::parse(&variable("TRONICCAD_LIVE_UPDATE_LATEST"))
+            .expect("TRONICCAD_LIVE_UPDATE_LATEST is not a version");
+        let signed = fetch_manifest(&base, Channel::Stable)
+            .unwrap_or_else(|error| panic!("fetching failed: {error:?}"));
+        let platform = this_platform();
+        let judge = |current: Version| {
+            decide(
+                &signed,
+                &Context {
+                    trusted_keys: &keys,
+                    channel: Channel::Stable,
+                    platform: &platform,
+                    current,
+                    seen_sequence: 0,
+                    now: now(),
+                },
+            )
+            .unwrap_or_else(|error| panic!("the manifest was refused on {platform}: {error:?}"))
+        };
+        let older = Version::parse("0.1.0").unwrap();
+        match judge(older) {
+            Decision::Available(offer) => {
+                if !cfg!(windows) {
+                    panic!("{platform} was offered a file: {:?}", offer.artifact);
+                }
+                assert_eq!(offer.version, latest);
+            }
+            Decision::Notice(notice) => {
+                if cfg!(windows) {
+                    panic!("Windows got only a notice");
+                }
+                assert_eq!(notice.version, latest);
+            }
+            Decision::UpToDate { .. } => {
+                panic!("{platform}: an older version was told it is up to date")
+            }
+        }
+        assert!(
+            matches!(judge(latest.clone()), Decision::UpToDate { .. }),
+            "{platform}: the newest version was not up to date"
+        );
+        println!("{platform}: {base} offers {latest}, signature valid");
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn downloads_for_this_or_an_older_version_are_removed_and_newer_ones_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in [
+            "update-0.2.0.bin",
+            "update-0.3.0.bin",
+            "update-0.4.0.bin",
+            "download.part",
+            "confirmed",
+        ] {
+            std::fs::write(dir.path().join(name), b"x").unwrap();
+        }
+        remove_outdated_downloads(dir.path(), &Version::parse("0.3.0").unwrap());
+        let mut left: Vec<String> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["confirmed", "update-0.4.0.bin"]);
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn the_previous_program_is_removed_and_a_missing_one_is_no_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let previous = dir.path().join("troniccad.previous");
+        std::fs::write(&previous, b"old program").unwrap();
+        let quick = Duration::from_millis(10);
+        assert!(remove_when_free(&previous, quick, quick));
+        assert!(!previous.exists());
+        assert!(remove_when_free(&previous, quick, quick));
+    }
+
+    /// Windows keeps a file that is open from being removed, as it does the file of a
+    /// running program: removing waits until it is free.
+    #[cfg(windows)]
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn the_previous_program_is_removed_once_it_has_ended() {
+        let dir = tempfile::tempdir().unwrap();
+        let previous = dir.path().join("troniccad.previous");
+        std::fs::write(&previous, b"old program").unwrap();
+        // Shared with nobody, like the image of a running program.
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&previous)
+                .unwrap()
+        };
+        let quick = Duration::from_millis(10);
+        assert!(
+            !remove_when_free(&previous, Duration::ZERO, quick),
+            "held: not removed"
+        );
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            drop(held);
+        });
+        assert!(remove_when_free(&previous, Duration::from_secs(5), quick));
+        release.join().unwrap();
+        assert!(!previous.exists());
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn the_previous_program_goes_back_even_when_the_failed_one_is_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("troniccad.exe");
+        let previous = dir.path().join("troniccad.previous");
+        let failed = dir.path().join("troniccad.failed");
+        std::fs::write(&previous, b"old program").unwrap();
+        put_back(&program, &previous, &failed).unwrap();
+        assert_eq!(std::fs::read(&program).unwrap(), b"old program");
+        assert!(!previous.exists());
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn a_failed_program_is_put_aside_for_the_previous_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("troniccad.exe");
+        let previous = dir.path().join("troniccad.previous");
+        let failed = dir.path().join("troniccad.failed");
+        std::fs::write(&program, b"new program").unwrap();
+        std::fs::write(&previous, b"old program").unwrap();
+        put_back(&program, &previous, &failed).unwrap();
+        assert_eq!(std::fs::read(&program).unwrap(), b"old program");
+        assert!(!failed.exists());
+    }
 
     #[test]
     fn every_refusal_of_the_checks_has_a_message() {

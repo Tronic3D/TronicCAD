@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, openSettings, selectLanguage, statusIs, useIsolatedData, wait, projectFolder } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, openSettings, selectLanguage, statusIs, useIsolatedData, useTestLibrary, wait, projectFolder, laterMigration } from "./lib.mjs";
 
 const PORT = 9335;
 const dataDir = useIsolatedData();
@@ -15,6 +15,13 @@ const results = [];
 const root = mkdtempSync(join(tmpdir(), "troniccad-sch-"));
 mkdirSync(artifacts, { recursive: true });
 const projectPath = join(root, "LED-Schaltung", "LED-Schaltung.tronic");
+// The parts come from the TronicCAD library; a small one stands in for it, with
+// the pins where the drawing below expects them.
+useTestLibrary(join(root, "TronicCAD-Bibliothek"), [
+  { name: "R", prefix: "R", library: "Device", value: "R", pins: [["1", "", -4], ["2", "", 4]] },
+  { name: "C", prefix: "C", library: "Device", value: "C", pins: [["1", "", -4], ["2", "", 4]] },
+  { name: "LED", prefix: "D", library: "Device", value: "LED", pins: [["1", "A", -4], ["2", "K", 4]] },
+]);
 
 async function step(name, action) {
   try {
@@ -48,7 +55,7 @@ async function click(x, y) {
 }
 const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 30))));
 // The library groups start folded; like a user, the test finds the part by
-// searching for it, then clears the search again.
+// searching for it (a letter opens its group), then clears the search again.
 async function pick(name) {
   const search = page.getByLabel("Bauteile suchen");
   await search.fill(name);
@@ -96,7 +103,7 @@ try {
   });
 
   await step("places parts with the mouse and shows them with references", async () => {
-    await pick("Widerstand");
+    await pick("R");
     await click(0, 0);
     await settled();
     await pick("LED");
@@ -193,7 +200,7 @@ try {
     await settled();
     page2 = (await view(1)).sheets.find((sheet) => sheet.name === "Ausgang").id;
 
-    await pick("Kondensator");
+    await pick("C");
     await click(0, 0);
     await settled();
     await page.keyboard.press("Escape");
@@ -234,7 +241,7 @@ try {
   });
 
   await step("drags a part with the mouse and keeps its connection", async () => {
-    await pick("Widerstand");
+    await pick("R");
     await click(8, 8); // R2.1 at (8, 4)
     await settled();
     await page.keyboard.press("Escape");
@@ -400,34 +407,12 @@ try {
     await shot("03-sheet-with-block-and-bus");
   });
 
-  await step("a custom part is created, exported and imported again", async () => {
-    await page.getByRole("button", { name: "Eigenes Bauteil" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Name").fill("Mein-IC");
-    await dialog.locator("textarea").fill("1 VCC power_in left\n2 OUT output right");
-    await shot("04-custom-part");
-    await dialog.getByRole("button", { name: "Anlegen" }).click();
-    await page.getByRole("button", { name: "Mein-IC", exact: true }).waitFor();
-    const library = join(root, "eigene.troniclib");
-    await answerDialogsWith(page, library);
-    await page.getByRole("button", { name: "Eigene Bauteile exportieren" }).click();
-    // Written in the background; on a slow computer that takes longer than a fixed pause.
-    let exported = null;
-    for (let tries = 0; tries < 150 && !exported; tries++) {
-      await wait(100);
-      try {
-        exported = JSON.parse(readFileSync(library, "utf8"));
-      } catch {
-        // Not there yet, or not complete.
-      }
+  await step("the parts list has no buttons for own parts or library files any more", async () => {
+    // Since 14.12.2026 parts are made, imported and exported in the part editor only.
+    for (const name of ["Eigenes Bauteil", "Bibliothek importieren", "Eigene Bauteile exportieren"]) {
+      assert((await page.getByRole("button", { name, exact: true }).count()) === 0, `"${name}" is still there`);
     }
-    assert(exported, "the library file was not written within 15 seconds");
-    assert(exported.format === "troniclibrary", "wrong library format");
-    assert(exported.symbols.some((symbol) => symbol.name === "Mein-IC"), "part not exported");
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Bibliothek importieren" }).click();
-    await wait(300);
-    assert(problems.length === 0, problems.join(" | "));
+    await shot("04-parts-list");
   });
 
   await step("on a millimetre grid a wire still ends exactly on a pin", async () => {
@@ -446,7 +431,7 @@ try {
     const sheets = (await view()).sheets.map((sheet) => sheet.id);
     const before = new Map();
     for (const id of sheets) before.set(id, (await view(id)).sheet);
-    await pick("Widerstand");
+    await pick("R");
     await page.mouse.click(canvas.x + canvas.width * 0.85, canvas.y + canvas.height * 0.4);
     await settled();
     await page.keyboard.press("Escape");
@@ -514,6 +499,8 @@ try {
     await statusIs(page, "Kein Projekt geöffnet");
     await page.getByRole("button", { name: /LED-Schaltung/ }).first().click();
     await statusIs(page, "Projekt geöffnet");
+    // Built-in symbols: the move to the library is offered, "Später" changes nothing.
+    assert(await laterMigration(page), "no hint for the built-in symbols");
     assert((await netlist()) === before, "netlist changed after reopening");
     await page.getByRole("button", { name: "Schaltplan", exact: false }).first().click();
     await page.locator(".editor-canvas").waitFor();
@@ -594,6 +581,7 @@ try {
     await answerDialogsWith(page, big);
     await page.getByRole("button", { name: /Projekt öffnen/ }).click();
     await statusIs(page, "Projekt geöffnet");
+    await laterMigration(page);
     await page.getByRole("button", { name: "Schaltplan öffnen" }).click();
     await page.locator(".editor-canvas").waitFor();
     await settled();

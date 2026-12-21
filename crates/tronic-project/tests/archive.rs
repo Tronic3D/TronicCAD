@@ -55,6 +55,7 @@ fn setup() -> Setup {
             rotation: Default::default(),
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap();
     let mut doc = session.schematic().clone();
@@ -76,6 +77,7 @@ fn setup() -> Setup {
             rotation: Default::default(),
             mirror: false,
             footprint: None,
+            slot: None,
         })
         .unwrap();
     let mut doc = session.schematic().clone();

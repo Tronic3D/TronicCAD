@@ -4,6 +4,7 @@
 import { PointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState, WheelEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { backend } from "../api/backend";
+import { traceCapsule } from "../pcb/padShape";
 import type { Point } from "../schematic/types";
 import {
   Camera,
@@ -127,8 +128,9 @@ export function GerberViewer(props: { onClose: () => void; onError: (error: unkn
         ctx.globalAlpha = 1;
         for (const hole of content.holes) {
           const [x, y] = toScreen(camera.current, side, hole.at);
+          const [toX, toY] = hole.to ? toScreen(camera.current, side, hole.to) : [x, y];
           ctx.beginPath();
-          ctx.arc(x, y, Math.max(((hole.diameter / 2) / NM_PER_MM) * camera.current.scale, 1), 0, Math.PI * 2);
+          traceCapsule(ctx, x, y, toX, toY, Math.max((hole.diameter / 2 / NM_PER_MM) * camera.current.scale, 1));
           ctx.fillStyle = BACKGROUND;
           ctx.fill();
           ctx.lineWidth = 1;

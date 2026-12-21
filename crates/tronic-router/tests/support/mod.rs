@@ -2,7 +2,7 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
 use tronic_library::find_footprint;
-use tronic_pcb::{Board, PcbCommand, PcbEditor, MM};
+use tronic_pcb::{Board, FootprintDef, PadDef, PadShape, PcbCommand, PcbEditor, MM};
 use tronic_schematic::netlist::{NetlistComponent, NetlistNet, NetlistNode};
 use tronic_schematic::{Netlist, Point};
 
@@ -32,10 +32,24 @@ pub fn board(
     parts: &[Part],
     nets: &[(String, Vec<(String, String)>)],
 ) -> Board {
+    board_from(width, height, layers, parts, nets, &find_footprint)
+}
+
+/// As [`board`], with footprints from elsewhere than the built-in ones.
+pub fn board_from(
+    width: i64,
+    height: i64,
+    layers: u8,
+    parts: &[Part],
+    nets: &[(String, Vec<(String, String)>)],
+    footprints: &dyn Fn(&str) -> Option<FootprintDef>,
+) -> Board {
     let netlist = Netlist {
         components: parts
             .iter()
-            .map(|part| NetlistComponent {
+            .zip(1..)
+            .map(|(part, id)| NetlistComponent {
+                id,
                 reference: part.reference.clone(),
                 value: "v".to_owned(),
                 symbol: "s".to_owned(),
@@ -65,7 +79,7 @@ pub fn board(
             points: vec![p(0, 0), p(width, 0), p(width, height), p(0, height)],
         })
         .unwrap();
-    editor.sync(&netlist, &find_footprint);
+    editor.sync(&netlist, footprints);
     for spec in parts {
         let instance = editor
             .board()
@@ -91,6 +105,119 @@ pub fn net(name: &str, nodes: &[(&str, &str)]) -> (String, Vec<(String, String)>
             .iter()
             .map(|(reference, pin)| ((*reference).to_owned(), (*pin).to_owned()))
             .collect(),
+    )
+}
+
+/// The pads of the regulator board's parts: number, position and size in
+/// micrometres, and the drill.
+type Pads = &'static [(&'static str, i64, i64, i64, i64, Option<i64>)];
+
+fn regulator_footprint(id: &str) -> Option<FootprintDef> {
+    let pads: Pads = match id {
+        "C_0805" => &[
+            ("1", -950, 0, 1000, 1450, None),
+            ("2", 950, 0, 1000, 1450, None),
+        ],
+        "R_0805" => &[
+            ("1", -912, 0, 1025, 1400, None),
+            ("2", 912, 0, 1025, 1400, None),
+        ],
+        "LED_0805" => &[
+            ("1", -937, 0, 975, 1400, None),
+            ("2", 937, 0, 975, 1400, None),
+        ],
+        "CP_4x3" => &[
+            ("1", -1800, 0, 2600, 1600, None),
+            ("2", 1800, 0, 2600, 1600, None),
+        ],
+        "DO-35" => &[
+            ("1", 0, 0, 1600, 1600, Some(800)),
+            ("2", 7620, 0, 1600, 1600, Some(800)),
+        ],
+        "TO-220" => &[
+            ("1", 0, 0, 1905, 2000, Some(1100)),
+            ("2", 2540, 0, 1905, 2000, Some(1100)),
+            ("3", 5080, 0, 1905, 2000, Some(1100)),
+        ],
+        _ => return None,
+    };
+    let um = MM / 1000;
+    let mut footprint = find_footprint("chip:0805").unwrap();
+    footprint.id = id.to_owned();
+    footprint.name = id.to_owned();
+    footprint.silk.clear();
+    footprint.body.clear();
+    footprint.pads = pads
+        .iter()
+        .map(|(number, x, y, w, h, drill)| PadDef {
+            slot: None,
+            number: (*number).to_owned(),
+            at: Point::new(x * um, y * um),
+            size: Point::new(w * um, h * um),
+            shape: PadShape::Rect,
+            drill: drill.map(|d| d * um),
+            plated: true,
+            back: false,
+            paste: true,
+            form: Default::default(),
+            extra: Vec::new(),
+        })
+        .collect();
+    Some(footprint)
+}
+
+/// A 12 V to 5 V regulator with a lot of free space. Its pads lie off the
+/// routing grid, so a track can come too close to a corner between two nodes.
+pub fn regulator_board() -> Board {
+    let half = MM / 2;
+    let at = |reference: &str, footprint: &'static str, x: i64, y: i64| Part {
+        reference: reference.to_owned(),
+        footprint,
+        at: Point::new(x * half, y * half),
+    };
+    board_from(
+        100,
+        100,
+        2,
+        &[
+            at("C1", "C_0805", 96, 157),
+            at("C2", "C_0805", 95, 145),
+            at("C3", "CP_4x3", 72, 166),
+            at("C4", "CP_4x3", 72, 148),
+            at("D1", "DO-35", 89, 176),
+            at("D2", "LED_0805", 112, 156),
+            at("R1", "R_0805", 112, 145),
+            at("U1", "TO-220", 91, 192),
+        ],
+        &[
+            net(
+                "+12V",
+                &[("C1", "1"), ("C3", "1"), ("D1", "1"), ("U1", "1")],
+            ),
+            net(
+                "+5V",
+                &[
+                    ("C2", "1"),
+                    ("C4", "1"),
+                    ("D1", "2"),
+                    ("R1", "2"),
+                    ("U1", "3"),
+                ],
+            ),
+            net(
+                "GND",
+                &[
+                    ("C1", "2"),
+                    ("C2", "2"),
+                    ("C3", "2"),
+                    ("C4", "2"),
+                    ("D2", "1"),
+                    ("U1", "2"),
+                ],
+            ),
+            net("LED", &[("D2", "2"), ("R1", "1")]),
+        ],
+        &regulator_footprint,
     )
 }
 

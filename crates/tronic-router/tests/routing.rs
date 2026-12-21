@@ -110,6 +110,22 @@ fn routes_the_bus_board_completely() {
 }
 
 #[test]
+fn a_route_too_close_to_a_pad_corner_is_found_again_elsewhere() {
+    let board = regulator_board();
+    assert_eq!(analyze(&board).airwires.len(), 13);
+    for strategy in &STRATEGIES {
+        let result = route_board_with(&board, &options(&NEVER), strategy).unwrap();
+        assert_valid(&board, &result);
+        assert!(
+            result.remaining.is_empty(),
+            "{}: {:?}",
+            strategy.id,
+            result.remaining
+        );
+    }
+}
+
+#[test]
 fn a_dense_board_stays_valid_whatever_it_achieves() {
     let board = random_board(7, 9, 60, 60, 2);
     let result = route(&board);
@@ -394,6 +410,31 @@ fn no_via_is_set_into_a_copper_graphic() {
         .vias
         .iter()
         .all(|v| v.at.x < 12 * MM || v.at.x > 18 * MM));
+}
+
+#[test]
+fn a_keepout_is_routed_around_on_every_layer() {
+    for layers in [1, 2] {
+        let mut editor = PcbEditor::new(with_copper_graphic(layers, 1, 1, 2, 2));
+        let area = [(12, 3), (18, 3), (18, 17), (12, 17)];
+        editor
+            .apply(PcbCommand::AddDrawing {
+                layer: DrawLayer::Keepout,
+                shape: DrawShape::Polygon {
+                    points: area.iter().map(|(x, y)| p(*x, *y)).collect(),
+                },
+                width: 0,
+                filled: true,
+                mask_open: false,
+            })
+            .unwrap();
+        let board = editor.board().clone();
+        let result = route(&board);
+        assert!(result.remaining.is_empty());
+        let routed = apply(&board, &result);
+        let found: Vec<&str> = findings(&routed);
+        assert!(!found.contains(&"keepout"), "{layers} layers: {found:?}");
+    }
 }
 
 fn options(cancel: &AtomicBool) -> RouteOptions<'_> {

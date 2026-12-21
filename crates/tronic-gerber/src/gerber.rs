@@ -1,8 +1,10 @@
 //! Reader for Gerber X2 (RS-274X). It understands everything TronicCAD writes
 //! and the common rest: circular, rectangular, obround and polygon apertures,
 //! lines, arcs in multi-quadrant mode, flashes, regions and both polarities.
-//! Aperture macros, step and repeat and image transformations are refused
-//! with an error instead of being drawn wrongly.
+//! Of aperture macros it knows discs, strokes and outlines with plain numbers,
+//! as used for pads with rounded corners or at an angle. Other macros, step
+//! and repeat and image transformations are refused with an error instead of
+//! being drawn wrongly.
 
 use crate::{ReadError, ARC_SEGMENT_NM};
 use serde::Serialize;
@@ -27,6 +29,29 @@ pub enum Aperture {
         diameter: i64,
         vertices: u32,
         rotation: f64,
+    },
+    /// Several parts that together make the shape.
+    Macro {
+        parts: Vec<MacroPart>,
+    },
+}
+
+/// A part of a macro, relative to the flash, Y pointing down.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "part", rename_all = "snake_case")]
+pub enum MacroPart {
+    Disc {
+        at: Point,
+        diameter: i64,
+    },
+    /// A stroke with square ends that stop at `a` and `b`.
+    Stroke {
+        a: Point,
+        b: Point,
+        width: i64,
+    },
+    Outline {
+        points: Vec<Point>,
     },
 }
 
@@ -85,6 +110,8 @@ struct State {
     inch: bool,
     /// D-code to index in `apertures`.
     codes: Vec<(u32, usize)>,
+    /// Macros by name; None for one this reader cannot draw.
+    macros: Vec<(String, Option<Vec<MacroPart>>)>,
     current: Option<usize>,
     interpolation: Interpolation,
     multi_quadrant: bool,
@@ -101,6 +128,7 @@ pub fn read_gerber(text: &str) -> Result<GerberImage, ReadError> {
         unit_set: false,
         inch: false,
         codes: Vec::new(),
+        macros: Vec::new(),
         current: None,
         interpolation: Interpolation::Linear,
         multi_quadrant: false,
@@ -134,6 +162,13 @@ pub fn read_gerber(text: &str) -> Result<GerberImage, ReadError> {
                     return Err(ReadError::new("truncated", line));
                 };
                 let block = &text[start + 1..end];
+                if let Some(definition) = block.trim_start().strip_prefix("AM") {
+                    let (name, body) = definition.split_once('*').unwrap_or((definition, ""));
+                    let parts = macro_parts(&state, body);
+                    state.macros.push((name.trim().to_owned(), parts));
+                    line += block.matches('\n').count();
+                    continue;
+                }
                 for command in block.split('*') {
                     let command = command.trim();
                     if !command.is_empty() {
@@ -207,9 +242,7 @@ fn extended(state: &mut State, command: &str, line: usize) -> Result<(), ReadErr
         state.unit_set = true;
     } else if let Some(rest) = command.strip_prefix("AD") {
         aperture(state, rest, line)?;
-    } else if command.starts_with("AM")
-        || command.starts_with("SR") && command != "SR" && command != "SRX1Y1I0J0"
-    {
+    } else if command.starts_with("SR") && command != "SR" && command != "SRX1Y1I0J0" {
         return Err(unsupported());
     } else if command == "LPD" || command == "LPC" {
         state.dark = command == "LPD";
@@ -252,6 +285,66 @@ fn extended(state: &mut State, command: &str, line: usize) -> Result<(), ReadErr
         return Err(ReadError::new("unknownCommand", line).with(command));
     }
     Ok(())
+}
+
+/// The parts of a macro; None when it uses anything but discs, strokes and
+/// outlines that add material, with plain numbers and without a rotation.
+fn macro_parts(state: &State, body: &str) -> Option<Vec<MacroPart>> {
+    let scale = if state.inch {
+        25_400_000.0
+    } else {
+        1_000_000.0
+    };
+    let mut parts = Vec::new();
+    for primitive in body.split('*') {
+        let text: String = primitive.chars().filter(|c| !c.is_whitespace()).collect();
+        if text.is_empty() || text.starts_with("0 ") || primitive.trim_start().starts_with("0 ") {
+            continue;
+        }
+        let values = text
+            .split(',')
+            .map(|value| value.parse::<f64>().ok().filter(|v| v.is_finite()))
+            .collect::<Option<Vec<f64>>>()?;
+        let nm = |value: f64| (value * scale).round() as i64;
+        let at = |i: usize| Some(Point::new(nm(*values.get(i)?), -nm(*values.get(i + 1)?)));
+        let (code, exposure) = (*values.first()?, *values.get(1)?);
+        if exposure != 1.0 {
+            return None;
+        }
+        let rotation = match code as i64 {
+            1 => {
+                parts.push(MacroPart::Disc {
+                    diameter: nm(*values.get(2)?),
+                    at: at(3)?,
+                });
+                values.get(5)
+            }
+            20 => {
+                parts.push(MacroPart::Stroke {
+                    width: nm(*values.get(2)?),
+                    a: at(3)?,
+                    b: at(5)?,
+                });
+                values.get(7)
+            }
+            4 => {
+                let count = *values.get(2)?;
+                if !(3.0..=5000.0).contains(&count) {
+                    return None;
+                }
+                let count = count as usize;
+                let points = (0..count).map(|i| at(3 + 2 * i)).collect::<Option<_>>()?;
+                at(3 + 2 * count)?;
+                parts.push(MacroPart::Outline { points });
+                values.get(5 + 2 * count)
+            }
+            _ => return None,
+        };
+        if rotation.is_some_and(|angle| *angle != 0.0) {
+            return None;
+        }
+    }
+    (!parts.is_empty()).then_some(parts)
 }
 
 fn number(text: &str, line: usize) -> Result<f64, ReadError> {
@@ -332,8 +425,16 @@ fn aperture(state: &mut State, rest: &str, line: usize) -> Result<(), ReadError>
                 rotation: values.get(2).copied().unwrap_or(0.0),
             }
         }
-        // A template name refers to a macro, which this reader does not draw.
-        _ => return Err(ReadError::new("unsupported", line).with(rest)),
+        name => {
+            let parts = state
+                .macros
+                .iter()
+                .rev()
+                .find(|(known, _)| known == name)
+                .and_then(|(_, parts)| parts.clone())
+                .ok_or_else(|| ReadError::new("unsupported", line).with(rest))?;
+            Aperture::Macro { parts }
+        }
     };
     state.image.apertures.push(shape);
     let index = state.image.apertures.len() - 1;

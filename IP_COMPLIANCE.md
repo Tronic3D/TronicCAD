@@ -11,7 +11,7 @@
 
 ## Geteilte Bauteile
 
-Nutzer können eigene Bauteile unter **CC BY-SA 4.0** einreichen (`docs/specs/sharing.md`). Das Programm sendet nur im Designer erstellte Teile (Herkunft `Own library`), 3D-Modelle nur nach Bestätigung eigener Arbeit und Datenblätter nur als Link. Angenommene Teile sollen später in die mitgelieferte TronicCAD-Bibliothek kommen. Diese enthält dann Teile unter CC BY-SA 4.0 mit Nennung je Bauteil. Vor dem ersten solchen Update ist zu klären, wie die Share-alike-Pflicht die Bibliothek als Ganzes berührt; die Software selbst bleibt davon getrennt. Das ist Teil der juristischen Prüfung.
+Nutzer können eigene Bauteile unter **CC BY-SA 4.0** einreichen (`docs/specs/sharing.md`). Das Programm sendet nur im Designer erstellte Teile (Herkunft `Own library`), 3D-Modelle nur nach Bestätigung eigener Arbeit und Datenblätter nur als Link. Angenommene Teile sollen später in die mitgelieferte TronicCAD-Bibliothek kommen. Diese enthält dann Teile unter CC BY-SA 4.0 mit Nennung je Bauteil. Das Werkzeug dafür ist fertig (`tronic-accept`, Etappe D4, 20.12.2026): Es schreibt Nennung, Lizenz und Datum der Annahme in die Herkunft jedes Teils und führt alle in `LIZENZEN/EINREICHUNGEN.md` der Bibliothek auf; die Kontakt-E-Mail übernimmt es nie. Angenommen ist noch keine Einreichung. Vor der ersten Übernahme ist zu klären, wie die Share-alike-Pflicht die Bibliothek als Ganzes berührt; die Software selbst bleibt davon getrennt. Das ist Teil der juristischen Prüfung.
 
 ## Freigabetor
 

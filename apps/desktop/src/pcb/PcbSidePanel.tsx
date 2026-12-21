@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { backend, FootprintEntry, PartEdit, PartView } from "../api/backend";
 import { ComponentProperties } from "../schematic/SidePanel";
 import { EditCommand } from "../schematic/types";
-import { fromMm, MM, parseMm, toMm } from "./geometry";
+import { ElementKind, ELEMENT_KINDS, fromMm, kindOf, MM, parseMm, toMm } from "./geometry";
 import { BoardView, DesignRules, DrcViolation, PcbCommand, PcbView } from "./types";
 import { ProfileDialog } from "../profiles/ProfileDialog";
 import type { ProfileStatus } from "../profiles/types";
@@ -183,7 +183,6 @@ function PartFromSchematic(props: { reference: string; revision: unknown; onEdit
       component={part.component}
       symbol={part.symbol}
       sheet={part.sheet}
-      hideFootprintChooser
       onCommand={(command) => {
         const edit = partEditOf(command);
         if (edit) props.onEdit(props.reference, edit);
@@ -192,13 +191,56 @@ function PartFromSchematic(props: { reference: string; revision: unknown; onEdit
   );
 }
 
+/**
+ * Under "n Elemente ausgewählt": which kinds a selection box takes, with how
+ * many of each are selected. Copper zones are off until ticked (14.12.2026).
+ */
+export function SelectionKinds(props: {
+  board: BoardView;
+  selection: ReadonlySet<number>;
+  kinds: ReadonlySet<ElementKind>;
+  onKinds: (kinds: ReadonlySet<ElementKind>) => void;
+}) {
+  const { t } = useTranslation();
+  const counts = new Map<ElementKind, number>();
+  for (const id of props.selection) {
+    const kind = kindOf(props.board, id);
+    if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  return (
+    <fieldset className="selection-kinds" data-testid="selection-kinds">
+      <legend>{t("pcb.selectKinds.legend")}</legend>
+      {ELEMENT_KINDS.map((kind) => (
+        <label key={kind}>
+          <input
+            type="checkbox"
+            checked={props.kinds.has(kind)}
+            onChange={(event) => {
+              const next = new Set(props.kinds);
+              if (event.target.checked) next.add(kind);
+              else next.delete(kind);
+              props.onKinds(next);
+            }}
+          />{" "}
+          {t(`pcb.selectKinds.${kind}`, { count: counts.get(kind) ?? 0 })}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function Properties(props: {
   board: BoardView;
   selection: ReadonlySet<number>;
+  boxKinds: ReadonlySet<ElementKind>;
+  boxed: boolean;
+  onBoxKinds: (kinds: ReadonlySet<ElementKind>) => void;
   layerName: (layer: number) => string;
   onSwap: (reference: string, footprint: string) => void;
   onEditPart: (reference: string, edit: PartEdit) => void;
   onCommand: (command: PcbCommand) => void;
+  /** Opens a footprint in the footprint editor as one's own copy the project then uses. */
+  onEditOwn?: (footprint: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { board, selection } = props;
@@ -214,6 +256,9 @@ function Properties(props: {
     <>
       {selection.size === 0 && <p className="muted">{t("schematic.properties.none")}</p>}
       {selection.size > 1 && <p className="muted">{t("schematic.properties.many", { count: selection.size })}</p>}
+      {(selection.size > 1 || props.boxed) && (
+        <SelectionKinds board={board} selection={selection} kinds={props.boxKinds} onKinds={props.onBoxKinds} />
+      )}
       {footprint && <PartFromSchematic reference={footprint.reference} revision={footprint} onEdit={props.onEditPart} />}
       {footprint && (
         <dl className="facts facts-narrow">
@@ -270,6 +315,11 @@ function Properties(props: {
           current={footprint.footprint}
           onSwap={(id) => props.onSwap(footprint.reference, id)}
         />
+      )}
+      {footprint && props.onEditOwn && (
+        <button type="button" data-testid="edit-own-footprint" onClick={() => props.onEditOwn?.(footprint.footprint_id)}>
+          {t(footprint.footprint_id.startsWith("own:") ? "adopt.editFootprint" : "adopt.ownFootprint")}
+        </button>
       )}
       {footprint && <p className="review-note">{t("pcb.properties.notReviewed")}</p>}
       {(track || via || zone) && (
@@ -423,6 +473,9 @@ export function PcbSidePanel(props: {
   onTab: (tab: Tab) => void;
   board: BoardView;
   selection: ReadonlySet<number>;
+  boxKinds: ReadonlySet<ElementKind>;
+  boxed: boolean;
+  onBoxKinds: (kinds: ReadonlySet<ElementKind>) => void;
   violations: DrcViolation[] | null;
   stale: boolean;
   layerName: (layer: number) => string;
@@ -431,6 +484,7 @@ export function PcbSidePanel(props: {
   onCommand: (command: PcbCommand) => void;
   onSwap: (reference: string, footprint: string) => void;
   onEditPart: (reference: string, edit: PartEdit) => void;
+  onEditOwn?: (footprint: string) => void;
   onView: (view: PcbView) => void;
   onError: (error: unknown) => void;
 }) {
@@ -457,10 +511,14 @@ export function PcbSidePanel(props: {
           <Properties
             board={props.board}
             selection={props.selection}
+            boxKinds={props.boxKinds}
+            boxed={props.boxed}
+            onBoxKinds={props.onBoxKinds}
             layerName={props.layerName}
             onSwap={props.onSwap}
             onEditPart={props.onEditPart}
             onCommand={props.onCommand}
+            onEditOwn={props.onEditOwn}
           />
         )}
         {props.tab === "drc" && (

@@ -75,7 +75,9 @@ Ein Kreis wird für Fertigung, DRC und Flächen als Polygon mit 36 Ecken gerechn
 **Text-Werkzeug** (Stand 05.12.2026): Knopf „Text“ in der Werkzeugleiste oder Taste T. Er schreibt auf die gewählte Zeichnungslage, sonst auf den Bestückungsdruck oben. Texte lassen sich wie alle Zeichnungen markieren und verschieben.
 - **Text bearbeiten** (06.12.2026): Ein Doppelklick mit dem Auswahlwerkzeug auf einen Text öffnet ihn mit Inhalt, Höhe und, im Kupfer, „Lötstopp öffnen“. Befehl `EditText { id, text, height, mask_open }`: dieselben Prüfungen wie beim Platzieren; Ort und Lage bleiben, die Strichbreite wächst und schrumpft mit der Höhe. Ein Rückgängig-Schritt. Kein Text mit dieser id: `pcb.unknownText`.
 
-**Was ein Klick nimmt** (06.12.2026, `apps/desktop/src/pcb/pick.ts`): Kleines geht vor Großem – Vias, Leiterbahnen, dann Linien, Texte und Grafiken, dann Bauteile, dann Kupferflächen, zuletzt das Innere gefüllter Zeichnungen und Sperrflächen. So lässt sich ein Text auf einer Kupferfläche greifen, ohne vorher das Text-Werkzeug zu wählen. Ist eine Zeichnungslage gewählt, kommen deren Zeichnungen zuerst. Liegen Kupferflächen übereinander, kommt die der aktiven Lage zuerst, dann die kleinste, dann die neueste; so ist jede Fläche erreichbar und löschbar.
+**Was ein Klick nimmt** (06.12.2026, `apps/desktop/src/pcb/pick.ts`): Kleines geht vor Großem – Vias, Leiterbahnen, dann Linien, Texte und Grafiken, dann Bauteile, dann der **Rand** von Kupferflächen, zuletzt das Innere gefüllter Zeichnungen und Sperrflächen. So lässt sich ein Text auf einer Kupferfläche greifen, ohne vorher das Text-Werkzeug zu wählen. Ist eine Zeichnungslage gewählt, kommen deren Zeichnungen zuerst. Liegen Flächenränder übereinander, kommt die Fläche der aktiven Lage zuerst, dann die kleinste, dann die neueste; so ist jede Fläche erreichbar und löschbar.
+
+**Kupferflächen und Auswahlrechteck** (14.12.2026): Eine Kupferfläche wird nur an ihrem Rand gegriffen (5 Bildpunkte Toleranz, `zoneEdgeAt` in `geometry.ts`). Ein Klick ins Innere trifft nichts und zieht ein Auswahlrechteck auf, statt die Fläche zu verschieben. Das Rechteck nimmt Bauteile, Leiterbahnen, Durchkontaktierungen und Zeichnungen, **Kupferflächen nicht**, damit „alles markieren und löschen“ die Fläche stehen lässt. Unter „n Elemente ausgewählt“ stehen dafür Häkchen je Art mit der Zahl der markierten Elemente; sie erscheinen nach einem Rechteck oder bei mehreren markierten Elementen. Ein abgewähltes Häkchen nimmt diese Art aus der Auswahl, ein gesetztes holt sie aus dem letzten Rechteck dazu und gilt für die nächsten Rechtecke, solange der Editor offen ist. Nach dem Löschen von Leiterbahnen füllt die Fläche deren Platz sofort wieder, weil die Füllung bei jeder Ansicht neu berechnet wird (Test `deleting_tracks_fills_their_place_again_and_undo_takes_it_back`, `e2e/pcb.mjs`).
 
 **Grafiken aus SVG** (Stand 05.12.2026): Bearbeiten → „Grafik einfügen …“, nur im Leiterplatteneditor. Im Dialog werden Datei, Seite (Bestückungsdruck oben oder unten) und Breite (0,5 bis 300 mm, Höhe im Seitenverhältnis) gewählt; danach hängt die Grafik an der Maus und ein Klick setzt sie ab.
 - Umwandlung im Backend (`crates/tronic-pcb/src/graphic.rs`, Bibliothek `usvg`): Gefüllte Pfade nach ihrer Füllregel, Linien mit ihrer Strichbreite; alles wird zu einer Fläche vereinigt, Löcher bleiben Löcher. Farben, Bilder und nicht in Pfade umgewandelter Text entfallen. Bilder, auf die die SVG verweist, werden nie geladen.
@@ -93,13 +95,25 @@ Ein Kreis wird für Fertigung, DRC und Flächen als Polygon mit 36 Ecken gerechn
 
 **Ausgeblendete Lagen** (Stand 05.12.2026): Was auf einer ausgeblendeten Lage liegt, wird weder gezeichnet noch durch Klick oder Rahmen markiert. Bauteile gehören zum Bestückungsdruck ihrer Seite: Ist er aus, sind Umriss, Referenz und Gehäuse des Bauteils unsichtbar und nicht markierbar. Pads folgen ihrer Kupferlage, durchkontaktierte Pads und Vias sind sichtbar, solange eine Kupferlage eingeblendet ist. Beim Ausblenden fallen betroffene Elemente aus der Markierung. So lassen sich etwa nur Bahnen markieren und löschen.
 
-**Sperrflächen:** Kupferflächen füllen um sie herum. Die DRC meldet Pads, Bahnen und Vias, die in einer Sperrfläche liegen oder sie schneiden, als Fehler (`keepout`). Reicht der Umriss einer Kupferfläche hinein, gibt es einen Hinweis (`keepout_zone`).
+**Sperrflächen:** Kupferflächen füllen um sie herum, der Autorouter umgeht sie auf allen Lagen mit dem Mindestabstand (21.12.2026). Die DRC meldet Pads, Bahnen und Vias, die in einer Sperrfläche liegen oder sie schneiden, als Fehler (`keepout`). Reicht der Umriss einer Kupferfläche hinein, gibt es einen Hinweis (`keepout_zone`).
 
 In der Projektdatei stehen die Zeichnungen optional unter `board.drawings`. Eine ältere Programmversion übergeht sie beim Lesen und verliert sie beim Speichern ([project-file-format.md](project-file-format.md)).
 
 3D-Ansicht (06.12.2026): Text, Grafiken und Linien auf Bestückungsdruck und Kupfer erscheinen auf der Platinenoberfläche, Kupfer unter dem Lötstopp grünlich, mit offenem Lötstopp metallisch. Die Schrift ist dort, wie in der 2D-Ansicht, die Bildschirmschrift, nicht die Strichschrift der Fertigungsdaten.
 
 Nicht enthalten: Zeichnungen im STEP-Export, Bemaßungen als eigener Typ (Dokumentation nutzt Linien und Text) und Sperrflächen nur für einzelne Lagen.
+
+## Langlöcher und eigene Öffnungen (21.12.2026)
+
+- **Langloch:** Ein Pad mit `slot` (`size` und `angle` in Tausendstelgrad im Uhrzeigersinn) hat statt der runden Bohrung ein Langloch. `drill` ist immer die Breite. DRC (Restring, Bohrabstand, Rand), Kupferflächen, Autorouter, STEP-Export, 2D-, 3D- und Gerber-Ansicht rechnen mit der ganzen Länge.
+- In den Bohrdaten steht ein Langloch als `G85`-Schlitz unter dem Werkzeug seiner Breite. Der Leser für die Gegenprüfung versteht `G85`.
+- **Öffnungen:** `openings` eines Footprints öffnen Lotpaste (`paste`) oder Lötstopp (`mask`) ohne Kupfer, je mit Lage, Größe, Form, Winkel und `back` für die andere Seite. Sie gehen genau in der angegebenen Größe in die Paste- und Soldermask-Datei, ohne Zugabe.
+- Der Leiterplatteneditor zeichnet Öffnungen als dünne Umrisse, wenn die Lage eingeblendet ist; der Footprinteditor zeigt sie gestrichelt.
+- Eine ältere Programmversion übergeht beide Angaben beim Lesen und verliert sie beim Speichern; sie bohrt dann rund mit der Breite.
+
+## Abgleich mit dem Schaltplan
+
+Ein Bauteil der Leiterplatte merkt sich unter `source` die Kennung seines Bauteils im Schaltplan (21.12.2026). „Aus Schaltplan aktualisieren“ sucht zuerst danach, dann nach der Referenz. Ein umbenanntes Bauteil behält deshalb Platz, Seite und Bahnen.
 
 ## Kupferflächen
 

@@ -17,7 +17,7 @@ serde.workspace = true
 
 [dev-dependencies]
 tronic-library.workspace = true
-tronic-router.workspace = true
+tronic-project.workspace = true
 serde_json.workspace = true
 
 [lints]

@@ -28,6 +28,9 @@ fn normal(a: V3, b: V3, c: V3) -> V3 {
 pub struct Mesh {
     pub positions: Vec<f32>,
     pub normals: Vec<f32>,
+    /// Colours of an imported model, in runs of triangles; empty otherwise.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub colors: Vec<tronic_pcb::ModelColor>,
 }
 
 impl Mesh {

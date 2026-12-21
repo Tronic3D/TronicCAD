@@ -196,7 +196,7 @@ impl Builder<'_> {
             );
         }
         let mut changes = Vec::new();
-        let shapes = match convert(item, &frame, library, name, &mut changes) {
+        let shapes = match convert(item, &frame, &mut changes) {
             Ok(shapes) => shapes,
             Err("no pads") => {
                 self.notes.add("boardNoPads");
@@ -212,6 +212,7 @@ impl Builder<'_> {
         }
         let base = format!("kicad:{library}:{name}");
         let definition = FootprintDef {
+            openings: shapes.openings,
             id: base.clone(),
             name: format!("{library}:{name}"),
             pads: shapes.pads,
@@ -224,7 +225,7 @@ impl Builder<'_> {
                 reviewed: false,
                 changes,
             },
-            body: shapes.body,
+            body: Vec::new(),
             model: None,
             graphics: Vec::new(),
         };
@@ -246,6 +247,7 @@ impl Builder<'_> {
                     self.board.footprint_defs.insert(
                         id.clone(),
                         Arc::new(FootprintDef {
+                            openings: Vec::new(),
                             id: id.clone(),
                             ..definition
                         }),
@@ -263,6 +265,7 @@ impl Builder<'_> {
             }
         }
         let instance = FootprintInstance {
+            source: None,
             reference_at: None,
             id: self.id(),
             reference: property(item, "Reference").unwrap_or("").to_owned(),

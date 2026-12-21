@@ -1,9 +1,9 @@
 //! Keeps a board in line with the netlist of the schematic.
 
 use serde::Serialize;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
-use tronic_schematic::{Netlist, Point, Rotation};
+use tronic_schematic::{ElementId, Netlist, Point, Rotation};
 
 use crate::model::*;
 
@@ -19,6 +19,10 @@ pub struct SyncReport {
     pub unknown_footprint: Vec<(String, String)>,
     /// (reference, pin) without a pad of that number.
     pub missing_pads: Vec<(String, String)>,
+    /// Footprints whose copy on the board, from an older version, had no 3D
+    /// body or model, or a model without colours, and got it from the
+    /// library; pads and print unchanged.
+    pub refreshed: Vec<String>,
 }
 
 fn pin_nets(netlist: &Netlist) -> HashMap<&str, BTreeMap<String, String>> {
@@ -86,6 +90,31 @@ fn is_board_only(board: &Board, instance: &FootprintInstance) -> bool {
         .is_some_and(|definition| definition.is_mechanical())
 }
 
+/// The footprint on the board of each part of the netlist, by the part's id:
+/// the one that came from it, whatever it is called now, else the one of its
+/// reference that came from no part still there.
+fn matching(board: &Board, netlist: &Netlist) -> HashMap<ElementId, usize> {
+    let parts: HashSet<ElementId> = netlist.components.iter().map(|part| part.id).collect();
+    let mut by_source = HashMap::new();
+    let mut by_reference = HashMap::new();
+    for (index, instance) in board.footprints.iter().enumerate() {
+        match instance.source.filter(|id| parts.contains(id)) {
+            Some(id) => by_source.insert(id, index),
+            None => by_reference.insert(instance.reference.as_str(), index),
+        };
+    }
+    netlist
+        .components
+        .iter()
+        .filter_map(|part| {
+            let index = by_source
+                .get(&part.id)
+                .or_else(|| by_reference.get(part.reference.as_str()))?;
+            Some((part.id, *index))
+        })
+        .collect()
+}
+
 /// Applies the netlist to the board. Running it twice changes nothing more.
 pub fn sync_board(
     board: &mut Board,
@@ -94,12 +123,7 @@ pub fn sync_board(
 ) -> SyncReport {
     let mut report = SyncReport::default();
     let nets = pin_nets(netlist);
-    let existing: HashMap<String, usize> = board
-        .footprints
-        .iter()
-        .enumerate()
-        .map(|(index, instance)| (instance.reference.clone(), index))
-        .collect();
+    let existing = matching(board, netlist);
 
     let mut parking = Parking::new(board);
     let mut result: Vec<FootprintInstance> = Vec::with_capacity(netlist.components.len());
@@ -110,6 +134,43 @@ pub fn sync_board(
             report.no_footprint.push(component.reference.clone());
             continue;
         };
+        if let Some(stored) = board.footprint_defs.get(wanted) {
+            // An older copy without 3D body or model, or with a model read
+            // before colours were: both from the library, if its pads are
+            // still the same. Asked once per footprint.
+            let bare = !stored.has_3d();
+            let grey = stored
+                .model
+                .as_ref()
+                .is_some_and(|model| model.colors.is_empty());
+            if (bare || grey) && !report.refreshed.contains(wanted) {
+                let found = find_footprint(wanted).filter(|found| found.pads == stored.pads);
+                let refreshed = found.and_then(|found| {
+                    let mut refreshed = (**stored).clone();
+                    if bare && found.has_3d() {
+                        refreshed.body = found.body;
+                        refreshed.model = found.model;
+                        return Some(refreshed);
+                    }
+                    let same_model = |a: &ImportedModel, b: &ImportedModel| a.name == b.name;
+                    match (&stored.model, found.model) {
+                        (Some(old), Some(new))
+                            if !new.colors.is_empty() && same_model(old, &new) =>
+                        {
+                            refreshed.model = Some(new);
+                            Some(refreshed)
+                        }
+                        _ => None,
+                    }
+                });
+                if let Some(refreshed) = refreshed {
+                    board
+                        .footprint_defs
+                        .insert(wanted.clone(), Arc::new(refreshed));
+                    report.refreshed.push(wanted.clone());
+                }
+            }
+        }
         if !board.footprint_defs.contains_key(wanted) {
             match find_footprint(wanted) {
                 Some(definition) => {
@@ -132,8 +193,8 @@ pub fn sync_board(
         let pins = nets.get(component.reference.as_str()).unwrap_or(&empty);
         let mut pad_nets = BTreeMap::new();
         for (pin, net) in pins {
-            if definition.pads.iter().any(|pad| pad.number == *pin) {
-                pad_nets.insert(pin.clone(), net.clone());
+            if let Some(pad) = definition.pad_of_pin(pin, pins.len()) {
+                pad_nets.insert(pad.to_owned(), net.clone());
             } else {
                 report
                     .missing_pads
@@ -141,13 +202,16 @@ pub fn sync_board(
             }
         }
 
-        match existing.get(&component.reference) {
+        match existing.get(&component.id) {
             Some(&index) => {
                 let mut instance = board.footprints[index].clone();
                 let changed = instance.value != component.value
+                    || instance.reference != component.reference
                     || instance.footprint != *wanted
                     || instance.pad_nets != pad_nets;
                 instance.value = component.value.clone();
+                instance.reference = component.reference.clone();
+                instance.source = Some(component.id);
                 instance.footprint = wanted.clone();
                 instance.pad_nets = pad_nets;
                 if changed {
@@ -169,17 +233,16 @@ pub fn sync_board(
                     bottom: false,
                     pad_nets,
                     locked: false,
+                    source: Some(component.id),
                 });
                 report.added.push(component.reference.clone());
             }
         }
     }
 
+    let kept: HashSet<ElementId> = result.iter().map(|instance| instance.id).collect();
     for instance in board.footprints.iter() {
-        if result
-            .iter()
-            .any(|kept| kept.reference == instance.reference)
-        {
+        if kept.contains(&instance.id) {
             continue;
         }
         // Mounting holes and marks belong to the board alone and stay.
@@ -246,8 +309,15 @@ pub fn compare_with_netlist(board: &Board, netlist: &Netlist) -> Vec<Deviation> 
             });
         }
         let pins = nets.get(component.reference.as_str()).unwrap_or(&empty);
+        let definition = board.footprint_defs.get(&instance.footprint);
+        let pad_of_pin = |pin: &str| {
+            definition
+                .and_then(|definition| definition.pad_of_pin(pin, pins.len()))
+                .unwrap_or(pin)
+                .to_owned()
+        };
         for (pin, expected) in pins {
-            let actual = instance.pad_nets.get(pin);
+            let actual = instance.pad_nets.get(&pad_of_pin(pin));
             if actual != Some(expected) {
                 deviations.push(Deviation::PinNetDiffers {
                     reference: component.reference.clone(),
@@ -258,7 +328,7 @@ pub fn compare_with_netlist(board: &Board, netlist: &Netlist) -> Vec<Deviation> 
             }
         }
         for (pad, net) in &instance.pad_nets {
-            if !pins.contains_key(pad) {
+            if !pins.keys().any(|pin| pad_of_pin(pin) == *pad) {
                 deviations.push(Deviation::ExtraPadNet {
                     reference: component.reference.clone(),
                     pad: pad.clone(),

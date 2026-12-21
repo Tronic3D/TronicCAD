@@ -6,10 +6,10 @@ import { icons } from "./icons";
 
 /** Examples and board templates on the start page. */
 const STARTS: { id: string; start: ProjectStart }[] = [
-  {
-    id: "ne555_blinker",
-    start: { example: "ne555_blinker", preset: "rect", width: 50, height: 40 },
-  },
+  // Finished projects: they come with their board, so they ask for no size.
+  { id: "ne555_wechselblinker", start: { template: "ne555_wechselblinker" } },
+  { id: "atmega328_isp", start: { template: "atmega328_isp" } },
+  { id: "uno_kompatibel", start: { template: "uno_kompatibel" } },
   { id: "arduino_uno_shield", start: { template: "arduino_uno_shield" } },
   { id: "rpi_hat", start: { template: "rpi_hat" } },
   { id: "pico_carrier", start: { template: "pico_carrier" } },
@@ -18,7 +18,9 @@ const STARTS: { id: string; start: ProjectStart }[] = [
 
 /** The picture above an example or template card. */
 const PICTURES: Record<string, keyof typeof icons> = {
-  ne555_blinker: "schematic",
+  ne555_wechselblinker: "schematic",
+  atmega328_isp: "schematic",
+  uno_kompatibel: "schematic",
   arduino_uno_shield: "pcb",
   rpi_hat: "pcb",
   pico_carrier: "pcb",

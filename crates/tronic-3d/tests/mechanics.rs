@@ -13,6 +13,7 @@ fn p(x: i64, y: i64) -> Point {
 
 fn tall_part(id: &str, half: i64, height: i64) -> FootprintDef {
     FootprintDef {
+        openings: Vec::new(),
         id: id.to_owned(),
         name: id.to_owned(),
         pads: Vec::new(),
@@ -52,6 +53,7 @@ fn board(parts: &[(&str, FootprintDef, Point, bool)]) -> Board {
         let id = board.next_id;
         board.next_id += 1;
         instances.push(FootprintInstance {
+            source: None,
             reference_at: None,
             id,
             reference: (*reference).to_owned(),
@@ -181,17 +183,45 @@ fn height_limits_apply_per_side() {
 }
 
 #[test]
-fn parts_without_a_model_are_named_and_use_their_courtyard() {
+fn parts_without_a_model_are_named_and_nothing_stands_in_for_them() {
     let mut plain = tall_part("plain", 2, 5);
     plain.body.clear();
-    let b = board(&[("A", plain, p(10, 10), false)]);
+    let other = tall_part("a", 2, 3);
+    let b = board(&[
+        ("A", plain, p(10, 10), false),
+        ("B", other, p(10, 10), false),
+    ]);
     let report = check_mechanics(&b);
-    assert_eq!(report.findings[0].code, "no_model");
-    assert_eq!(report.heights[0].height, 1.0);
+    assert_eq!(codes(&b), ["no_model"]);
+    assert_eq!(report.heights[0].height, 0.0);
     assert!(!report.heights[0].has_model);
     let scene = build_scene(&b);
     assert!(!scene.parts[0].has_model);
-    assert_eq!(scene.parts[0].meshes[0].mesh.triangle_count(), 12);
+    assert!(scene.parts[0].meshes.is_empty());
+}
+
+#[test]
+fn a_hole_needs_no_model() {
+    // One pad number only: a mounting hole, a test point or a mark.
+    let mut hole = tall_part("hole", 2, 5);
+    hole.body.clear();
+    hole.pads.push(PadDef {
+        slot: None,
+        number: "1".to_owned(),
+        at: p(0, 0),
+        size: p(6, 6),
+        shape: PadShape::Round,
+        drill: Some(3 * MM),
+        plated: true,
+        back: false,
+        paste: false,
+        form: Default::default(),
+        extra: Vec::new(),
+    });
+    assert_eq!(
+        codes(&board(&[("H1", hole, p(10, 10), false)])),
+        Vec::<&str>::new()
+    );
 }
 
 #[test]
@@ -219,6 +249,7 @@ fn an_imported_model_counts_with_its_bounding_box() {
         positions: mesh.positions,
         scale: 1.0,
         z_offset: 0.0,
+        colors: Vec::new(),
     }));
     let other = tall_part("a", 2, 3);
     let b = board(&[
@@ -311,4 +342,47 @@ fn a_board_without_outline_gets_a_provisional_plate_around_its_parts() {
         false,
     )]));
     assert!(!with_outline.provisional_outline);
+}
+
+#[test]
+fn a_model_shows_in_the_colours_of_its_file() {
+    let mut part = tall_part("m", 1, 1);
+    part.body.clear();
+    // Three triangles: grey before the first run, then black, then silver,
+    // then black again, which joins the first black mesh.
+    let triangle = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0];
+    part.model = Some(Arc::new(ImportedModel {
+        name: "t.step".to_owned(),
+        positions: triangle.repeat(5),
+        scale: 1.0,
+        z_offset: 0.0,
+        colors: vec![
+            ModelColor {
+                first: 1,
+                color: [38, 37, 37],
+            },
+            ModelColor {
+                first: 2,
+                color: [210, 209, 199],
+            },
+            ModelColor {
+                first: 4,
+                color: [38, 37, 37],
+            },
+        ],
+    }));
+    let b = board(&[("M", part, p(50, 50), false)]);
+    let scene = build_scene(&b);
+    let meshes = &scene.parts[0].meshes;
+    let count = |color: [u8; 3]| {
+        meshes
+            .iter()
+            .filter(|mesh| mesh.color == color)
+            .map(|mesh| mesh.mesh.triangle_count())
+            .sum::<usize>()
+    };
+    assert_eq!(meshes.len(), 3);
+    assert_eq!(count(MODEL_GREY), 1);
+    assert_eq!(count([38, 37, 37]), 2);
+    assert_eq!(count([210, 209, 199]), 2);
 }

@@ -42,7 +42,7 @@ Elektronik-CAD für Schaltplan und Leiterplatte. Rust-Kern, Tauri-Desktop-App, R
 - Erweiterungen: eigene Werkzeuge in jeder Sprache ([Anleitung](docs/EXTENSIONS.md)), nur nach Zustimmung und nur in der geprüften Fassung.
 - Fremdkomponenten: Alle verwendeten Programme und Quelltexte mit ihren Lizenzen stehen in der Anwendung unter Hilfe.
 - Teamarbeit: Teams mit fünf Rollen, Einladungen, Bereiche und Sperren, die der Server am Inhalt prüft, automatisches Zusammenführen getrennter Bereiche, Kommentare, Audit-Protokoll, Teamserver zum Selbstbetrieb ([Grenzen](docs/specs/team.md), [Anleitung](docs/SELF_HOSTING.md))
-- 3D-Ansicht: Platte mit Kupfer und Bauteilen, Import von STEP, STL, OBJ und WRL, Kollisions-, Abstands- und Höhenprüfung, Export der Platine als STEP. STEP-Modelle ohne Farben ([Grenzen](docs/specs/view3d.md))
+- 3D-Ansicht: Platte mit Kupfer und Bauteilen, Import von STEP, STL, OBJ und WRL, Kollisions-, Abstands- und Höhenprüfung, Export der Platine als STEP ([Grenzen](docs/specs/view3d.md))
 
 Vollständig geprüft nur unter Windows 11. Unter Ubuntu 26.04 in WSL laufen alle Rust- und Oberflächentests, und die Anwendung installiert und startet (`scripts/verify_linux.py`). In der CI bedient `e2e/linux.mjs` einen Teil der Oberfläche unter Linux. Unter macOS liefen nur die Rust-Tests.
 

@@ -1,7 +1,7 @@
 //! All changes to a schematic, as atomic commands with undo.
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -9,6 +9,7 @@ use crate::connectivity::{parse_bus_name, SegmentIndex};
 use crate::geometry::{Point, Rotation, Transform, GRID};
 use crate::model::*;
 use crate::normalize::normalize_segments;
+use crate::units::{share_fields, PartGroups, PartKey, UnitSlot};
 
 const MAX_UNDO: usize = 200;
 const MAX_TEXT_CHARS: usize = 200;
@@ -41,6 +42,12 @@ pub enum EditError {
     TextTooFar,
     #[error("the drawing frame is not valid: {0}")]
     Frame(crate::frame::FrameError),
+    #[error("the pins of the old symbol do not all have a pin in the new one")]
+    PinMap,
+    #[error("the symbol has no such unit")]
+    UnknownUnit,
+    #[error("the units have different pins and cannot stand in for each other")]
+    UnitsDiffer,
 }
 
 /// How far the reference or value may be moved from its part.
@@ -86,6 +93,23 @@ pub enum EditCommand {
         /// in the same undo step.
         #[serde(default)]
         footprint: Option<String>,
+        /// Which unit of which part, for a symbol drawn in units. Without
+        /// one, or when it is taken, the next free unit is placed.
+        #[serde(default)]
+        slot: Option<UnitSlot>,
+    },
+    /// Makes a placed unit another one of its kind, also of another part with
+    /// the same symbol. The wires stay; if the place is taken, both swap.
+    SetUnit {
+        sheet: ElementId,
+        id: ElementId,
+        slot: UnitSlot,
+    },
+    /// Draws a unit in its second form (De Morgan) or back in its first.
+    SetAlternate {
+        sheet: ElementId,
+        id: ElementId,
+        alternate: bool,
     },
     AddWires {
         sheet: ElementId,
@@ -192,6 +216,11 @@ pub enum EditCommand {
         id: ElementId,
         field: TextField,
         offset: Option<Point>,
+    },
+    /// Swaps the symbols of parts for others, keeping their connections
+    /// (`crate::replace`): one step to undo.
+    ReplaceSymbols {
+        replacements: Vec<crate::replace::SymbolReplacement>,
     },
     Paste {
         sheet: ElementId,
@@ -406,6 +435,7 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
             rotation,
             mirror,
             footprint,
+            slot,
         } => {
             let footprint = footprint.as_deref().map(check_text).transpose()?;
             let definition = doc
@@ -413,7 +443,16 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 .get(&symbol)
                 .cloned()
                 .ok_or(EditError::UnknownSymbol(symbol.clone()))?;
-            let reference = ReferenceAllocator::new(doc).next(&definition.reference_prefix);
+            let slot = unit_to_place(doc, &definition, footprint.as_deref(), slot)?;
+            // A further unit takes over what belongs to the whole part.
+            let part = slot
+                .as_ref()
+                .and_then(|slot| unit_of_part(doc, &slot.reference, &symbol))
+                .cloned();
+            let reference = match &slot {
+                Some(slot) => slot.reference.clone(),
+                None => ReferenceAllocator::new(doc).next(&definition.reference_prefix),
+            };
             let id = allocate_id(doc);
             sheet_mut(doc, sheet)?.components.push(Component {
                 reference_at: None,
@@ -421,14 +460,18 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 id,
                 symbol,
                 reference,
-                value: definition.default_value.clone(),
+                value: part
+                    .as_ref()
+                    .map_or_else(|| definition.default_value.clone(), |p| p.value.clone()),
                 at,
                 rotation,
                 mirror,
-                footprint,
-                datasheet: None,
-                manufacturer: None,
-                part_number: None,
+                footprint: part.as_ref().map_or(footprint, |p| p.footprint.clone()),
+                datasheet: part.as_ref().and_then(|p| p.datasheet.clone()),
+                manufacturer: part.as_ref().and_then(|p| p.manufacturer.clone()),
+                part_number: part.as_ref().and_then(|p| p.part_number.clone()),
+                unit: slot.map(|slot| slot.unit),
+                alternate: false,
             });
             applied.created.push(id);
             touched = Some(sheet);
@@ -565,8 +608,36 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 .iter_mut()
                 .find(|component| component.id == id)
                 .ok_or(EditError::UnknownElement)?;
-            component.reference = reference;
+            let old = std::mem::replace(&mut component.reference, reference.clone());
             component.value = value.trim().to_owned();
+            let symbol = component.symbol.clone();
+            // The other units of the part are renamed with it.
+            if component.unit.is_some() && old != reference && !old.contains('?') {
+                for sheet in &mut doc.sheets {
+                    let same = |c: &Component| {
+                        c.unit.is_some() && c.reference == old && c.symbol == symbol
+                    };
+                    if sheet.components.iter().any(same) {
+                        for component in &mut Arc::make_mut(sheet).components {
+                            if same(component) {
+                                component.reference.clone_from(&reference);
+                            }
+                        }
+                    }
+                }
+            }
+            share_fields(doc, id);
+        }
+        EditCommand::SetUnit { sheet, id, slot } => {
+            set_unit(doc, sheet, id, slot)?;
+        }
+        EditCommand::SetAlternate {
+            sheet,
+            id,
+            alternate,
+        } => {
+            set_alternate(doc, sheet, id, alternate)?;
+            touched = Some(sheet);
         }
         EditCommand::MoveText {
             sheet,
@@ -589,6 +660,25 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 TextField::Value => component.value_at = offset,
             }
         }
+        EditCommand::ReplaceSymbols { replacements } => {
+            for replacement in &replacements {
+                if let Some(footprint) = replacement.footprint.as_deref() {
+                    check_text(footprint)?;
+                }
+            }
+            crate::replace::replace_symbols(doc, &replacements).map_err(|error| match error {
+                crate::replace::ReplaceError::UnknownSheet => EditError::UnknownSheet,
+                crate::replace::ReplaceError::UnknownElement => EditError::UnknownElement,
+                crate::replace::ReplaceError::UnknownSymbol(id) => EditError::UnknownSymbol(id),
+                crate::replace::ReplaceError::PinMap => EditError::PinMap,
+                crate::replace::ReplaceError::Unit => EditError::UnknownUnit,
+            })?;
+            let sheets: BTreeSet<ElementId> = replacements.iter().map(|r| r.sheet).collect();
+            for sheet in sheets {
+                let target = sheet_mut(doc, sheet)?;
+                normalize_segments(&mut target.wires);
+            }
+        }
         EditCommand::SetFootprint {
             sheet,
             id,
@@ -600,6 +690,7 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 .find(|component| component.id == id)
                 .ok_or(EditError::UnknownElement)?
                 .footprint = footprint;
+            share_fields(doc, id);
         }
         EditCommand::AssignFootprints { assignments } => {
             for assignment in assignments {
@@ -622,6 +713,7 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                     .find(|component| component.id == assignment.id)
                     .ok_or(EditError::UnknownElement)?
                     .footprint = footprint;
+                share_fields(doc, assignment.id);
             }
         }
         EditCommand::SetPartNumber {
@@ -641,6 +733,7 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 .ok_or(EditError::UnknownElement)?;
             component.manufacturer = clean(manufacturer);
             component.part_number = clean(part_number);
+            share_fields(doc, id);
         }
         EditCommand::SetDatasheet {
             sheet,
@@ -659,6 +752,7 @@ fn run(doc: &mut Schematic, command: EditCommand) -> Result<Applied, EditError> 
                 .find(|component| component.id == id)
                 .ok_or(EditError::UnknownElement)?
                 .datasheet = datasheet;
+            share_fields(doc, id);
         }
         EditCommand::SetLabel { sheet, id, name } => {
             let name = check_text(&name)?;
@@ -779,7 +873,7 @@ fn label_direction(doc: &Schematic, sheet: ElementId, at: Point) -> Result<Rotat
         let Some(symbol) = doc.symbols.get(&component.symbol) else {
             continue;
         };
-        for pin in &symbol.pins {
+        for pin in symbol.pins_of(component) {
             if crate::geometry::place(pin.at, component.at, component.rotation, component.mirror)
                 != at
             {
@@ -955,6 +1049,15 @@ fn transform(
         }
     }
 
+    add_bridges(doc, sheet_id, bridges)
+}
+
+/// Wires from where connections were to where they are now.
+fn add_bridges(
+    doc: &mut Schematic,
+    sheet_id: ElementId,
+    bridges: Vec<(Point, Point)>,
+) -> Result<(), EditError> {
     for (old, new) in bridges {
         if old == new {
             continue;
@@ -980,12 +1083,26 @@ fn paste(
     let mut allocator = ReferenceAllocator::new(doc);
     let mut created = Vec::new();
     let mut components = Vec::with_capacity(clip.components.len());
-    for mut component in clip.components {
+    let mut groups = PartGroups::default();
+    let keys: Vec<Option<PartKey>> = clip.components.iter().map(|c| groups.key(c)).collect();
+    let mut references = returning_parts(doc, &clip.components, &keys);
+    let joined: Vec<(String, String)> = references
+        .iter()
+        .map(|((_, symbol, _), reference)| (reference.clone(), symbol.clone()))
+        .collect();
+    for (mut component, key) in clip.components.into_iter().zip(keys) {
         let symbol = doc
             .symbols
             .get(&component.symbol)
             .ok_or_else(|| EditError::UnknownSymbol(component.symbol.clone()))?;
-        component.reference = allocator.next(&symbol.reference_prefix);
+        component.reference = match key {
+            // Units copied together stay one part.
+            Some(key) => references
+                .entry(key)
+                .or_insert_with(|| allocator.next(&symbol.reference_prefix))
+                .clone(),
+            None => allocator.next(&symbol.reference_prefix),
+        };
         component.at = component.at.offset(delta);
         component.id = allocate_id(doc);
         created.push(component.id);
@@ -1035,7 +1152,250 @@ fn paste(
     target.labels.extend(labels);
     target.no_connects.extend(no_connects);
     target.junctions.extend(junctions);
+    // Units that went back to a part take its value and footprint.
+    for (reference, symbol) in joined {
+        let other = doc
+            .sheets
+            .iter()
+            .flat_map(|sheet| &sheet.components)
+            .find(|c| {
+                c.unit.is_some()
+                    && c.reference == reference
+                    && c.symbol == symbol
+                    && !created.contains(&c.id)
+            })
+            .map(|c| c.id);
+        if let Some(other) = other {
+            share_fields(doc, other);
+        }
+    }
     Ok(created)
+}
+
+/// Copied units whose place in their part is free: they go back to it, as
+/// after cutting and pasting. The others become parts of their own.
+fn returning_parts(
+    doc: &Schematic,
+    components: &[Component],
+    keys: &[Option<PartKey>],
+) -> HashMap<PartKey, String> {
+    let placed: HashSet<(&str, &str, &str)> = doc
+        .sheets
+        .iter()
+        .flat_map(|sheet| &sheet.components)
+        .filter_map(|c| Some((c.reference.as_str(), c.symbol.as_str(), c.unit.as_deref()?)))
+        .collect();
+    let mut out: HashMap<PartKey, String> = HashMap::new();
+    let mut taken: HashSet<PartKey> = HashSet::new();
+    for (component, key) in components.iter().zip(keys) {
+        let (Some(key), Some(unit)) = (key, component.unit.as_deref()) else {
+            continue;
+        };
+        let (reference, symbol) = (component.reference.as_str(), component.symbol.as_str());
+        if key.2 > 0
+            || reference.contains('?')
+            || unit_of_part(doc, reference, symbol).is_none()
+            || placed.contains(&(reference, symbol, unit))
+        {
+            taken.insert(key.clone());
+        } else {
+            out.insert(key.clone(), reference.to_owned());
+        }
+    }
+    out.retain(|key, _| !taken.contains(key));
+    out
+}
+
+/// Any placed unit of a part.
+fn unit_of_part<'a>(doc: &'a Schematic, reference: &str, symbol: &str) -> Option<&'a Component> {
+    doc.sheets
+        .iter()
+        .flat_map(|sheet| &sheet.components)
+        .find(|c| c.unit.is_some() && c.reference == reference && c.symbol == symbol)
+}
+
+fn placed_unit<'a>(doc: &'a Schematic, symbol: &str, slot: &UnitSlot) -> Option<&'a Component> {
+    doc.sheets
+        .iter()
+        .flat_map(|sheet| &sheet.components)
+        .find(|c| {
+            c.reference == slot.reference
+                && c.symbol == symbol
+                && c.unit.as_deref() == Some(slot.unit.as_str())
+        })
+}
+
+/// The unit a new component draws: the asked one if it is free, else the next
+/// free one, else the first of a new part. None for a symbol without units.
+fn unit_to_place(
+    doc: &Schematic,
+    symbol: &SymbolDef,
+    footprint: Option<&str>,
+    asked: Option<UnitSlot>,
+) -> Result<Option<UnitSlot>, EditError> {
+    let Some(first) = symbol.units.first() else {
+        return Ok(None);
+    };
+    if let Some(asked) = asked {
+        if symbol.unit(&asked.unit).is_none() {
+            return Err(EditError::UnknownUnit);
+        }
+        // Without a reference a new part begins with this unit.
+        let reference = if asked.reference.trim().is_empty() {
+            ReferenceAllocator::new(doc).next(&symbol.reference_prefix)
+        } else {
+            check_text(&asked.reference)?
+        };
+        let slot = UnitSlot { reference, ..asked };
+        if placed_unit(doc, &symbol.id, &slot).is_none() {
+            return Ok(Some(slot));
+        }
+    }
+    Ok(Some(
+        crate::units::free_slot(doc, symbol, footprint).unwrap_or_else(|| UnitSlot {
+            reference: ReferenceAllocator::new(doc).next(&symbol.reference_prefix),
+            unit: first.name.clone(),
+        }),
+    ))
+}
+
+fn set_unit(
+    doc: &mut Schematic,
+    sheet: ElementId,
+    id: ElementId,
+    slot: UnitSlot,
+) -> Result<(), EditError> {
+    let component = doc
+        .sheet(sheet)
+        .ok_or(EditError::UnknownSheet)?
+        .components
+        .iter()
+        .find(|component| component.id == id)
+        .cloned()
+        .ok_or(EditError::UnknownElement)?;
+    let symbol = doc
+        .symbols
+        .get(&component.symbol)
+        .cloned()
+        .ok_or_else(|| EditError::UnknownSymbol(component.symbol.clone()))?;
+    let slot = UnitSlot {
+        // Without a reference the unit becomes a part of its own.
+        reference: if slot.reference.trim().is_empty() {
+            ReferenceAllocator::new(doc).next(&symbol.reference_prefix)
+        } else {
+            check_text(&slot.reference)?
+        },
+        ..slot
+    };
+    let units = component
+        .unit
+        .as_deref()
+        .and_then(|name| symbol.unit(name))
+        .zip(symbol.unit(&slot.unit));
+    let (from, to) = units.ok_or(EditError::UnknownUnit)?;
+    if !crate::units::alike(from, to) {
+        return Err(EditError::UnitsDiffer);
+    }
+    let other = placed_unit(doc, &component.symbol, &slot).map(|c| c.id);
+    if other == Some(id) {
+        return Ok(());
+    }
+    // What belongs to the part: from the part moved to, if it exists.
+    let fields = unit_of_part(doc, &slot.reference, &component.symbol)
+        .cloned()
+        .unwrap_or_else(|| component.clone());
+    let take = |target: &mut Component, part: &Component, unit: &SymbolUnit, reference: &str| {
+        target.reference = reference.to_owned();
+        target.unit = Some(unit.name.clone());
+        target.alternate &= unit.alternate.is_some();
+        target.value.clone_from(&part.value);
+        target.footprint.clone_from(&part.footprint);
+        target.datasheet.clone_from(&part.datasheet);
+        target.manufacturer.clone_from(&part.manufacturer);
+        target.part_number.clone_from(&part.part_number);
+    };
+    for sheet in &mut doc.sheets {
+        if !sheet
+            .components
+            .iter()
+            .any(|c| c.id == id || Some(c.id) == other)
+        {
+            continue;
+        }
+        for target in &mut Arc::make_mut(sheet).components {
+            if target.id == id {
+                take(target, &fields, to, &slot.reference);
+            } else if Some(target.id) == other {
+                take(target, &component, from, &component.reference);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn set_alternate(
+    doc: &mut Schematic,
+    sheet_id: ElementId,
+    id: ElementId,
+    alternate: bool,
+) -> Result<(), EditError> {
+    let sheet = doc.sheet(sheet_id).ok_or(EditError::UnknownSheet)?.clone();
+    let component = sheet
+        .components
+        .iter()
+        .find(|component| component.id == id)
+        .ok_or(EditError::UnknownElement)?;
+    let has = component
+        .unit
+        .as_deref()
+        .zip(doc.symbols.get(&component.symbol))
+        .and_then(|(unit, symbol)| symbol.unit(unit))
+        .is_some_and(|unit| unit.alternate.is_some());
+    if !has {
+        return Err(EditError::UnknownUnit);
+    }
+    let mut changed = component.clone();
+    changed.alternate = alternate;
+    let places = |c: &Component| -> HashMap<String, Point> {
+        let numbers = doc.pins_of(c).iter().map(|pin| pin.number.clone());
+        numbers.zip(doc.pin_points(c)).collect()
+    };
+    let now = places(&changed);
+    let wires = SegmentIndex::new(&sheet.wires);
+    let others: HashSet<Point> = sheet
+        .components
+        .iter()
+        .filter(|other| other.id != id)
+        .flat_map(|other| doc.pin_points(other))
+        .chain(sheet.labels.iter().map(|label| label.at))
+        .collect();
+    let mut bridges = Vec::new();
+    let mut marks = HashMap::new();
+    for (number, old) in places(component) {
+        let Some(&new) = now.get(&number) else {
+            continue;
+        };
+        if old == new {
+            continue;
+        }
+        if others.contains(&old) || wires.at(old).next().is_some() {
+            bridges.push((old, new));
+        } else {
+            marks.insert(old, new);
+        }
+    }
+    // Ids of new wires must not depend on the order of a hash map.
+    bridges.sort_unstable();
+    let target = sheet_mut(doc, sheet_id)?;
+    for component in target.components.iter_mut().filter(|c| c.id == id) {
+        component.alternate = alternate;
+    }
+    for marker in &mut target.no_connects {
+        if let Some(new) = marks.get(&marker.at) {
+            marker.at = *new;
+        }
+    }
+    add_bridges(doc, sheet_id, bridges)
 }
 
 /// Renumbers all parts in sheet order, top to bottom, left to right.
@@ -1047,6 +1407,8 @@ fn annotate(doc: &mut Schematic) {
         .collect();
     let symbols = doc.symbols.clone();
     let mut counters: BTreeMap<String, u64> = BTreeMap::new();
+    let mut groups = PartGroups::default();
+    let mut numbered: HashMap<PartKey, String> = HashMap::new();
     for id in order {
         let Ok(sheet) = sheet_mut(doc, id) else {
             continue;
@@ -1058,9 +1420,15 @@ fn annotate(doc: &mut Schematic) {
             let Some(symbol) = symbols.get(&component.symbol) else {
                 continue;
             };
-            let counter = counters.entry(symbol.reference_prefix.clone()).or_default();
-            *counter += 1;
-            component.reference = format!("{}{}", symbol.reference_prefix, counter);
+            let mut next = || {
+                let counter = counters.entry(symbol.reference_prefix.clone()).or_default();
+                *counter += 1;
+                format!("{}{}", symbol.reference_prefix, counter)
+            };
+            component.reference = match groups.key(component) {
+                Some(key) => numbered.entry(key).or_insert_with(next).clone(),
+                None => next(),
+            };
         }
     }
 }

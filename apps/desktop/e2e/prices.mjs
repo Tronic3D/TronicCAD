@@ -64,7 +64,7 @@ async function step(name, action) {
 let app;
 let exitCode = 0;
 try {
-  app = await launch(9395, problems);
+  app = await launch(9412, problems);
   const { page } = app;
   await selectLanguage(page, "de-DE");
   const menu = async (title, entry) => {

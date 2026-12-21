@@ -3,6 +3,7 @@
 // they sit right of the symbol. Pure functions, in nanometres.
 import { componentBounds, GRID } from "./geometry";
 import { Component, Point, SymbolDef } from "./types";
+import { shownReference, symbolOf } from "./units";
 
 export type TextField = "reference" | "value";
 
@@ -39,10 +40,10 @@ export function textAt(
   const size = partTextSize(scale) * GRID;
   for (let i = components.length - 1; i >= 0; i--) {
     const component = components[i]!;
-    const symbol = symbols[component.symbol];
+    const symbol = symbolOf(symbols, component);
     if (!symbol || symbol.kind === "supply_port") continue;
     for (const field of ["reference", "value"] as const) {
-      const text = field === "reference" ? component.reference : component.value;
+      const text = field === "reference" ? shownReference(component) : component.value;
       if (!text) continue;
       const anchor = textAnchor(component, symbol, field, scale);
       // About 0.6 of the height per character, as the font is drawn.

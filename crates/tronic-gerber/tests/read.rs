@@ -10,7 +10,11 @@ use tronic_schematic::Point;
 const MM: i64 = 1_000_000;
 
 fn layers(count: u8) -> Vec<Layer> {
-    generate(&sample_board(count), "sample")
+    written(&sample_board(count))
+}
+
+fn written(board: &tronic_pcb::Board) -> Vec<Layer> {
+    generate(board, "sample")
         .iter()
         .filter(|f| f.name.ends_with(".gbr") || f.name.ends_with(".drl"))
         .map(|f| read_file(&f.name, &f.content))
@@ -178,10 +182,12 @@ fn known_positions_and_sizes_of_the_test_board() {
     assert_eq!(plated.plated, Some(true));
     assert_eq!(plated.holes.len(), 3);
     assert!(plated.holes.contains(&Hole {
+        to: None,
         at: at(25.0, 10.0),
         diameter: 300_000
     }));
     assert!(plated.holes.contains(&Hole {
+        to: None,
         at: at(10.0, 23.73),
         diameter: 1_000_000
     }));
@@ -273,8 +279,9 @@ fn broken_gerber_files_give_an_error_with_its_line() {
         "missingAperture"
     );
     assert_eq!(
-        error("%FSLAX46Y46*%\n%MOMM*%\n%AMBOX*1,1,2,0,0*%\nM02*\n").code,
-        "unsupported"
+        error("%FSLAX46Y46*%\n%MOMM*%\n%AMBOX*1,1,$1,0,0*%\n%ADD10BOX,2*%\nM02*\n").code,
+        "unsupported",
+        "a macro with variables"
     );
     assert_eq!(
         error("%MOMM*%\n%ADD10C,0.1*%\nD10*\nX0Y0D03*\nM02*\n").code,
@@ -340,6 +347,7 @@ fn excellon_with_integer_coordinates_and_its_errors() {
     assert_eq!(
         image.holes,
         [Hole {
+            to: None,
             at: Point::new(15 * MM, 2_500_000),
             diameter: 800_000
         }]
@@ -364,8 +372,139 @@ fn excellon_with_integer_coordinates_and_its_errors() {
         "truncated"
     );
     assert_eq!(
-        drill_error("M48\nMETRIC\nT1C0.8\n%\nT1\nX1.0Y1.0G85X2.0Y1.0\nM30\n"),
+        drill_error("M48\nMETRIC\nT1C0.8\n%\nT1\nX1.0Y1.0G00X2.0Y1.0\nM30\n"),
         "unsupported"
     );
+    assert_eq!(
+        drill_error("M48\nMETRIC\nT1C0.8\n%\nT1\nX1.0Y1.0G85\nM30\n"),
+        "badNumber"
+    );
     assert_eq!(drill_error("M48\nMETRIC\nT1C-1\n%\nM30\n"), "badTool");
+}
+
+/// The test board with pads of every kind, its parts turned and on both sides.
+fn board_with_forms() -> tronic_pcb::Board {
+    use tronic_pcb::{PadForm, PadShape};
+    let mut board = sample_board(2);
+    let forms = [
+        (PadShape::Rect, (250_000, 0, 0, 0)),
+        (PadShape::Rect, (0, 400_000, 0, 30_000)),
+        (PadShape::Rect, (100_000, 0, -300_000, -15_500)),
+        (PadShape::Rect, (0, 0, 0, 45_000)),
+        (PadShape::Rect, (500_000, 0, 0, 10_000)),
+        (PadShape::Oblong, (0, 0, 0, 20_000)),
+    ];
+    let mut next = 0;
+    for definition in board.footprint_defs.values_mut() {
+        let definition = std::sync::Arc::make_mut(definition);
+        for pad in definition.pads.iter_mut().filter(|p| !p.number.is_empty()) {
+            let (shape, (corner, taper_x, taper_y, angle)) = forms[next % forms.len()];
+            next += 1;
+            pad.shape = shape;
+            pad.size = Point::new(1_700_000, 1_900_000);
+            pad.form = PadForm {
+                corner,
+                taper_x,
+                taper_y,
+                angle,
+            };
+        }
+    }
+    assert!(next >= 4, "{next} pads");
+    board
+}
+
+#[test]
+fn rounded_tapered_and_turned_pads_come_back_as_they_were() {
+    let board = board_with_forms();
+    let read = written(&board);
+    for layer in &read {
+        assert!(
+            !matches!(layer.content, Content::Error(_)),
+            "{}: {:?}",
+            layer.name,
+            layer.content
+        );
+    }
+    assert_eq!(compare(&board, &read), Vec::new());
+    // A board whose pad has another angle or radius does not match the files.
+    for change in 0..2 {
+        let mut other = board.clone();
+        let definition = other.footprint_defs.values_mut().next().unwrap();
+        let definition = std::sync::Arc::make_mut(definition);
+        if change == 0 {
+            definition.pads[0].form.angle += 5_000;
+        } else {
+            definition.pads[0].form.corner += 50_000;
+        }
+        assert!(
+            compare(&other, &read)
+                .iter()
+                .any(|m| m.code == "missing_pad"),
+            "change {change}"
+        );
+    }
+}
+
+#[test]
+fn composed_pads_and_pads_of_one_number_come_back_as_they_were() {
+    let mut board = sample_board(2);
+    let definition = board.footprint_defs.values_mut().next().unwrap();
+    let definition = std::sync::Arc::make_mut(definition);
+    let p = |x: i64, y: i64| Point::new(x * MM / 10, y * MM / 10);
+    definition.pads[0].extra = vec![
+        vec![p(0, 0), p(12, 0), p(12, 3), p(3, 3), p(3, 12), p(0, 12)],
+        vec![p(-9, -9), p(-2, -9), p(-5, -2)],
+    ];
+    let twin = definition.pads[0].clone();
+    definition.pads.push(tronic_pcb::PadDef {
+        slot: None,
+        at: Point::new(twin.at.x, twin.at.y + 3 * MM),
+        extra: Vec::new(),
+        ..twin
+    });
+    let read = written(&board);
+    assert_eq!(compare(&board, &read), Vec::new());
+
+    let mut other = board.clone();
+    let definition = other.footprint_defs.values_mut().next().unwrap();
+    std::sync::Arc::make_mut(definition).pads[0].extra[1][0].x -= 50_000;
+    assert!(compare(&other, &read)
+        .iter()
+        .any(|m| m.code == "missing_pad"));
+}
+
+/// The mounting hole of the test board as a slot, lying at an angle.
+#[test]
+fn a_slot_is_written_and_read_back() {
+    use tronic_pcb::Slot;
+    let mut board = sample_board(2);
+    let mut slots = 0;
+    for definition in board.footprint_defs.values_mut() {
+        for pad in &mut std::sync::Arc::make_mut(definition).pads {
+            if pad.drill == Some(3_200_000) {
+                pad.slot = Some(Slot {
+                    size: Point::new(5_200_000, 3_200_000),
+                    angle: 30_000,
+                });
+                slots += 1;
+            }
+        }
+    }
+    assert!(slots > 0);
+    let read = written(&board);
+    let hole = drill(&read, "nonplated.drl")
+        .holes
+        .iter()
+        .find(|hole| hole.diameter == 3_200_000)
+        .unwrap();
+    let to = hole.to.unwrap();
+    // 2 mm from end to end.
+    let length = ((to.x - hole.at.x) as f64).hypot((to.y - hole.at.y) as f64);
+    assert!((length - 2_000_000.0).abs() < 5.0, "{length}");
+    assert_eq!(compare(&board, &read), Vec::new());
+    // Round holes instead are noticed.
+    assert!(compare(&board, &layers(2))
+        .iter()
+        .any(|m| m.code == "missing_hole"));
 }

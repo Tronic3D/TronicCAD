@@ -36,6 +36,35 @@ describe("donation link", () => {
     expect(onDonate).toHaveBeenCalledOnce();
   });
 
+  it("shows at a glance whether the project is saved", () => {
+    const props = {
+      menu: null,
+      canSave: true,
+      onNew: vi.fn(),
+      onOpen: vi.fn(),
+      onSave: vi.fn(),
+      onSaveAs: vi.fn(),
+      onClose: vi.fn(),
+      language: "de-DE",
+      onLanguage: vi.fn(),
+      onDonate: vi.fn(),
+      badge: null,
+      onBadge: vi.fn(),
+    };
+    const { rerender } = render(<Toolbar {...props} hasProject unsaved />);
+    const save = () => screen.getByRole("button", { name: "Speichern" });
+    // In words and by its mark, not by colour alone.
+    expect(screen.getByTestId("save-state").textContent).toBe("●Nicht gespeichert");
+    expect(save().classList.contains("save-unsaved")).toBe(true);
+    expect(save().title).toBe("Speichern (Ctrl+S) – Es gibt ungespeicherte Änderungen");
+    rerender(<Toolbar {...props} hasProject unsaved={false} />);
+    expect(screen.getByTestId("save-state").textContent).toBe("✓Gespeichert");
+    expect(save().classList.contains("save-saved")).toBe(true);
+    rerender(<Toolbar {...props} hasProject={false} canSave={false} />);
+    expect(screen.queryByTestId("save-state")).toBeNull();
+    expect(save().title).toBe("Speichern (Ctrl+S)");
+  });
+
   it("shows the version, or the waiting update, next to it", async () => {
     const onBadge = vi.fn();
     const props = {

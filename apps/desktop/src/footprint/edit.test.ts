@@ -46,7 +46,7 @@ describe("footprint editing", () => {
 
   it("finds what the backend would refuse", () => {
     expect(footprintProblem({ pads: [], graphics: [] })?.code).toBe("noPads");
-    expect(footprintProblem({ pads: [pad("1", 0), pad("1", 3 * MM)], graphics: [] })).toEqual({ code: "duplicate", detail: "1" });
+    expect(footprintProblem({ pads: [pad("1", 0), pad("1", 3 * MM)], graphics: [] })).toBeNull();
     expect(footprintProblem({ pads: [pad("1", 0, 2 * MM)], graphics: [] })?.code).toBe("drillTooLarge");
     expect(footprintProblem({ pads: [pad("1", 0), pad("2", 3 * MM)], graphics: [] })).toBeNull();
   });

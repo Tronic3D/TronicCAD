@@ -181,6 +181,18 @@ fn strokes(shape: &FootprintShape) -> Vec<[Point; 2]> {
     }
 }
 
+impl FootprintDef {
+    /// The silkscreen strokes to print: from the drawing when there is one,
+    /// since footprints from a library folder keep only the drawing.
+    pub fn silk_strokes(&self) -> Vec<[Point; 2]> {
+        if self.graphics.is_empty() {
+            self.silk.clone()
+        } else {
+            silk_of(&self.graphics)
+        }
+    }
+}
+
 /// The silkscreen strokes of a drawing.
 pub fn silk_of(graphics: &[FootprintGraphic]) -> Vec<[Point; 2]> {
     graphics
@@ -213,15 +225,15 @@ pub fn courtyard_of(footprint: &FootprintDef) -> [Point; 2] {
     }
     let mut around = None;
     for pad in &footprint.pads {
-        let half = Point::new(pad.size.x / 2, pad.size.y / 2);
+        let (x0, y0, x1, y1) = pad.bounds();
         grow(
             &mut around,
-            Point::new(pad.at.x - half.x, pad.at.y - half.y),
+            Point::new(x0.floor() as i64, y0.floor() as i64),
             0,
         );
         grow(
             &mut around,
-            Point::new(pad.at.x + half.x, pad.at.y + half.y),
+            Point::new(x1.ceil() as i64, y1.ceil() as i64),
             0,
         );
     }
@@ -290,9 +302,11 @@ mod tests {
 
     fn footprint(graphics: Vec<FootprintGraphic>) -> FootprintDef {
         FootprintDef {
+            openings: Vec::new(),
             id: "own:test".to_owned(),
             name: "test".to_owned(),
             pads: vec![PadDef {
+                slot: None,
                 number: "1".to_owned(),
                 at: Point::new(0, 0),
                 size: Point::new(MM, 2 * MM),
@@ -301,6 +315,8 @@ mod tests {
                 plated: true,
                 back: false,
                 paste: true,
+                form: Default::default(),
+                extra: Vec::new(),
             }],
             silk: Vec::new(),
             courtyard: [Point::new(0, 0), Point::new(0, 0)],

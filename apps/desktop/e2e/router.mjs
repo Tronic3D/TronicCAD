@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openProjectPage } from "./lib.mjs";
+import { answerDialogsWith, artifacts, assert, assertNoOverflow, cleanUp, invoke, launch, selectLanguage, statusIs, useIsolatedData, wait, projectFolder, openProjectPage, laterMigration } from "./lib.mjs";
 
 const PORT = 9338;
 const GRID = 1_270_000;
@@ -223,6 +223,7 @@ try {
     await statusIs(page, "Kein Projekt geöffnet");
     await page.locator(".recent-open", { hasText: "Blinker" }).first().click();
     await statusIs(page, "Projekt geöffnet");
+    await laterMigration(page);
     assert(JSON.stringify(await board()) === before, "board changed");
     const dir = join(root, "fertigung");
     mkdirSync(dir);

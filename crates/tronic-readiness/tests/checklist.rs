@@ -1,11 +1,10 @@
-//! One case for each line of the check list, and the NE555 example that is
-//! ready to order once its parts are placed and routed.
+//! One case for each line of the check list, and the shipped NE555 example,
+//! which is ready to order as it is.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::sync::atomic::AtomicBool;
+use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
-use tronic_pcb::{sync_board, Board, PcbCommand, PcbEditor, Via};
+use tronic_pcb::{Board, Via};
 use tronic_readiness::{check, CheckId, Detail, Report, Status, Target};
 use tronic_schematic::{Connectivity, Netlist, Point, Schematic};
 
@@ -44,54 +43,29 @@ fn findings(report: &Report, id: CheckId) -> &[tronic_readiness::Finding] {
         .findings
 }
 
-/// The NE555 example with its parts on a 50 × 40 mm board, not routed.
-fn placed() -> Project {
-    let schematic = tronic_library::example("ne555_blinker").unwrap().unwrap();
-    let netlist = Netlist::build(&schematic, &Connectivity::analyze(&schematic));
-    let mut board = Board {
-        outline: vec![
-            Point::new(0, 0),
-            Point::new(50 * MM, 0),
-            Point::new(50 * MM, 40 * MM),
-            Point::new(0, 40 * MM),
-        ],
-        ..Board::default()
-    };
-    sync_board(&mut board, &netlist, &tronic_library::find_footprint);
-    for (i, footprint) in Arc::make_mut(&mut board.footprints).iter_mut().enumerate() {
-        let i = i as i64;
-        footprint.at = Point::new((8 + (i % 4) * 11) * MM, (10 + (i / 4) * 18) * MM);
+/// The NE555 example as the setup ships it: placed, routed, with GND areas.
+fn routed() -> Project {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../apps/desktop/src-tauri/beispiele/ne555_wechselblinker.tronic");
+    let session = tronic_project::session::ProjectSession::open(&file).unwrap();
+    Project {
+        schematic: session.schematic().clone(),
+        board: session.board().clone(),
     }
-    Project { schematic, board }
 }
 
-/// The same, routed by the autorouter.
-fn routed() -> Project {
-    let mut project = placed();
-    let cancel = AtomicBool::new(false);
-    let result = tronic_router::route_board(
-        &project.board,
-        &tronic_router::RouteOptions {
-            time_limit: Duration::from_secs(60),
-            cancel: &cancel,
-            progress: &|_, _| {},
-        },
-    )
-    .unwrap();
-    assert!(result.remaining.is_empty(), "{:?}", result.remaining);
-    let mut editor = PcbEditor::new(project.board.clone());
-    editor
-        .apply(PcbCommand::AddRoutes {
-            tracks: result.tracks,
-            vias: result.vias,
-        })
-        .unwrap();
-    project.board = editor.board().clone();
+/// The same with its tracks, vias and areas taken away.
+fn placed() -> Project {
+    let mut project = routed();
+    let board = &mut project.board;
+    Arc::make_mut(&mut board.tracks).clear();
+    Arc::make_mut(&mut board.vias).clear();
+    Arc::make_mut(&mut board.zones).clear();
     project
 }
 
 #[test]
-fn the_routed_ne555_example_is_ready_to_order() {
+fn the_shipped_ne555_example_is_ready_to_order() {
     let report = routed().report();
     for line in &report.checks {
         assert_eq!(
@@ -246,8 +220,18 @@ fn a_drill_below_the_rules_is_in_the_drill_line() {
 #[test]
 fn silkscreen_over_a_pad_is_a_warning() {
     let mut project = routed();
-    // Move C2 so that its upper silkscreen line runs across pad 1 of R1. The
-    // line of a chip 0805 lies 0.775 mm above the centre of the part.
+    // Move C2 so that the middle of its first silkscreen line lies on pad 1
+    // of R1.
+    let c2_footprint = project
+        .board
+        .footprints
+        .iter()
+        .find(|f| f.reference == "C2")
+        .unwrap()
+        .footprint
+        .clone();
+    let [from, to] = project.board.footprint_defs[&c2_footprint].silk_strokes()[0];
+    let middle = Point::new((from.x + to.x) / 2, (from.y + to.y) / 2);
     let pad = project
         .board
         .resolved_pads()
@@ -258,7 +242,9 @@ fn silkscreen_over_a_pad_is_a_warning() {
         .iter_mut()
         .find(|f| f.reference == "C2")
         .unwrap();
-    c2.at = Point::new(pad.at.x, pad.at.y + 775_000);
+    c2.at = Point::new(pad.at.x - middle.x, pad.at.y - middle.y);
+    c2.rotation = Default::default();
+    c2.bottom = false;
     let report = project.report();
     assert_eq!(status(&report, CheckId::Silkscreen), Status::Warning);
     assert!(findings(&report, CheckId::Silkscreen).iter().any(|f| matches!(

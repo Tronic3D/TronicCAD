@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { SymbolPreview } from "../components/Preview";
-import { backend, SourceHit, SourceLibrary } from "../api/backend";
+import { useLibraryState } from "../components/useLibraryState";
+import { backend, BaseGroup, BasePart, SourceHit, SourceLibrary } from "../api/backend";
 import { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,7 +17,9 @@ import {
   writeOpen,
 } from "./libraryMemory";
 import { SymbolDef } from "./types";
-import { designatorGroups, designatorKey, POWER_PREFIX, termNamesGroup } from "./designators";
+import { designatorKey, POWER_PREFIX, termNamesGroup } from "./designators";
+import { BaseGroupParts, listedGroups } from "./BaseGroups";
+import { isSourceId } from "./sourceIds";
 
 // Same order as CATEGORIES in crates/tronic-library/src/builtin.rs.
 export const CATEGORY_ORDER = [
@@ -58,6 +61,9 @@ export const CATEGORY_ORDER = [
   "fromSources",
 ];
 
+/** Categories of the built-in parts the program itself needs, listed under "Simulation". */
+export const TECHNICAL_CATEGORIES = ["supply", "simulation"];
+
 /** "power symbol" as the translation key "powerSymbol". */
 export const reasonKey = (reason: string) => reason.replace(/ (\w)/g, (_, letter: string) => letter.toUpperCase());
 
@@ -70,9 +76,6 @@ export function LibraryPanel(props: {
   symbols: SymbolDef[];
   activeSymbol: string | null;
   onPick: (symbol: string) => void;
-  onNewPart: () => void;
-  onImport: () => void;
-  onExport: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState("");
@@ -106,43 +109,54 @@ export function LibraryPanel(props: {
   // The part under the pointer or the keyboard focus; else the chosen one.
   const [pointed, setPointed] = useState<{ id: string; name: string } | null>(null);
   const [sourceSymbols, setSourceSymbols] = useState<Record<string, SymbolDef | null>>({});
-  const { designators, own } = useMemo(() => {
+  // The designators of the TronicCAD library with their part counts; empty
+  // while it is being read or when the installation has none.
+  const [baseGroups, setBaseGroups] = useState<BaseGroup[]>([]);
+  const { designators, technical, own } = useMemo(() => {
     const term = search.trim().toLowerCase();
     // A letter or a group name, in German or English, opens the whole group.
     const languages = [i18n.getFixedT("de-DE"), i18n.getFixedT("en-US"), t];
     const groupNames = (prefix: string) => languages.map((lt) => lt(`library.designators.${designatorKey(prefix)}`));
     const partNames = (symbol: SymbolDef) => languages.map((lt) => partName(lt, symbol).toLowerCase());
-    // A term that is exactly a group's letter, such as "R" or "D", shows that
-    // group alone rather than every part with the letter in its name.
-    const prefixOf = (symbol: SymbolDef) => symbol.reference_prefix.trim() || "?";
-    const isLetter = term !== "" && props.symbols.some((symbol) => prefixOf(symbol).toLowerCase() === term);
     const matching = props.symbols.filter(
       (symbol) =>
         !term ||
-        (isLetter && prefixOf(symbol).toLowerCase() === term) ||
-        (!isLetter &&
-          (partNames(symbol).some((name) => name.includes(term)) ||
-            symbol.name.toLowerCase().includes(term) ||
-            symbol.id.toLowerCase().includes(term) ||
-            termNamesGroup(term, prefixOf(symbol), groupNames(prefixOf(symbol))))),
+        partNames(symbol).some((name) => name.includes(term)) ||
+        symbol.name.toLowerCase().includes(term) ||
+        symbol.id.toLowerCase().includes(term),
     );
+    // The groups of the TronicCAD library; while searching, those the term
+    // names by letter or by group name. Its parts are found by the search.
+    const designators = listedGroups(baseGroups).filter(
+      (group) =>
+        !term ||
+        group.designators.some((designator) => designator.toLowerCase() === term) ||
+        termNamesGroup(term, group.prefix, groupNames(group.prefix)),
+    );
+    // Supply symbols and simulation sources the program brings itself.
+    const technical = matching.filter((symbol) => TECHNICAL_CATEGORIES.includes(symbol.category));
     // Parts taken from a library source, such as KiCad's, and the user's own
-    // parts keep together; everything else is TronicCAD's library.
-    const fromSources = matching.filter((symbol) => symbol.category.startsWith("kicad:"));
-    const custom = matching.filter((symbol) => !symbol.category.startsWith("kicad:") && (symbol.category === "custom" || !CATEGORY_ORDER.includes(symbol.category)));
-    const builtin = matching.filter((symbol) => !fromSources.includes(symbol) && !custom.includes(symbol));
+    // parts keep together.
+    const rest = matching.filter((symbol) => !technical.includes(symbol));
+    const fromSources = rest.filter((symbol) => isSourceId(symbol.category));
+    const custom = rest.filter((symbol) => !isSourceId(symbol.category));
     return {
-      designators: designatorGroups(builtin, (symbol) => partName(t, symbol)),
+      designators,
+      technical: TECHNICAL_CATEGORIES.map((category) => ({ category, symbols: technical.filter((symbol) => symbol.category === category) })).filter(
+        (entry) => entry.symbols.length > 0,
+      ),
       own: [
         { category: "custom", symbols: custom },
         { category: "fromSources", symbols: fromSources },
       ].filter((entry) => entry.symbols.length > 0),
     };
-  }, [props.symbols, search, t, i18n]);
+  }, [props.symbols, baseGroups, search, t, i18n]);
 
   // What the library sources hold, so that the panel can point to them: their
   // parts are far too many to list and are reached through the search.
   const [sources, setSources] = useState<{ count: number; names: string }>({ count: 0, names: "" });
+  // The TronicCAD library is read in the background; it says so when ready.
+  const { revision, reading } = useLibraryState();
   useEffect(() => {
     let active = true;
     const load = () =>
@@ -158,28 +172,26 @@ export function LibraryPanel(props: {
           }
         })
         .catch(() => undefined);
+    const loadBase = () =>
+      backend.sources
+        .baseGroups()
+        .then((groups) => active && setBaseGroups(groups))
+        .catch(() => undefined);
     void load();
-    let stop: (() => void) | undefined;
-    void backend.sources.onChanged(() => void load()).then((unlisten) => {
-      if (active) stop = unlisten;
-      else unlisten();
-    });
+    void loadBase();
     return () => {
       active = false;
-      stop?.();
     };
-  }, []);
+  }, [revision]);
 
   // The library sources are searched as you type, from two letters on. Null
-  // while no answer has come for the current term.
+  // while no answer has come for the current term. When the libraries change,
+  // the same term is searched again and the old hits stay until then.
   const [hits, setHits] = useState<SourceHit[] | null>([]);
+  useEffect(() => setHits(search.trim().length < 2 ? [] : null), [search]);
   useEffect(() => {
     const term = search.trim();
-    if (term.length < 2) {
-      setHits([]);
-      return;
-    }
-    setHits(null);
+    if (term.length < 2) return;
     let active = true;
     const timer = window.setTimeout(() => {
       backend.sources
@@ -191,7 +203,7 @@ export function LibraryPanel(props: {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [search]);
+  }, [search, revision]);
 
   // In the favourites and the recent ones, a part says where it is listed.
   const partButton = (part: RememberedPart, label: string = part.name, listedIn?: "favorites" | "recent") => {
@@ -221,6 +233,12 @@ export function LibraryPanel(props: {
       </span>
     );
   };
+  const baseButton = (part: BasePart) => (
+    <span title={part.description || undefined}>{partButton({ id: part.id, name: part.name })}</span>
+  );
+  // Hits of the TronicCAD library and those of the library sources.
+  const baseHits = (hits ?? []).filter((hit) => hit.id.startsWith("lib:"));
+  const sourceHits = (hits ?? []).filter((hit) => !hit.id.startsWith("lib:"));
   const sourceButton = (hit: SourceHit) => (
     <button
       type="button"
@@ -233,7 +251,7 @@ export function LibraryPanel(props: {
     >
       {hit.name}
       <small>
-        {hit.library} · {hit.source}
+        {hit.source ? `${hit.library} · ${hit.source}` : hit.library}
         {hit.skipped ? ` · ${t(`sources.skipped.${reasonKey(hit.skipped)}`, { defaultValue: hit.skipped })}` : ""}
       </small>
     </button>
@@ -279,6 +297,11 @@ export function LibraryPanel(props: {
         onChange={(event) => setSearch(event.target.value)}
       />
       <div className="library-list">
+        {reading && (
+          <p className="muted" role="status">
+            {t("libraries.base.indexing")}
+          </p>
+        )}
         {sources.count > 0 && search.trim().length < 2 && (
           <p className="library-sources-hint" role="note">
             {t("library.sourcesHint", { count: new Intl.NumberFormat(i18n.language).format(sources.count), names: sources.names })}
@@ -291,22 +314,34 @@ export function LibraryPanel(props: {
             {t("library.builtin")}
           </p>
         )}
-        {designators.map(({ prefix, symbols }) => {
+        {designators.map(({ prefix, designators: members, count }) => {
           const name = t(`library.designators.${designatorKey(prefix)}`);
           return group(
             `designator:${prefix}`,
-            prefix === POWER_PREFIX ? name : `${prefix} – ${name}`,
-            () => (
-              <ul>
-                {symbols.map((symbol) => (
-                  <li key={symbol.id}>{partButton({ id: symbol.id, name: partName(t, symbol) })}</li>
-                ))}
-              </ul>
-            ),
+            `${prefix === POWER_PREFIX ? name : `${prefix} – ${name}`} (${new Intl.NumberFormat(i18n.language).format(count)})`,
+            () => <BaseGroupParts designators={members} partButton={baseButton} />,
             "library-designator",
             true,
           );
         })}
+        {technical.length > 0 &&
+          group(
+            "technical",
+            t("library.groups.technical"),
+            () =>
+              technical.map(({ category, symbols }) => (
+                <section key={category}>
+                  <h4>{t(`library.categories.${category}`)}</h4>
+                  <ul>
+                    {symbols.map((symbol) => (
+                      <li key={symbol.id}>{partButton({ id: symbol.id, name: partName(t, symbol) })}</li>
+                    ))}
+                  </ul>
+                </section>
+              )),
+            "library-technical",
+            true,
+          )}
         {own.length > 0 &&
           group("own", t("library.groups.own"), () =>
             own.map(({ category, symbols }) => (
@@ -321,20 +356,30 @@ export function LibraryPanel(props: {
             )),
           )}
         {!searching && sources.count > 0 && group("browse", t("library.browse"), () => <SourceTree sourceButton={sourceButton} />)}
-        {hits !== null && hits.length > 0 && (
+        {baseHits.length > 0 && (
+          <section className="library-group" aria-label={t("library.groups.base")}>
+            <h3 className="library-group-title">{t("library.groups.base")}</h3>
+            <ul className="source-hits">
+              {baseHits.map((hit) => (
+                <li key={hit.id}>{sourceButton({ ...hit, source: "" })}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {sourceHits.length > 0 && (
           <section className="library-group" aria-label={t("library.groups.sources")}>
             <h3 className="library-group-title">{t("library.groups.sources")}</h3>
             <ul className="source-hits">
-              {hits.map((hit) => (
+              {sourceHits.map((hit) => (
                 <li key={`${hit.source}-${hit.id}`}>{sourceButton(hit)}</li>
               ))}
             </ul>
           </section>
         )}
-        {sources.count > 0 && hits !== null && hits.length === 0 && search.trim().length >= 2 && (
+        {sources.count > 0 && hits !== null && sourceHits.length === 0 && search.trim().length >= 2 && (
           <p className="muted">{t("library.sourcesNone")}</p>
         )}
-        {designators.length === 0 && own.length === 0 && hits !== null && hits.length === 0 && (
+        {!reading && designators.length === 0 && technical.length === 0 && own.length === 0 && hits !== null && hits.length === 0 && (
           <p className="muted">{t("schematic.noParts")}</p>
         )}
       </div>
@@ -345,17 +390,6 @@ export function LibraryPanel(props: {
         sourceSymbols={sourceSymbols}
         onSourceSymbol={(id, symbol) => setSourceSymbols((known) => ({ ...known, [id]: symbol }))}
       />
-      <div className="library-actions">
-        <button type="button" onClick={props.onNewPart}>
-          {t("schematic.customPart.title")}
-        </button>
-        <button type="button" onClick={props.onImport}>
-          {t("schematic.importLibrary")}
-        </button>
-        <button type="button" onClick={props.onExport}>
-          {t("schematic.exportLibrary")}
-        </button>
-      </div>
     </aside>
   );
 }
@@ -428,10 +462,10 @@ function PartPreview(props: {
   const { t } = useTranslation();
   const id = props.pointed?.id ?? props.active;
   const builtin = props.symbols.find((symbol) => symbol.id === id);
-  const fromSource = id?.startsWith("kicad:") ? props.sourceSymbols[id] : undefined;
+  const fromSource = isSourceId(id) ? props.sourceSymbols[id] : undefined;
   const { onSourceSymbol } = props;
   useEffect(() => {
-    if (!id?.startsWith("kicad:") || fromSource !== undefined) return;
+    if (!isSourceId(id) || fromSource !== undefined) return;
     let current = true;
     backend.sources
       .symbol(id)

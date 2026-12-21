@@ -5,7 +5,14 @@ export type Aperture =
   | { shape: "circle"; diameter: number }
   | { shape: "rect"; width: number; height: number }
   | { shape: "obround"; width: number; height: number }
-  | { shape: "polygon"; diameter: number; vertices: number; rotation: number };
+  | { shape: "polygon"; diameter: number; vertices: number; rotation: number }
+  | { shape: "macro"; parts: MacroPart[] };
+
+/** Parts of a macro relative to the flash, Y pointing down. */
+export type MacroPart =
+  | { part: "disc"; at: Point; diameter: number }
+  | { part: "stroke"; a: Point; b: Point; width: number }
+  | { part: "outline"; points: Point[] };
 
 export type GerberObject = { dark: boolean } & (
   | { kind: "line"; a: Point; b: Point; aperture: number }
@@ -22,7 +29,8 @@ export interface GerberImage {
 
 export interface DrillImage {
   plated: boolean | null;
-  holes: { at: Point; diameter: number }[];
+  /** `to` is the other end of a slot. */
+  holes: { at: Point; diameter: number; to?: Point }[];
 }
 
 export interface ReadError {

@@ -154,6 +154,8 @@ impl Connectivity {
         let mut nodes: Vec<Node> = Vec::new();
         let mut name_groups: HashMap<(Option<ElementId>, String), usize> = HashMap::new();
         let mut pending_unions: Vec<(usize, usize)> = Vec::new();
+        // A pin that several units of one part show is one pin.
+        let mut unit_pins: HashMap<(&str, &str, &str), usize> = HashMap::new();
 
         let sheet_names: HashMap<ElementId, &str> =
             doc.sheets.iter().map(|s| (s.id, s.name.as_str())).collect();
@@ -196,19 +198,33 @@ impl Connectivity {
                 attach(node, wire.b, &mut at_point, &mut pending_unions);
             }
             for component in &sheet.components {
+                let pins = doc.pins_of(component);
                 for (pin, at) in doc.pin_points(component).into_iter().enumerate() {
                     let node = nodes.len();
+                    if component.unit.is_some() && !component.reference.contains('?') {
+                        let key = (
+                            component.reference.as_str(),
+                            component.symbol.as_str(),
+                            pins[pin].number.as_str(),
+                        );
+                        match unit_pins.get(&key) {
+                            Some(&other) => pending_unions.push((node, other)),
+                            None => {
+                                unit_pins.insert(key, node);
+                            }
+                        }
+                    }
                     nodes.push(Node {
                         sheet: sid,
                         element: Element::Pin(component.id, pin),
                         at,
                     });
                     attach(node, at, &mut at_point, &mut pending_unions);
-                    let is_supply = doc
+                    let names_net = doc
                         .symbols
                         .get(&component.symbol)
-                        .is_some_and(|symbol| symbol.kind == SymbolKind::SupplyPort);
-                    if is_supply && !component.value.is_empty() {
+                        .is_some_and(|symbol| symbol.names_net());
+                    if names_net && !component.value.is_empty() {
                         // Same group as a global label of that name: two nets
                         // must never carry one name.
                         let group = (None, format!("label:{}", component.value));
@@ -364,8 +380,8 @@ impl Connectivity {
                     let Some((component, symbol)) = components.get(&id) else {
                         continue;
                     };
-                    let definition = &symbol.pins[pin];
-                    if symbol.kind == SymbolKind::SupplyPort && !component.value.is_empty() {
+                    let definition = &symbol.pins_of(component)[pin];
+                    if symbol.names_net() && !component.value.is_empty() {
                         net.supply_names.insert(component.value.clone());
                     }
                     net.pins.push(PinNode {
@@ -375,7 +391,14 @@ impl Connectivity {
                         pin,
                         number: definition.number.clone(),
                         name: definition.name.clone(),
-                        kind: definition.kind,
+                        // A supply symbol supplies its net, whatever its pin
+                        // says: those of the library come from KiCad, where
+                        // power symbols have a power input pin.
+                        kind: if symbol.kind == SymbolKind::SupplyPort {
+                            PinKind::SupplyPort
+                        } else {
+                            definition.kind
+                        },
                         at: node.at,
                     });
                 }

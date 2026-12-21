@@ -3,7 +3,7 @@
 // Y pointing down as on the board.
 import { TFunction } from "i18next";
 import type { Point } from "../schematic/types";
-import type { Aperture, GerberObject, Layer, Side } from "./types";
+import type { MacroPart, Aperture, GerberObject, Layer, Side } from "./types";
 
 export const NM_PER_MM = 1_000_000;
 
@@ -126,7 +126,10 @@ export function extent(layers: Layer[]): { min: Point; max: Point } | null {
         else object.points.forEach((p) => add(p));
       }
     } else if (content.format === "drill") {
-      content.holes.forEach((hole) => add(hole.at, hole.diameter / 2));
+      content.holes.forEach((hole) => {
+        add(hole.at, hole.diameter / 2);
+        if (hole.to) add(hole.to, hole.diameter / 2);
+      });
     }
   }
   return Number.isFinite(min.x) ? { min, max } : null;
@@ -135,7 +138,45 @@ export function extent(layers: Layer[]): { min: Point; max: Point } | null {
 function apertureSize(aperture: Aperture | undefined): [number, number] {
   if (!aperture) return [0, 0];
   if (aperture.shape === "circle" || aperture.shape === "polygon") return [aperture.diameter, aperture.diameter];
+  if (aperture.shape === "macro") {
+    const reach = aperture.parts.flatMap((part) => {
+      if (part.part === "outline") return part.points.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y)));
+      const [ends, r] = part.part === "disc" ? [[part.at], part.diameter / 2] : [[part.a, part.b], part.width / 2];
+      return ends.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y)) + r);
+    });
+    const size = 2 * Math.max(0, ...reach);
+    return [size, size];
+  }
   return [aperture.width, aperture.height];
+}
+
+/** Fills the parts of a macro one by one: together in one path, overlapping parts could cancel out. */
+function fillMacro(ctx: CanvasRenderingContext2D, parts: MacroPart[], scale: number, mirror: boolean) {
+  const s = scale / NM_PER_MM;
+  const at = (p: Point): [number, number] => [(mirror ? -p.x : p.x) * s, p.y * s];
+  for (const part of parts) {
+    ctx.beginPath();
+    if (part.part === "disc") {
+      const [x, y] = at(part.at);
+      ctx.arc(x, y, (part.diameter / 2) * s, 0, Math.PI * 2);
+    } else {
+      let points = part.part === "outline" ? part.points : [];
+      if (part.part === "stroke") {
+        const length = Math.hypot(part.b.x - part.a.x, part.b.y - part.a.y) || 1;
+        const nx = (-(part.b.y - part.a.y) / length) * (part.width / 2);
+        const ny = ((part.b.x - part.a.x) / length) * (part.width / 2);
+        points = [
+          { x: part.a.x + nx, y: part.a.y + ny },
+          { x: part.b.x + nx, y: part.b.y + ny },
+          { x: part.b.x - nx, y: part.b.y - ny },
+          { x: part.a.x - nx, y: part.a.y - ny },
+        ];
+      }
+      points.forEach((p, i) => (i === 0 ? ctx.moveTo(...at(p)) : ctx.lineTo(...at(p))));
+      ctx.closePath();
+    }
+    ctx.fill();
+  }
 }
 
 /** The outline of a flashed aperture around (0, 0), in nanometres. */
@@ -199,6 +240,11 @@ export function paintObject(
     const [x, y] = toScreen(camera, side, object.at);
     ctx.save();
     ctx.translate(x, y);
+    if (aperture.shape === "macro") {
+      fillMacro(ctx, aperture.parts, camera.scale, side === "bottom");
+      ctx.restore();
+      return;
+    }
     flashPath(ctx, aperture, camera.scale, side === "bottom");
     ctx.restore();
     ctx.fill();

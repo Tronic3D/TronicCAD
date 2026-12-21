@@ -4,7 +4,7 @@ Umsetzung: `crates/tronic-router`, Oberfläche in `apps/desktop/src/pcb`. Status
 
 ## Zusagen
 
-1. **Ein Vorschlag verschlechtert die Platine nie.** Zum Schluss prüft der echte DRC das Ergebnis. Jede neue Verbindung, die einen Abstand, die Randregel, die Bohrabstände oder eine andere Regel verletzt, wird wieder entfernt.
+1. **Ein Vorschlag verschlechtert die Platine nie.** Zum Schluss prüft der echte DRC das Ergebnis. Jede neue Verbindung, die einen Abstand, die Randregel, die Bohrabstände oder eine andere Regel verletzt, wird wieder entfernt. Für sie sucht der Router einmal einen anderen Weg, diesmal mit einem Abstand, der auch zwischen den Rasterknoten gilt; das Ergebnis prüft wieder der DRC.
 2. **Ehrlicher Bericht.** Die offenen Verbindungen im Ergebnis werden auf der fertigen Platine neu gemessen, nicht aus der Wegsuche übernommen.
 3. **Vorhandenes Kupfer bleibt unverändert.** Der Router legt nur neue Bahnen und Vias an und verschiebt keine Bauteile.
 4. **Vorschau und Freigabe.** Erst „Übernehmen“ ändert die Platine, in einem Rückgängig-Schritt. Wurde die Platine zwischenzeitlich geändert, wird der Vorschlag abgelehnt.

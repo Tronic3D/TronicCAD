@@ -7,6 +7,7 @@
 
 pub mod build;
 pub mod circuit;
+pub mod kinds;
 pub mod solve;
 pub mod value;
 

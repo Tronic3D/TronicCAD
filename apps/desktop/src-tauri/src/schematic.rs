@@ -1,16 +1,17 @@
 //! Tauri commands of the schematic editor and the library.
 
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::State;
 use tronic_erc::Violation;
-use tronic_library::{builtin, decode_library, encode_library, rectangular_part, CustomPartSpec};
+use tronic_library::builtin;
 use tronic_project::{store, ProjectSession};
 use tronic_schematic::connectivity::{junction_points, Connectivity};
+use tronic_schematic::units::parts_in_units;
 use tronic_schematic::{
-    validate_symbol, EditCommand, ElementId, LabelKind, Netlist, Point, Sheet, SymbolDef,
+    EditCommand, ElementId, LabelKind, Netlist, PartUnits, Point, Sheet, SymbolDef,
 };
 
 use crate::error::CommandError;
@@ -38,6 +39,8 @@ pub struct SchematicView {
     junctions: Vec<Point>,
     cross_references: Vec<CrossReference>,
     symbols: BTreeMap<String, Arc<SymbolDef>>,
+    /// The parts drawn in units, over all sheets: what is placed of them.
+    parts: Vec<PartUnits>,
     can_undo: bool,
     can_redo: bool,
     dirty: bool,
@@ -102,6 +105,7 @@ pub(crate) fn view(
         sheet: current,
         cross_references,
         symbols: doc.symbols.clone(),
+        parts: parts_in_units(doc),
         can_undo: session.can_undo(),
         can_redo: session.can_redo(),
         dirty: session.is_dirty(),
@@ -114,6 +118,43 @@ pub fn schematic_view(
     sheet: ElementId,
 ) -> Result<SchematicView, CommandError> {
     state.with_session(|session| view(session, sheet))
+}
+
+/// A project from before the units keeps its copy of the library's symbol.
+/// When the part is placed again, the copy learns its units; whole parts
+/// already drawn look as before.
+fn learn_units(
+    state: &AppState,
+    session: &mut ProjectSession,
+    symbol: &str,
+) -> Result<(), CommandError> {
+    let known = session.schematic().symbols.get(symbol).cloned();
+    let Some(known) =
+        known.filter(|known| known.units.is_empty() && known.pins.len() > 1 && is_base(&known.id))
+    else {
+        return Ok(());
+    };
+    if let Some(found) = crate::base_library::symbol(state, symbol)? {
+        if let Some(learned) = with_units(&known, &found) {
+            session.add_symbols([learned]);
+        }
+    }
+    Ok(())
+}
+
+fn is_base(id: &str) -> bool {
+    id.starts_with(crate::base_library::PREFIX)
+}
+
+/// The symbol with the units of the library's, if both have the same pins.
+pub(crate) fn with_units(known: &SymbolDef, found: &SymbolDef) -> Option<SymbolDef> {
+    let pins = |symbol: &SymbolDef| -> BTreeSet<String> {
+        symbol.pins.iter().map(|pin| pin.number.clone()).collect()
+    };
+    (!found.units.is_empty() && pins(known) == pins(found)).then(|| SymbolDef {
+        units: found.units.clone(),
+        ..known.clone()
+    })
 }
 
 #[tauri::command(async)]
@@ -138,6 +179,8 @@ pub fn schematic_apply(
                 if let Some(definition) = definition {
                     session.add_symbols([definition]);
                 }
+            } else {
+                learn_units(&state, session, symbol)?;
             }
         }
         let applied = session.apply(command)?;
@@ -244,68 +287,14 @@ pub fn schematic_net_of(
     })
 }
 
-/// The built-in parts and those of the user's own library.
+/// The built-in parts the program itself needs (supply symbols and the
+/// sources of the simulation) and those of the user's own library. The
+/// other parts of the TronicCAD library come from the base library.
 #[tauri::command(async)]
 pub fn library_list(state: State<'_, AppState>) -> Vec<SymbolDef> {
-    let mut symbols = builtin();
+    let mut symbols = tronic_library::technical();
     symbols.extend(crate::own_library::own_symbols(&state));
     symbols
-}
-
-#[tauri::command(async)]
-pub fn library_create_part(
-    state: State<'_, AppState>,
-    sheet: ElementId,
-    spec: CustomPartSpec,
-) -> Result<SchematicView, CommandError> {
-    if spec.name.trim().is_empty() || spec.reference_prefix.trim().is_empty() {
-        return Err(CommandError::new("library.partIncomplete"));
-    }
-    let mut spec = spec;
-    spec.id = format!("project:{}", spec.name.trim());
-    spec.category = "custom".to_owned();
-    let mut part = rectangular_part(&spec);
-    part.provenance.source = "User project".to_owned();
-    part.provenance.author = "User".to_owned();
-    part.provenance.license = "Unknown, set by the user".to_owned();
-    validate_symbol(&part).map_err(|detail| CommandError::invalid_library(&detail))?;
-    state.with_session(|session| {
-        session.add_symbols([part]);
-        view(session, sheet)
-    })
-}
-
-#[tauri::command(async)]
-pub fn library_import(
-    state: State<'_, AppState>,
-    sheet: ElementId,
-    path: PathBuf,
-) -> Result<SchematicView, CommandError> {
-    let bytes = store::read_file(&path)?;
-    let symbols = decode_library(&bytes)?;
-    state.with_session(|session| {
-        session.add_symbols(symbols);
-        view(session, sheet)
-    })
-}
-
-/// Writes all symbols of this project that are not part of the built-in
-/// library, so that they can be used in other projects.
-#[tauri::command(async)]
-pub fn library_export(state: State<'_, AppState>, path: PathBuf) -> Result<usize, CommandError> {
-    let known: Vec<String> = builtin().into_iter().map(|symbol| symbol.id).collect();
-    state.with_session(|session| {
-        let own: Vec<SymbolDef> = session
-            .schematic()
-            .symbols
-            .values()
-            .filter(|symbol| !known.contains(&symbol.id))
-            .map(|symbol| (**symbol).clone())
-            .collect();
-        let bytes = encode_library(&own)?;
-        store::write_atomic(&path, &bytes)?;
-        Ok(own.len())
-    })
 }
 
 /// Opens a datasheet with the program the system uses for it. Only web

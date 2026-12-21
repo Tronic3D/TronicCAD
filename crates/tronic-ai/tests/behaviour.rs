@@ -118,6 +118,52 @@ fn chat(provider: &HttpProvider) -> Result<ChatOutcome, AiError> {
 }
 
 #[test]
+fn a_part_drawn_in_units_is_connected_and_removed_as_one() {
+    let pin = |number: &str, y: i64| {
+        serde_json::json!({"number": number, "name": "", "kind": "passive",
+            "at": Point::grid(0, y), "direction": "left", "length": GRID})
+    };
+    let symbol: tronic_schematic::SymbolDef = serde_json::from_value(serde_json::json!({
+        "id": "t:dual", "name": "Dual", "category": "t", "reference_prefix": "U", "graphics": [],
+        "pins": [pin("1", 0), pin("2", 8)],
+        "provenance": {"source": "t", "author": "", "license": "", "reviewed": false},
+        "units": [{"name": "A", "graphics": [], "pins": [pin("1", 0)]},
+                  {"name": "B", "graphics": [], "pins": [pin("2", 0)]}]
+    }))
+    .unwrap();
+    let mut editor = Editor::default();
+    editor.add_symbols([symbol]);
+    for x in [0, 20] {
+        editor
+            .apply(EditCommand::PlaceComponent {
+                sheet: 1,
+                symbol: "t:dual".to_owned(),
+                at: Point::grid(x, 0),
+                rotation: Default::default(),
+                mirror: false,
+                footprint: None,
+                slot: None,
+            })
+            .unwrap();
+    }
+    let connect = Change::Connect {
+        reference: "U1".to_owned(),
+        pin: "2".to_owned(),
+        net: "X".to_owned(),
+    };
+    let (after, accepted, rejected) =
+        tronic_ai::proposal::try_changes(editor.doc(), std::slice::from_ref(&connect));
+    assert_eq!((accepted.len(), rejected.len()), (1, 0));
+    assert_eq!(after.sheets[0].labels[0].at, Point::grid(20, 0));
+    let delete = Change::Delete {
+        reference: "U1".to_owned(),
+    };
+    let (after, _, rejected) = tronic_ai::proposal::try_changes(editor.doc(), &[delete]);
+    assert!(rejected.is_empty());
+    assert!(after.sheets[0].components.is_empty());
+}
+
+#[test]
 fn openai_compatible_exchange() {
     let server = serve(
         "200 OK",
@@ -367,6 +413,7 @@ impl Bench {
                 rotation: Default::default(),
                 mirror: false,
                 footprint: None,
+                slot: None,
             })
             .unwrap();
         let id = applied.created[0];

@@ -63,7 +63,9 @@ impl Circuit {
                 net_of.insert((pin.component, pin.number.clone()), index);
             }
         }
-        let mut parts = Vec::new();
+        let mut parts: Vec<Part> = Vec::new();
+        // The units of one part are judged together.
+        let mut units: BTreeMap<(&str, &str), usize> = BTreeMap::new();
         for sheet in &doc.sheets {
             for component in &sheet.components {
                 let Some(symbol) = doc.symbols.get(&component.symbol) else {
@@ -74,6 +76,14 @@ impl Circuit {
                     if let Some(net) = net_of.get(&(component.id, pin.number.clone())) {
                         pins.insert(pin.number.clone(), *net);
                     }
+                }
+                if component.unit.is_some() {
+                    let key = (component.reference.as_str(), component.symbol.as_str());
+                    if let Some(&index) = units.get(&key) {
+                        parts[index].pins.append(&mut pins);
+                        continue;
+                    }
+                    units.insert(key, parts.len());
                 }
                 parts.push(Part {
                     reference: component.reference.clone(),

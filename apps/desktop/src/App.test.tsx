@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectView } from "./api/backend";
@@ -52,6 +52,8 @@ beforeEach(async () => {
   });
   api.setSetting.mockResolvedValue();
   Object.assign(api, { cloud: { sync: vi.fn().mockResolvedValue({ results: [], project: null, links: [] }) } });
+  Object.assign(api, { migration: { count: vi.fn().mockResolvedValue(0), plan: vi.fn().mockResolvedValue([]), apply: vi.fn(), check: vi.fn() } });
+  Object.assign(api, { libraryDownload: { status: vi.fn().mockRejectedValue("no backend") } });
   Object.assign(api, {
     update: {
       status: vi.fn().mockRejectedValue("no backend"),
@@ -70,15 +72,19 @@ async function openExisting(user: ReturnType<typeof userEvent.setup>, project = 
 }
 
 describe("project workflow", () => {
-  it("starts a project from the example on the start page", async () => {
+  it("starts a project from a finished example on the start page", async () => {
     const user = userEvent.setup();
     api.pickDirectory.mockResolvedValue("C:\\p");
-    api.createProject.mockResolvedValue(view({ name: "NE555 blinker", path: "C:\\p\\NE555 blinker\\NE555 blinker.tronic" }));
+    api.createProject.mockResolvedValue(
+      view({ name: "NE555 alternating blinker", path: "C:\\p\\NE555 alternating blinker\\NE555 alternating blinker.tronic" }),
+    );
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: /Example: NE555 blinker/ }));
-    expect(screen.getByLabelText("Project name")).toHaveValue("NE555 blinker");
-    expect(screen.getByRole("dialog")).toHaveTextContent("finished schematic of the NE555 blinker");
+    await user.click(await screen.findByRole("button", { name: /Example: NE555 alternating blinker/ }));
+    expect(screen.getByLabelText("Project name")).toHaveValue("NE555 alternating blinker");
+    expect(screen.getByRole("dialog")).toHaveTextContent("The project is complete");
+    // The example brings its board: no size to choose.
+    expect(screen.queryByLabelText(/Width/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Choose…" }));
     await screen.findByText("C:\\p");
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -86,16 +92,11 @@ describe("project workflow", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(api.createProject).toHaveBeenCalledWith(
       "C:\\p",
-      "NE555 blinker",
-      "Astable multivibrator with an NE555, the LED blinks at about 1.5 Hz.",
+      "NE555 alternating blinker",
+      "Astable multivibrator with an NE555; a red and a green LED blink in turn at about 1.4 Hz.",
       true,
-      [
-        { x: 0, y: 0 },
-        { x: 50_000_000, y: 0 },
-        { x: 50_000_000, y: 40_000_000 },
-        { x: 0, y: 40_000_000 },
-      ],
-      "ne555_blinker",
+      null,
+      "ne555_wechselblinker",
     );
   });
 
@@ -172,11 +173,76 @@ describe("project workflow", () => {
     expect(api.saveProject).toHaveBeenCalledWith(false);
   });
 
-  it("says when a project of an older version was updated and saved on opening", async () => {
+  it("leads from Projects to the start page and from Project data to the open project's data", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await openExisting(user, view({ upgraded: { from: 3, to: 4, saved: true } }));
-    expect(screen.getByRole("status")).toHaveTextContent("Project from an older version: updated and saved");
+    const rail = () => screen.getByRole("navigation", { name: "Modules" });
+    await openExisting(user);
+    expect(within(rail()).getByRole("button", { name: "Project data" })).toHaveAttribute("aria-current", "page");
+
+    await user.click(within(rail()).getByRole("button", { name: "Projects" }));
+    expect(screen.getByRole("heading", { name: "Welcome to TronicCAD" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Project name")).not.toBeInTheDocument();
+    // The module bar stays, so the open project is one click away.
+    expect(within(rail()).getByRole("button", { name: "Project data" })).toBeEnabled();
+
+    await user.click(within(rail()).getByRole("button", { name: "Project data" }));
+    expect(screen.getByLabelText("Project name")).toHaveValue("Netzteil");
+  });
+
+  it("asks to save a modified project before another one is opened from the start page", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openExisting(user);
+    api.updateProject.mockResolvedValue(view({ name: "Netzteil2", dirty: true }));
+    await user.type(screen.getByLabelText("Project name"), "2");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Unsaved changes"));
+    await user.click(within(screen.getByRole("navigation", { name: "Modules" })).getByRole("button", { name: "Projects" }));
+    await user.click(screen.getByRole("button", { name: /Open project/ }));
+    expect(await screen.findByRole("dialog", { name: "Unsaved changes" })).toBeInTheDocument();
+  });
+
+  it("greys out Project data while no project is open", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await openExisting(user);
+    api.closeProject.mockResolvedValue(undefined);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No project open"));
+    // The start page has its own side bar; on any other page the module bar shows the entry off.
+    await user.click(within(screen.getByRole("navigation", { name: "Start page" })).getByRole("button", { name: "Settings" }));
+    expect(within(screen.getByRole("navigation", { name: "Modules" })).getByRole("button", { name: "Project data" })).toBeDisabled();
+  });
+
+  it("asks before saving a project of an older version anew, and opens nothing on Cancel", async () => {
+    const user = userEvent.setup();
+    api.pickOpenPath.mockResolvedValue("C:\\p\\Alt.tronic");
+    api.openProject.mockRejectedValue({ code: "project.upgradeNeeded", params: { from: "3", to: "4" } });
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Open project/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Project from an older version" });
+    expect(dialog).toHaveTextContent("“Alt” was saved with an older version");
+    expect(dialog).toHaveTextContent("File format 3 → 4");
+    expect(api.openProject).toHaveBeenCalledWith("C:\\p\\Alt.tronic", false);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Project name")).not.toBeInTheDocument();
+    expect(api.openProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a project of an older version in the new format once the user agrees", async () => {
+    const user = userEvent.setup();
+    api.pickOpenPath.mockResolvedValue("C:\\p\\Alt.tronic");
+    api.openProject
+      .mockRejectedValueOnce({ code: "project.upgradeNeeded", params: { from: "3", to: "4" } })
+      .mockResolvedValueOnce(view({ path: "C:\\p\\Alt.tronic", upgraded: { from: 3, to: 4, saved: true } }));
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Open project/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Project from an older version" });
+    await user.click(within(dialog).getByRole("button", { name: "OK, save" }));
+    await screen.findByLabelText("Project name");
+    expect(api.openProject).toHaveBeenLastCalledWith("C:\\p\\Alt.tronic", true);
+    expect(screen.getByRole("status")).toHaveTextContent("Project from an older version saved in the new format");
   });
 
   it("shows open failures without leaving the start screen", async () => {
@@ -190,6 +256,29 @@ describe("project workflow", () => {
     await user.click(screen.getByRole("button", { name: /Open project/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("failed its integrity check");
     expect(screen.queryByLabelText("Project name")).not.toBeInTheDocument();
+  });
+
+  it("offers the error messages of the session to a report, from the button before the handbook", async () => {
+    const user = userEvent.setup();
+    const open = vi.fn().mockResolvedValue(undefined);
+    Object.assign(api, { report: { open } });
+    api.supportInfo.mockResolvedValue({ version: "0.1.0", platform: "windows-x86_64", settings_persistent: true, contact: null });
+    api.pickOpenPath.mockResolvedValue("C:\\p\\kaputt.tronic");
+    api.openProject.mockRejectedValue({ code: "project.checksumMismatch", params: { path: "C:\\p\\kaputt.tronic" } });
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Open project/ }));
+    await screen.findByRole("alert");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+
+    const report = screen.getByTestId("report-button");
+    // Between the version and the handbook, as decided on 14.12.2026.
+    expect(report.previousElementSibling).toBe(screen.getByTestId("version-badge"));
+    expect(report.nextElementSibling).toHaveAccessibleName("Manual");
+    await user.click(report);
+    const dialog = screen.getByRole("dialog", { name: "Report a bug" });
+    await user.type(within(dialog).getByLabelText("Title"), "Cannot open");
+    await user.click(within(dialog).getByRole("button", { name: "Open on GitHub" }));
+    expect(open).toHaveBeenCalledWith("bug", "Cannot open", expect.stringContaining("### Error messages\n- `project.checksumMismatch`: “C:\\p\\kaputt.tronic” failed its integrity check."));
   });
 
   it("disables saving while the metadata is invalid", async () => {
@@ -342,6 +431,24 @@ describe("recovery after a crash", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent("Netzteil");
   });
 
+  it("offers to move an older project to the library and changes nothing without consent", async () => {
+    const user = userEvent.setup();
+    localStorage.clear();
+    vi.mocked(api.migration.count).mockResolvedValue(12);
+    render(<App />);
+    api.pickOpenPath.mockResolvedValue("C:\\p\\alt.tronic");
+    api.openProject.mockResolvedValue(view({ path: "C:\\p\\alt.tronic" }));
+    await user.click(screen.getByRole("button", { name: /Open project/ }));
+    const hint = await screen.findByRole("dialog", { name: "Older symbols in this project" });
+    expect(hint).toHaveTextContent("12");
+    await user.click(screen.getByRole("button", { name: "Don't ask again for this project" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.migration.apply).not.toHaveBeenCalled();
+    // Not asked again for this project.
+    const { migrationSkipped } = await import("./migration/MigrationDialog");
+    expect(migrationSkipped("C:\\p\\alt.tronic")).toBe(true);
+  });
+
   it("shows the time and failures of automatic saves", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -378,6 +485,20 @@ describe("language switching", () => {
     expect(await screen.findByRole("heading", { name: "Bienvenue dans TronicCAD" })).toBeInTheDocument();
   });
 
+  it("reads the stored language only at the start, so that a quick change is not undone", async () => {
+    const user = userEvent.setup();
+    api.getLanguage.mockResolvedValue("fr-FR");
+    render(<App />);
+    await screen.findByRole("heading", { name: "Bienvenue dans TronicCAD" });
+    const reads = api.getLanguage.mock.calls.length;
+    await user.selectOptions(screen.getByRole("combobox"), "de-DE");
+    await waitFor(() => expect(document.documentElement.lang).toBe("de-DE"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.documentElement.lang).toBe("de-DE");
+    expect(api.getLanguage.mock.calls.length).toBe(reads);
+    expect(api.recoveryList.mock.calls.length).toBe(1);
+  });
+
   it("keeps unsaved edits when the language changes", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -391,6 +512,18 @@ describe("language switching", () => {
 });
 
 describe("honesty of the interface", () => {
+  it("announces a new library in the status bar, unless this program cannot read it", async () => {
+    const status = vi.fn().mockResolvedValue({ available: { version: 2, needsApp: null } });
+    Object.assign(api, { libraryDownload: { status } });
+    const shown = render(<App />);
+    expect(await screen.findByRole("button", { name: "New TronicCAD library available" })).toBeInTheDocument();
+    shown.unmount();
+    status.mockClear().mockResolvedValue({ available: { version: 2, needsApp: "9.0.0" } });
+    render(<App />);
+    await waitFor(() => expect(status).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "New TronicCAD library available" })).toBeNull();
+  });
+
   it("announces an available security update in the status bar", async () => {
     Object.assign(api, {
       update: {

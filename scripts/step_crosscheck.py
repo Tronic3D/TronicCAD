@@ -46,7 +46,10 @@ def check(directory, case):
         fail(f"{case['file']}: no solid with the board's extent {case['bbox']} and thickness {t}")
     board = boards[0]
     holes = case["holes"]
-    volume = (case["area"] - sum(math.pi * r * r for _, _, r in holes)) * t
+    slots = case["slots"]
+    cut = sum(math.pi * r * r for _, _, r in holes)
+    cut += sum(math.pi * r * r + 2 * r * math.dist((ax, ay), (bx, by)) for ax, ay, bx, by, r in slots)
+    volume = (case["area"] - cut) * t
     if abs(board.Volume - volume) > max(1e-6 * volume, 1e-3):
         fail(f"{case['file']}: board volume {board.Volume:.4f}, expected {volume:.4f}")
     found = {}
@@ -55,13 +58,14 @@ def check(directory, case):
         if isinstance(surface, Part.Cylinder):
             key = (round(surface.Center.x, 2), round(surface.Center.y, 2))
             found.setdefault(key, surface.Radius)
-    for x, y, r in holes:
+    ends = [(x, y, r) for ax, ay, bx, by, r in slots for x, y in ((ax, ay), (bx, by))]
+    for x, y, r in holes + ends:
         match = [k for k in found if abs(k[0] - x) < TOLERANCE and abs(k[1] - y) < TOLERANCE]
         if not match or abs(found[match[0]] - r) > TOLERANCE:
             fail(f"{case['file']}: hole at {x} / {y} with radius {r} not found")
-    if len(found) != len(holes):
-        fail(f"{case['file']}: {len(found)} holes in the board, expected {len(holes)}")
-    print(f"ok   {case['file']}: {len(solids)} solids, board {x1 - x0:.2f} x {y1 - y0:.2f} x {t} mm, {len(holes)} holes", flush=True)
+    if len(found) != len(holes) + len(ends):
+        fail(f"{case['file']}: {len(found)} holes and slot ends in the board, expected {len(holes) + len(ends)}")
+    print(f"ok   {case['file']}: {len(solids)} solids, board {x1 - x0:.2f} x {y1 - y0:.2f} x {t} mm, {len(holes)} holes, {len(slots)} slots", flush=True)
 
 
 def main():

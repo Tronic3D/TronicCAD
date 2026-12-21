@@ -1,6 +1,6 @@
 // Shared helpers of the end-to-end tests.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +16,71 @@ export function useIsolatedData() {
   const directory = mkdtempSync(join(tmpdir(), "troniccad-data-"));
   process.env.TRONICCAD_DATA_DIR = directory;
   return directory;
+}
+
+/**
+ * A small TronicCAD library in `folder` that stands in for the one the setup
+ * carries, and makes the program use it. Each part is a box with its pins
+ * one above the other, given as [number, name, y in grid steps of 1.27 mm].
+ * A part in units has `units` instead of `pins`: { name, pins, kind?, alternate? };
+ * with `alternate` the second form has its pins two steps further out.
+ * A part may name its footprint (`footprint`); `footprints` are written as
+ * { name, library, pads: [[number, x in mm]] }, rectangles 1 × 1.3 mm.
+ */
+export function useTestLibrary(folder, parts, footprints = []) {
+  for (const sub of ["symbols", "footprints", "3dmodels", "LIZENZEN"]) mkdirSync(join(folder, sub), { recursive: true });
+  const json = (path, value) => writeFileSync(join(folder, path), JSON.stringify(value));
+  json("tronic-library.json", { format: "troniclibraryfolder", format_version: 1, name: "TronicCAD-Bibliothek Test", description: "", license: "CC BY-SA 4.0" });
+  writeFileSync(join(folder, "LIZENZEN", "HERKUNFT.md"), "KiCad Libraries Team\n");
+  const GRID = 1270000;
+  const box = [{ type: "rect", a: { x: -GRID, y: -2 * GRID }, b: { x: GRID, y: 2 * GRID } }];
+  const pinsAt = (pins, x = 0, out = 0, kind = "passive") =>
+    pins.map(([number, name, y]) => ({ number, name, kind, at: { x: x * GRID, y: (y + Math.sign(y) * out) * GRID }, direction: y < 0 ? "down" : "up", length: 2 * GRID }));
+  for (const part of parts) {
+    const units = (part.units ?? []).map((unit) => ({
+      name: unit.name,
+      graphics: box,
+      pins: pinsAt(unit.pins, 0, 0, unit.kind),
+      ...(unit.alternate ? { alternate: { graphics: [{ type: "circle", center: { x: 0, y: 0 }, radius: 2 * GRID, filled: false }], pins: pinsAt(unit.pins, 0, 2, unit.kind) } } : {}),
+    }));
+    json(`symbols/${part.name}.tronicsym`, {
+      format: "tronicsymbol",
+      format_version: 1,
+      symbol: {
+        id: `own:${part.name}`,
+        name: part.name,
+        category: "custom",
+        kind: "part",
+        reference_prefix: part.prefix,
+        default_value: part.value ?? "",
+        description: part.description ?? "",
+        graphics: box,
+        pins: part.units ? part.units.flatMap((unit, index) => pinsAt(unit.pins, index * 8, 0, unit.kind)) : pinsAt(part.pins),
+        ...(part.units ? { units } : {}),
+        part: { footprint: part.footprint ? `own:${part.footprint}` : null, model_3d: null, manufacturer: "", part_number: "", datasheet: null, limits: [], keywords: "", footprint_filters: part.filters ?? [] },
+        provenance: { source: `KiCad-Bibliothek ${part.library}:${part.name}, Tag 9.0.9, umgewandelt`, author: "KiCad Libraries Team", license: "CC BY-SA 4.0", reviewed: false },
+      },
+    });
+  }
+  const MM = 1_000_000;
+  for (const footprint of footprints) {
+    const xs = footprint.pads.map(([, x]) => x);
+    json(`footprints/${footprint.name}.tronicfp`, {
+      format: "tronicfootprint",
+      format_version: 1,
+      footprint: {
+        id: `own:${footprint.name}`,
+        name: footprint.name,
+        pads: footprint.pads.map(([number, x]) => ({ number, at: { x: Math.round(x * MM), y: 0 }, size: { x: MM, y: 1.3 * MM }, shape: "rect", drill: null, plated: true })),
+        silk: [],
+        courtyard: [{ x: Math.round((Math.min(...xs) - 1) * MM), y: -MM }, { x: Math.round((Math.max(...xs) + 1) * MM), y: MM }],
+        provenance: { source: `KiCad-Bibliothek ${footprint.library}:${footprint.name}, Tag 9.0.9, umgewandelt`, author: "KiCad Libraries Team", license: "CC BY-SA 4.0", reviewed: false },
+        body: [],
+        graphics: [],
+      },
+    });
+  }
+  process.env.TRONICCAD_BASE_LIBRARY = folder;
 }
 
 /**
@@ -208,7 +273,24 @@ export async function openUpdates(page) {
  * only changes where the switch goes; a test that leaves an editor to make it
  * load again must wait here.
  */
+/**
+ * An opened project with built-in symbols offers the move to the library;
+ * answers "Später" and returns whether the hint came. Nothing changes then.
+ */
+export async function laterMigration(page, timeout = 5000) {
+  const hint = page.getByRole("dialog", { name: "Ältere Symbole in diesem Projekt" });
+  try {
+    await hint.waitFor({ timeout });
+  } catch {
+    return false;
+  }
+  await hint.getByRole("button", { name: "Später", exact: true }).click();
+  await hint.waitFor({ state: "detached" });
+  return true;
+}
+
 export async function openProjectPage(page) {
-  await page.locator("nav.rail").getByRole("button", { name: "Projekte", exact: true }).click();
-  await page.getByText("Projektdaten", { exact: true }).waitFor();
+  // "Projekte" is the start page; the open project's data are in the entry below it.
+  await page.locator("nav.rail").getByRole("button", { name: "Projektdaten", exact: true }).click();
+  await page.getByRole("heading", { name: "Projektdaten", exact: true }).waitFor();
 }

@@ -4,7 +4,7 @@ Stand 05.11.2026, neu bewertet am 25.11.2026. Abschnitt Q des Auftrags nennt 16 
 
 ## Ergebnis
 
-**TronicCAD ist noch nicht veröffentlicht.** Es gibt keine öffentliche Fassung und keinen Git-Tag für ein Release. Seit dem 09.11.2026 entstehen Beta-Pakete mit nicht signierten Windows-Paketen ab Beta 7 als Vorabversion im privaten Repository (zuletzt Beta 10).
+**TronicCAD ist seit dem 10.12.2026 öffentlich** ([Version 0.2.0](https://github.com/Tronic3D/TronicCAD/releases), zuletzt 0.3.0 vom 13.12.2026), als freie Software mit nicht signierten Paketen. Die folgenden Kriterien beschreiben, was bis zu einem fertigen Produkt fehlt. Vorbereitung der nächsten Fassung: [releases/0.4.0](releases/0.4.0/README.md).
 
 | Stand | Kriterien |
 |---|---|
@@ -55,7 +55,7 @@ Vor der Weitergabe: CI grün, der Punkt „Beta-Test“ der [Prüfliste](LEGAL_R
 ## Was bis zur Veröffentlichung zu tun ist
 
 1. Die [Prüfliste](LEGAL_REVIEW.md) abarbeiten. Der Rechteinhaber ist festgelegt (ADR 0004).
-2. Repository öffentlich stellen, nach ausdrücklicher Entscheidung.
+2. Erledigt: Repository `Tronic3D/TronicCAD` ist öffentlich.
 3. CI auf allen Systemen grün, macOS bauen und prüfen, Linux auf echter Hardware bedienen.
 4. Eine Platine von einem echten Fertiger herstellen lassen. Pinbelegungen prüfen oder die Warnung beibehalten.
 5. Unabhängige Sicherheitsprüfung, soweit gewünscht.

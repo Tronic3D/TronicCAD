@@ -38,16 +38,11 @@ fn the_test_board_becomes_a_board_with_its_holes_and_parts() {
     }
     assert_eq!(
         solids(&text),
-        [
-            "Board",
-            "R1 (block)",
-            "C1 (block)",
-            "J1 (block)",
-            "H1 (block)"
-        ]
+        ["Board"],
+        "parts without a model are not made up"
     );
-    assert_eq!(summary.parts, 4);
-    assert_eq!(summary.fallback_boxes, 4);
+    assert_eq!(summary.parts, 0);
+    assert_eq!(summary.without_model, 4);
     // The board's corners: 50 × 40 mm, Y up, top at Z = 0, 1.6 mm thick.
     for corner in ["(50.,-40.,0.)", "(50.,-40.,-1.6)", "(0.,0.,-1.6)"] {
         assert!(
@@ -61,9 +56,27 @@ fn the_test_board_becomes_a_board_with_its_holes_and_parts() {
 
 #[test]
 fn a_part_below_the_board_hangs_under_it() {
-    let board = tronic_fab::sample_board(2);
+    let mut board = tronic_fab::sample_board(2);
+    let id = board
+        .footprints
+        .iter()
+        .find(|f| f.reference == "C1")
+        .unwrap()
+        .footprint
+        .clone();
+    let mut definition = (**board.footprint_defs.get(&id).unwrap()).clone();
+    definition.body = vec![BodyPart {
+        shape: None,
+        kind: BodyKind::Box,
+        center: Point::new(0, 0),
+        size: Point::new(MM, MM),
+        z: 0,
+        height: MM,
+        color: [20, 20, 20],
+    }];
+    board.footprint_defs.insert(id, Arc::new(definition));
     let (text, _) = text(&board);
-    // C1 sits on the bottom: its block reaches from -1.6 mm down by 1 mm.
+    // C1 sits on the bottom: its body reaches from -1.6 mm down by 1 mm.
     assert!(text.contains(",-2.6)"), "no point below the board");
 }
 
@@ -100,7 +113,7 @@ fn bodies_become_boxes_and_cylinders_with_their_colour() {
         names.contains(&"J1.1".to_owned()) && names.contains(&"J1.2".to_owned()),
         "{names:?}"
     );
-    assert_eq!(summary.fallback_boxes, 3);
+    assert_eq!(summary.without_model, 3);
     // Four holes in the board, one cylinder body.
     assert_eq!(text.matches("CYLINDRICAL_SURFACE").count(), 5);
     assert!(text.contains(",9.5)"), "the cylinder's top at 9.5 mm");
